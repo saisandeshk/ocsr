@@ -1,5 +1,8 @@
 def centered(values: list[float]) -> list[float]:
-    """A new list with the mean subtracted from every number. The old one stays as it is."""
+    """A new list with the mean subtracted from every number.
+
+    The old one stays as it is.
+    """
     if not values:
         return []
     mean = sum(values) / len(values)

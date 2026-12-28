@@ -13,7 +13,12 @@ def test_a_division_without_a_rest():
 
 
 def test_the_first_ranks_take_the_rest():
-    assert [partition_bounds(11, 4, r) for r in range(4)] == [(0, 3), (3, 6), (6, 9), (9, 11)]
+    assert [partition_bounds(11, 4, r) for r in range(4)] == [
+        (0, 3),
+        (3, 6),
+        (6, 9),
+        (9, 11),
+    ]
     assert [owner_of(i, 11, 4) for i in (2, 3, 8, 9, 10)] == [0, 1, 2, 3, 3]
 
 
@@ -22,7 +27,13 @@ def test_a_single_rank_has_everything():
 
 
 def test_more_ranks_than_numbers():
-    assert [partition_bounds(2, 5, r) for r in range(5)] == [(0, 1), (1, 2), (2, 2), (2, 2), (2, 2)]
+    assert [partition_bounds(2, 5, r) for r in range(5)] == [
+        (0, 1),
+        (1, 2),
+        (2, 2),
+        (2, 2),
+        (2, 2),
+    ]
     assert [owner_of(i, 2, 5) for i in range(2)] == [0, 1]
 
 
@@ -37,7 +48,11 @@ def test_it_agrees_with_array_split():
             for rank, piece in enumerate(pieces):
                 start, end = partition_bounds(total, N, rank)
                 assert list(range(start, end)) == piece.tolist(), (total, N, rank)
-                assert all(owner_of(int(i), total, N) == rank for i in piece), (total, N, rank)
+                assert all(owner_of(int(i), total, N) == rank for i in piece), (
+                    total,
+                    N,
+                    rank,
+                )
 
 
 def test_billions_are_no_trouble():
@@ -52,4 +67,6 @@ def test_beyond_what_a_float_can_hold():
     total = 2**62 + 1
     assert partition_bounds(total, 2, 1) == (2**61 + 1, 2**62 + 1)
     assert owner_of(2**61, total, 2) == 0 and owner_of(2**61 + 1, total, 2) == 1
-    assert all(type(v) is int for v in (*partition_bounds(total, 2, 0), owner_of(5, total, 2)))
+    assert all(
+        type(v) is int for v in (*partition_bounds(total, 2, 0), owner_of(5, total, 2))
+    )

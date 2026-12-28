@@ -36,7 +36,10 @@ def slopes(program, loss, inputs):
 def test_one_product_gives_each_factor_the_other_one():
     lines, gradients = backward([("y", "mul", "a", "b")], "y", ["a", "b"])
     assert lines[0][1:] == ("ones", "y")
-    assert slopes([("y", "mul", "a", "b")], "y", {"a": 3.0, "b": 5.0}) == {"a": 5.0, "b": 3.0}
+    assert slopes([("y", "mul", "a", "b")], "y", {"a": 3.0, "b": 5.0}) == {
+        "a": 5.0,
+        "b": 3.0,
+    }
 
 
 def test_a_name_that_is_used_twice_gets_the_sum():
@@ -46,17 +49,31 @@ def test_a_name_that_is_used_twice_gets_the_sum():
 
 def test_signs_of_a_difference_and_of_neg():
     program = [("d", "sub", "a", "b"), ("n", "neg", "d"), ("y", "mul", "n", "c")]
-    assert slopes(program, "y", {"a": 1.0, "b": 2.0, "c": 7.0}) == {"a": -7.0, "b": 7.0, "c": 1.0}
+    assert slopes(program, "y", {"a": 1.0, "b": 2.0, "c": 7.0}) == {
+        "a": -7.0,
+        "b": 7.0,
+        "c": 1.0,
+    }
 
 
 def test_exp_and_relu_against_small_differences():
-    program = [("p", "mul", "a", "b"), ("e", "exp", "p"), ("r", "relu", "a"), ("s", "sub", "e", "r"), ("y", "mul", "s", "b")]
+    program = [
+        ("p", "mul", "a", "b"),
+        ("e", "exp", "p"),
+        ("r", "relu", "a"),
+        ("s", "sub", "e", "r"),
+        ("y", "mul", "s", "b"),
+    ]
     for a, b in ((0.7, -0.4), (-0.3, 1.2)):
         got = slopes(program, "y", {"a": a, "b": b})
         f = lambda a, b: (math.exp(a * b) - max(a, 0.0)) * b
         h = 1e-6
-        assert math.isclose(got["a"], (f(a + h, b) - f(a - h, b)) / (2 * h), rel_tol=1e-6)
-        assert math.isclose(got["b"], (f(a, b + h) - f(a, b - h)) / (2 * h), rel_tol=1e-6)
+        assert math.isclose(
+            got["a"], (f(a + h, b) - f(a - h, b)) / (2 * h), rel_tol=1e-6
+        )
+        assert math.isclose(
+            got["b"], (f(a, b + h) - f(a, b - h)) / (2 * h), rel_tol=1e-6
+        )
 
 
 def test_arrays_go_through_number_by_number():
@@ -66,7 +83,12 @@ def test_arrays_go_through_number_by_number():
 
 
 def test_only_what_leads_to_a_wanted_name_is_written():
-    program = [("e", "exp", "b"), ("p", "mul", "a", "e"), ("q", "mul", "b", "b"), ("y", "add", "p", "q")]
+    program = [
+        ("e", "exp", "b"),
+        ("p", "mul", "a", "e"),
+        ("q", "mul", "b", "b"),
+        ("y", "add", "p", "q"),
+    ]
     lines, gradients = backward(program, "y", ["a"])
     read = {x for _, _, *args in lines for x in args}
     assert all(name in read or name in gradients.values() for name, *_ in lines)

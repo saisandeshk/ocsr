@@ -7,7 +7,8 @@ dbscan = _module.dbscan
 
 
 def _by_definition(X, eps, min_points):
-    """Core points take the smallest row number that they can see, until nothing changes."""
+    """Core points take the smallest row number that they can see,
+    until nothing changes."""
     near = np.array([[np.sqrt(np.sum((a - b) ** 2)) <= eps for b in X] for a in X])
     core = near.sum(axis=1) >= min_points
     root = np.where(core, np.arange(len(X)), len(X))
@@ -25,7 +26,9 @@ def _by_definition(X, eps, min_points):
 def test_two_groups_and_a_loner():
     X = np.array([[0.0], [1.0], [2.0], [50.0], [10.0], [11.0], [12.0]])
     got = dbscan(X, 1.0, 2)
-    assert got.tolist() == [0, 0, 0, -1, 1, 1, 1] and np.issubdtype(got.dtype, np.integer)
+    assert got.tolist() == [0, 0, 0, -1, 1, 1, 1] and np.issubdtype(
+        got.dtype, np.integer
+    )
 
 
 def test_a_chain_is_one_cluster():
@@ -35,7 +38,8 @@ def test_a_chain_is_one_cluster():
 
 
 def test_border_points_join_and_do_not_lead_on():
-    # -1 0 1 2 3 and 5 6 7 8 9: with 5 points needed within 2, only 1 and 7 are core points. 3 and 5 see each other.
+    # -1 0 1 2 3 and 5 6 7 8 9: with 5 points needed within 2,
+    # only 1 and 7 are core points. 3 and 5 see each other.
     X = np.array([[-1.0], [0], [1], [2], [3], [5], [6], [7], [8], [9]])
     assert dbscan(X, 2.0, 5).tolist() == [0] * 5 + [1] * 5
 
@@ -44,11 +48,22 @@ def test_a_border_point_between_two_goes_to_the_lower():
     # The point 4 lies within 2 of both 2 and 6, which are the only core points.
     X = np.array([[4.0], [6], [7], [8], [7.5], [2], [1], [0], [0.5]])
     assert dbscan(X, 2.0, 5).tolist() == [0, 0, 0, 0, 0, 1, 1, 1, 1]
-    assert dbscan(X[[0, 5, 6, 7, 8, 1, 2, 3, 4]], 2.0, 5).tolist() == [0, 0, 0, 0, 0, 1, 1, 1, 1]
+    assert dbscan(X[[0, 5, 6, 7, 8, 1, 2, 3, 4]], 2.0, 5).tolist() == [
+        0,
+        0,
+        0,
+        0,
+        0,
+        1,
+        1,
+        1,
+        1,
+    ]
 
 
 def test_numbers_go_by_the_first_core_point():
-    # Row 0 is a border point of the group at 10, whose first core point comes after the one at 0.
+    # Row 0 is a border point of the group at 10,
+    # whose first core point comes after the one at 0.
     X = np.array([[12.0], [0], [1], [-1], [11], [10], [9.5]])
     assert dbscan(X, 1.0, 3).tolist() == [1, 0, 0, 0, 1, 1, 1]
 

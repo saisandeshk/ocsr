@@ -2,7 +2,10 @@ import numpy as np
 
 
 def new_columns(A: np.ndarray) -> list[int]:
-    """The indexes of the columns that are no mixture of the columns before them. A: (M, N)."""
+    """The indexes of the columns that are no mixture of the columns before them.
+
+    A: (M, N).
+    """
     rows, new = A.astype(float), []
     for j in range(rows.shape[1]):
         k = len(new)  # the first row that has no pivot yet

@@ -6,7 +6,10 @@ def _is_float(x: np.ndarray) -> bool:
 
 
 def _alike(a: np.ndarray, b: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-    """Both as arrays of the type that their result has. Whole numbers have no say once there is a float."""
+    """Both as arrays of the type that their result has.
+
+    Whole numbers have no say once there is a float.
+    """
     a, b = np.asarray(a), np.asarray(b)
     floats = [x.dtype for x in (a, b) if _is_float(x)]
     dtype = np.result_type(*(floats or (a.dtype, b.dtype)))
@@ -32,7 +35,10 @@ def mul(a: np.ndarray, b: np.ndarray) -> np.ndarray:
 
 
 def div(a: np.ndarray, b: np.ndarray) -> np.ndarray:
-    """a divided by b, element by element and never rounded down. Whole numbers give float32."""
+    """a divided by b, element by element and never rounded down.
+
+    Whole numbers give float32.
+    """
     a, b = _alike(a, b)
     if not _is_float(a):
         a, b = a.astype(np.float32), b.astype(np.float32)

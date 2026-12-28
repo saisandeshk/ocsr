@@ -1,9 +1,12 @@
 def kept_bytes(tokens: int, layers: int, width: int, hidden: int) -> int:
-    """The bytes of all intermediate results that the way back needs, for a batch with so many tokens."""
+    """The bytes of all intermediate results that the way back needs,
+    for a batch with so many tokens."""
     return 2 * tokens * layers * (6 * width + 2 * hidden)
 
 
-def training_memory(weights: float, tokens: int, layers: int, width: int, hidden: int) -> dict[str, float]:
+def training_memory(
+    weights: float, tokens: int, layers: int, width: int, hidden: int
+) -> dict[str, float]:
     """The bytes for "weights", "gradients", "optimizer" and "kept"."""
     return {
         "weights": 4 * weights,
@@ -14,9 +17,17 @@ def training_memory(weights: float, tokens: int, layers: int, width: int, hidden
 
 
 def most_tokens(
-    memory: float, weights: float, layers: int, width: int, hidden: int, recompute: bool = False
+    memory: float,
+    weights: float,
+    layers: int,
+    width: int,
+    hidden: int,
+    recompute: bool = False,
 ) -> int:
-    """How many tokens a batch can have. recompute: keep only the input of each block, and compute the rest again."""
+    """How many tokens a batch can have.
+
+    recompute: keep only the input of each block, and compute the rest again.
+    """
     if recompute:
         each = 2 * layers * width + kept_bytes(1, 1, width, hidden)
     else:

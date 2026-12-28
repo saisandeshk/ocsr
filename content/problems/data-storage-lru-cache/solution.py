@@ -9,7 +9,9 @@ class LruPool:
         """load(page) reads a page from the disk. hits and misses begin with 0."""
         self.places = places
         self.load = load
-        self.pages: OrderedDict[Hashable, object] = OrderedDict()  # the last one used comes last
+        self.pages: OrderedDict[Hashable, object] = (
+            OrderedDict()
+        )  # the last one used comes last
         self.hits = self.misses = 0
 
     def read(self, page: Hashable) -> object:

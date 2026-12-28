@@ -1,7 +1,14 @@
 import pytest
 from solution import best_rank, file_size, trained
 
-SHAPES = {"embed": (100, 8), "h.0.q": (8, 8), "h.0.up": (32, 8), "h.1.q": (8, 8), "h.1.up": (32, 8), "h.1.seq": (6, 8)}
+SHAPES = {
+    "embed": (100, 8),
+    "h.0.q": (8, 8),
+    "h.0.up": (32, 8),
+    "h.1.q": (8, 8),
+    "h.1.up": (32, 8),
+    "h.1.seq": (6, 8),
+}
 
 
 def test_a_pair_has_rank_times_both_sides():
@@ -23,7 +30,11 @@ def test_a_name_without_a_point_works_too():
 
 
 def test_a_target_that_fits_nothing_is_an_error():
-    for call in (lambda: trained(SHAPES, ["query"], 4), lambda: best_rank(SHAPES, ["h"], 100), lambda: file_size(SHAPES, [], 1)):
+    for call in (
+        lambda: trained(SHAPES, ["query"], 4),
+        lambda: best_rank(SHAPES, ["h"], 100),
+        lambda: file_size(SHAPES, [], 1),
+    ):
         with pytest.raises(ValueError):
             call()
 

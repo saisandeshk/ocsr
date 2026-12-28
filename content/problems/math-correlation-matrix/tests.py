@@ -21,7 +21,9 @@ def test_three_columns_by_hand():
 
 
 def test_a_row_and_a_column_for_each_feature():
-    assert correlation_matrix(some(9, 4)).shape == (4, 4) and correlation_matrix(some(3, 6)).shape == (6, 6)
+    assert correlation_matrix(some(9, 4)).shape == (4, 4) and correlation_matrix(
+        some(3, 6)
+    ).shape == (6, 6)
 
 
 def test_agrees_with_numpy():
@@ -36,7 +38,11 @@ def test_a_constant_column_goes_with_nothing():
         warnings.simplefilter("error")
         R = correlation_matrix(X)
         pairs = twins(X, limit=0.5)
-    assert R[1].tolist() == [0, 1, 0] and R[:, 1].tolist() == [0, 1, 0] and pairs == [(0, 2)]
+    assert (
+        R[1].tolist() == [0, 1, 0]
+        and R[:, 1].tolist() == [0, 1, 0]
+        and pairs == [(0, 2)]
+    )
 
 
 def test_the_diagonal_is_exactly_one():
@@ -59,7 +65,9 @@ def test_the_limit_can_be_chosen():
 def test_three_of_a_kind_are_three_pairs():
     t = np.arange(5.0)
     got = twins(np.column_stack([t, -t, 3 * t]))
-    assert got == [(0, 1), (0, 2), (1, 2)] and all(type(i) is int for pair in got for i in pair)
+    assert got == [(0, 1), (0, 2), (1, 2)] and all(
+        type(i) is int for pair in got for i in pair
+    )
 
 
 def test_the_table_stays_as_it_was():

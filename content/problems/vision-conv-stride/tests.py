@@ -8,7 +8,12 @@ conv2d_with_stride = load_solution(__file__).conv2d_with_stride
 def every_place(image, kernel):
     kH, kW = kernel.shape
     rows, columns = image.shape[0] - kH + 1, image.shape[1] - kW + 1
-    return np.array([[np.sum(image[i : i + kH, j : j + kW] * kernel) for j in range(columns)] for i in range(rows)])
+    return np.array(
+        [
+            [np.sum(image[i : i + kH, j : j + kW] * kernel) for j in range(columns)]
+            for i in range(rows)
+        ]
+    )
 
 
 def test_tiles_that_do_not_overlap():
@@ -26,11 +31,19 @@ def test_every_second_and_every_third_place():
     rng = np.random.default_rng(1)
     image, kernel = rng.normal(size=(9, 11)), rng.normal(size=(3, 3))
     for stride in (2, 3, 4):
-        assert np.allclose(conv2d_with_stride(image, kernel, stride), every_place(image, kernel)[::stride, ::stride])
+        assert np.allclose(
+            conv2d_with_stride(image, kernel, stride),
+            every_place(image, kernel)[::stride, ::stride],
+        )
 
 
 def test_the_size_follows_the_formula():
-    for h, w, k, s, want in ((32, 32, 3, 2, (15, 15)), (7, 9, 3, 3, (2, 3)), (4, 5, 2, 2, (2, 2)), (5, 5, 5, 9, (1, 1))):
+    for h, w, k, s, want in (
+        (32, 32, 3, 2, (15, 15)),
+        (7, 9, 3, 3, (2, 3)),
+        (4, 5, 2, 2, (2, 2)),
+        (5, 5, 5, 9, (1, 1)),
+    ):
         assert conv2d_with_stride(np.zeros((h, w)), np.zeros((k, k)), s).shape == want
 
 
@@ -46,7 +59,10 @@ def test_what_is_left_over_is_not_used():
 
 
 def test_whole_numbers_and_fractions():
-    assert np.allclose(conv2d_with_stride(np.array([[1, 2], [3, 5]]), np.full((2, 2), 0.25), 2), [[2.75]])
+    assert np.allclose(
+        conv2d_with_stride(np.array([[1, 2], [3, 5]]), np.full((2, 2), 0.25), 2),
+        [[2.75]],
+    )
 
 
 def test_only_the_places_that_are_needed():

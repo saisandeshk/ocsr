@@ -4,9 +4,14 @@ import numpy as np
 
 
 def walk(
-    log_p: Callable[[float], float], x: float, steps: int, width: float, rng: np.random.Generator
+    log_p: Callable[[float], float],
+    x: float,
+    steps: int,
+    width: float,
+    rng: np.random.Generator,
 ) -> tuple[np.ndarray, float]:
-    """The places of a random walk that is at each one as often as p says, (steps,), and the share of accepted steps."""
+    """The places of a random walk that is at each one as often as p says, (steps,),
+    and the share of accepted steps."""
     places, accepted, here = np.empty(steps), 0, log_p(x)
     for t in range(steps):
         new = x + width * rng.normal()

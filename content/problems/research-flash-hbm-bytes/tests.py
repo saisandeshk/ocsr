@@ -44,7 +44,9 @@ def test_it_agrees_with_a_walk_over_the_blocks():
 def test_for_long_texts_the_gain_is_two_blocks_over_d():
     n = 1_000_000
     for d, block in ((64, 32), (64, 128), (128, 256)):
-        assert standard_bytes(n, d, 2) / tiled_bytes(n, d, block, 2) == pytest.approx(2 * block / d, rel=1e-3)
+        assert standard_bytes(n, d, 2) / tiled_bytes(n, d, block, 2) == pytest.approx(
+            2 * block / d, rel=1e-3
+        )
 
 
 def test_exact_whole_numbers_for_large_sizes():

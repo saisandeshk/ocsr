@@ -20,15 +20,24 @@ def test_the_rest_is_shared_by_the_examples():
 
 
 def test_an_example_that_fits_exactly_counts():
-    assert largest_batch(160 + 80, 10, "adam", 10) == 2 and largest_batch(160 + 79, 10, "adam", 10) == 1
+    assert (
+        largest_batch(160 + 80, 10, "adam", 10) == 2
+        and largest_batch(160 + 79, 10, "adam", 10) == 1
+    )
 
 
 def test_smaller_numbers_allow_more_examples():
-    assert largest_batch(1000, 10, "sgd", 10, bytes_each=2) == 46 and largest_batch(1000, 10, "sgd", 10) == 23
+    assert (
+        largest_batch(1000, 10, "sgd", 10, bytes_each=2) == 46
+        and largest_batch(1000, 10, "sgd", 10) == 23
+    )
 
 
 def test_a_model_that_does_not_fit_leaves_no_room():
-    assert largest_batch(100, 10, "adam", 10) == 0 and largest_batch(160, 10, "adam", 10) == 0
+    assert (
+        largest_batch(100, 10, "adam", 10) == 0
+        and largest_batch(160, 10, "adam", 10) == 0
+    )
 
 
 def test_the_results_are_whole_numbers():

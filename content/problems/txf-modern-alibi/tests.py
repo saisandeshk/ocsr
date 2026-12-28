@@ -3,9 +3,14 @@ import numpy as np
 from _load import load_solution
 
 _module = load_solution(__file__)
-compute_alibi_slopes, compute_alibi_bias = _module.compute_alibi_slopes, _module.compute_alibi_bias
+compute_alibi_slopes, compute_alibi_bias = (
+    _module.compute_alibi_slopes,
+    _module.compute_alibi_bias,
+)
 alibi_causal_mask = _module.alibi_causal_mask
-attention = load_solution("seq-attention-scaled-dot-product").scaled_dot_product_attention
+attention = load_solution(
+    "seq-attention-scaled-dot-product"
+).scaled_dot_product_attention
 
 
 def test_the_slopes_of_eight_heads():
@@ -40,7 +45,9 @@ def test_equal_words_are_weighted_by_distance_alone():
     _, weights = attention(x, x, x, mask=alibi_causal_mask(6, 8))
     # From one word to the next, the weight grows by the factor e ** slope.
     for head, slope in enumerate(2.0 ** -np.arange(1, 9)):
-        assert np.allclose(weights[head, -1, 1:] / weights[head, -1, :-1], np.exp(slope))
+        assert np.allclose(
+            weights[head, -1, 1:] / weights[head, -1, :-1], np.exp(slope)
+        )
 
 
 def test_a_longer_text_continues_the_table():

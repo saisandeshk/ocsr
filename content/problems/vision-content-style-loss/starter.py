@@ -7,10 +7,12 @@ def gram_matrix(F: np.ndarray) -> np.ndarray:
 
 
 def content_loss(F: np.ndarray, goal: np.ndarray) -> tuple[float, np.ndarray]:
-    """The mean squared difference of two sets of maps, (C, H, W), and its gradient for F."""
+    """The mean squared difference of two sets of maps, (C, H, W),
+    and its gradient for F."""
     ...
 
 
 def style_loss(F: np.ndarray, goal: np.ndarray) -> tuple[float, np.ndarray]:
-    """The mean squared difference of the Gram matrices, and its gradient for F, (C, H, W)."""
+    """The mean squared difference of the Gram matrices,
+    and its gradient for F, (C, H, W)."""
     ...

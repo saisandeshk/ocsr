@@ -26,7 +26,11 @@ def test_every_name_for_the_list_sees_it():
 def test_all_or_none_go():
     items = [1, 2]
     assert drop(items, lambda x: False) == 0 and items == [1, 2]
-    assert drop(items, lambda x: True) == 2 and items == [] and drop(items, lambda x: True) == 0
+    assert (
+        drop(items, lambda x: True) == 2
+        and items == []
+        and drop(items, lambda x: True) == 0
+    )
 
 
 def test_each_item_is_asked_once_in_order():
@@ -58,15 +62,23 @@ def test_the_equal_item_that_stays_is_the_right_one():
 
 def test_two_hundred_thousand_items():
     items = list(range(200_000))
-    assert drop(items, lambda x: x % 2 == 0) == 100_000 and items == list(range(1, 200_000, 2))
+    assert drop(items, lambda x: x % 2 == 0) == 100_000 and items == list(
+        range(1, 200_000, 2)
+    )
 
 
 def test_sessions_that_are_over_go():
     sessions = {"ada": 10, "bob": 25, "cleo": 12, "dan": 3}
     same = sessions
-    assert expire(sessions, 12) == ["ada", "cleo", "dan"] and same == {"bob": 25} and same is sessions
+    assert (
+        expire(sessions, 12) == ["ada", "cleo", "dan"]
+        and same == {"bob": 25}
+        and same is sessions
+    )
 
 
 def test_no_session_is_over():
     sessions = {"ada": 10}
-    assert expire(sessions, 9.5) == [] and sessions == {"ada": 10} and expire({}, 1) == []
+    assert (
+        expire(sessions, 9.5) == [] and sessions == {"ada": 10} and expire({}, 1) == []
+    )

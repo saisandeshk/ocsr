@@ -11,10 +11,12 @@ def compound_scale(
 def scale_network(
     stages: list[tuple[int, int, int]], side: int, phi: float
 ) -> tuple[list[tuple[int, int, int]], int]:
-    """The enlarged stages (layers, channels, reduction), and the new side of the picture."""
+    """The enlarged stages (layers, channels, reduction),
+    and the new side of the picture."""
     ...
 
 
 def work(stages: list[tuple[int, int, int]], side: int) -> float:
-    """The multiplications of all layers, each a 3 by 3 convolution that keeps the number of maps."""
+    """The multiplications of all layers, each a 3 by 3 convolution that keeps
+    the number of maps."""
     ...

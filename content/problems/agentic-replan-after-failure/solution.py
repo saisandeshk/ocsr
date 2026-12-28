@@ -19,14 +19,26 @@ def plan(facts: set[str], goal: set[str], actions: list[Action]) -> list[str] | 
         done.add(now)
         for name, needs, adds, removes, price in actions:
             if needs <= now:
-                heapq.heappush(heap, (cost + price, next(number), (now - removes) | adds, [*names, name]))
+                heapq.heappush(
+                    heap,
+                    (
+                        cost + price,
+                        next(number),
+                        (now - removes) | adds,
+                        [*names, name],
+                    ),
+                )
     return None
 
 
 def reach(
-    facts: set[str], goal: set[str], actions: list[Action], attempt: Callable[[str], bool]
+    facts: set[str],
+    goal: set[str],
+    actions: list[Action],
+    attempt: Callable[[str], bool],
 ) -> tuple[bool, list[str]]:
-    """Whether the goal was reached in the real world, and everything that was attempted."""
+    """Whether the goal was reached in the real world,
+    and everything that was attempted."""
     facts, actions = set(facts), list(actions)
     attempted: list[str] = []
     while (names := plan(facts, goal, actions)) is not None:

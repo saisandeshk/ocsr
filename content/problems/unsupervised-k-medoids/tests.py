@@ -24,7 +24,9 @@ def test_only_the_members_count():
 
 
 def test_an_outlier_can_be_as_far_away_as_it_likes():
-    picks = {medoid(distances([3, 1, 2, 5, 4, far]), np.arange(6)) for far in (10, 1e4, 1e9)}
+    picks = {
+        medoid(distances([3, 1, 2, 5, 4, far]), np.arange(6)) for far in (10, 1e4, 1e9)
+    }
     assert len(picks) == 1
 
 
@@ -35,7 +37,16 @@ def test_two_groups_on_a_line():
 
 def test_a_table_without_coordinates():
     # Three friends, and three others, with distances that nobody could draw.
-    D = np.array([[0, 1, 1, 9, 8, 9], [1, 0, 3, 9, 9, 9], [1, 3, 0, 7, 9, 9], [9, 9, 7, 0, 2, 2], [8, 9, 9, 2, 0, 5], [9, 9, 9, 2, 5, 0]])
+    D = np.array(
+        [
+            [0, 1, 1, 9, 8, 9],
+            [1, 0, 3, 9, 9, 9],
+            [1, 3, 0, 7, 9, 9],
+            [9, 9, 7, 0, 2, 2],
+            [8, 9, 9, 2, 0, 5],
+            [9, 9, 9, 2, 5, 0],
+        ]
+    )
     labels, medoids = k_medoids(D, np.array([1, 5]))
     assert labels.tolist() == [0, 0, 0, 1, 1, 1] and medoids.tolist() == [0, 3]
 
@@ -45,7 +56,9 @@ def test_after_the_last_step_nothing_wants_to_change():
     for seed in range(5):
         D = distances(rng.normal(size=(40, 3)))
         labels, medoids = k_medoids(D, rng.choice(40, size=4, replace=False))
-        assert np.array_equal(labels, [min(range(4), key=lambda k: row[medoids[k]]) for row in D])
+        assert np.array_equal(
+            labels, [min(range(4), key=lambda k: row[medoids[k]]) for row in D]
+        )
         for k in range(4):
             members = np.flatnonzero(labels == k)
             sums = {i: sum(D[i, j] for j in members) for i in members}
@@ -55,7 +68,8 @@ def test_after_the_last_step_nothing_wants_to_change():
 def test_the_rounds_can_be_limited():
     D = distances([0, 1, 2, 3, 4, 20, 21, 22])
     labels, medoids = k_medoids(D, np.array([0, 1]), rounds=1)
-    # In the first round everybody except 0 goes to 1, and the middle of the seven others is 4.
+    # In the first round everybody except 0 goes to 1,
+    # and the middle of the seven others is 4.
     assert medoids.tolist() == [0, 4] and labels.tolist() == [0, 0, 0, 1, 1, 1, 1, 1]
     labels, medoids = k_medoids(D, np.array([0, 5]), rounds=0)
     assert medoids.tolist() == [0, 5] and labels.tolist() == [0] * 5 + [1] * 3

@@ -11,7 +11,9 @@ def always(arm):
 
 
 def test_the_best_arm_costs_nothing():
-    assert np.allclose(run(always(1), np.array([0.2, 0.9]), 5, np.random.default_rng(0)), 0)
+    assert np.allclose(
+        run(always(1), np.array([0.2, 0.9]), 5, np.random.default_rng(0)), 0
+    )
 
 
 def test_a_worse_arm_costs_the_same_in_each_round():
@@ -30,8 +32,12 @@ def test_the_counts_are_those_before_the_round():
     # The arms were 1, 2, 0, 1, 2, 0, 1; arm 1 never clicks and the others always do.
     assert all(w.shape == l.shape == (3,) for w, l in seen)
     assert np.array_equal(seen[0][0] + seen[0][1], [0, 0, 0])
-    assert np.array_equal(seen[4][0], [1, 0, 1]) and np.array_equal(seen[4][1], [0, 2, 0])
-    assert np.array_equal(seen[6][0], [2, 0, 2]) and np.array_equal(seen[6][1], [0, 2, 0])
+    assert np.array_equal(seen[4][0], [1, 0, 1]) and np.array_equal(
+        seen[4][1], [0, 2, 0]
+    )
+    assert np.array_equal(seen[6][0], [2, 0, 2]) and np.array_equal(
+        seen[6][1], [0, 2, 0]
+    )
 
 
 def test_clicks_come_as_often_as_the_rate_says():
@@ -72,7 +78,13 @@ def test_thompson_flattens_and_greedy_does_not():
     rates = np.array([0.5, 0.6, 0.8])
     late = {}
     for name in ("greedy", "thompson"):
-        runs = np.mean([run(getattr(mod, name), rates, 600, np.random.default_rng(i)) for i in range(30)], axis=0)
+        runs = np.mean(
+            [
+                run(getattr(mod, name), rates, 600, np.random.default_rng(i))
+                for i in range(30)
+            ],
+            axis=0,
+        )
         late[name] = runs[-1] - runs[299]
     assert late["thompson"] < 0.5 * late["greedy"]
 

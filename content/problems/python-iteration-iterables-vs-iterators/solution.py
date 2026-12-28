@@ -7,7 +7,8 @@ def is_used_up_by_a_loop(items: Iterable) -> bool:
 
 
 def shares(numbers: Iterable[float]) -> list[float]:
-    """The share of each number in the sum of all, for anything that one can walk through."""
+    """The share of each number in the sum of all,
+    for anything that one can walk through."""
     kept = list(numbers)
     total = sum(kept)
     return [n / total for n in kept]

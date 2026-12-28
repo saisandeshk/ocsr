@@ -23,7 +23,9 @@ def test_classes_can_have_different_numbers_of_sentences():
 
 def test_the_scores_are_scaled_cosines():
     images, classes = np.array([[2.0, 0.0]]), np.array([[5.0, 0.0], [0.0, 1.0]])
-    np.testing.assert_allclose(classify(images, classes, scale=np.log(3)), [[0.75, 0.25]])
+    np.testing.assert_allclose(
+        classify(images, classes, scale=np.log(3)), [[0.75, 0.25]]
+    )
 
 
 def test_the_probabilities_of_a_picture_add_up_to_one():
@@ -35,17 +37,24 @@ def test_the_probabilities_of_a_picture_add_up_to_one():
 def test_lengths_do_not_matter():
     images, classes = rng.normal(size=(4, 5)), rng.normal(size=(3, 5))
     want = classify(images, classes)
-    np.testing.assert_allclose(classify(images * [[9], [0.1], [3], [1]], classes * [[2], [7], [0.01]]), want)
+    np.testing.assert_allclose(
+        classify(images * [[9], [0.1], [3], [1]], classes * [[2], [7], [0.01]]), want
+    )
 
 
 def test_a_large_scale_does_not_overflow():
-    p = classify(np.array([[1.0, 0.0]]), np.array([[1.0, 0.0], [-1.0, 0.0]]), scale=1000.0)
+    p = classify(
+        np.array([[1.0, 0.0]]), np.array([[1.0, 0.0], [-1.0, 0.0]]), scale=1000.0
+    )
     np.testing.assert_allclose(p, [[1, 0]])
 
 
 def test_more_sentences_find_the_direction_better():
     truth = np.array([[1.0] + [0.0] * 49])
-    near = [class_vectors([truth + rng.normal(0, 0.5, size=(m, 50))])[0, 0] for m in (1, 200)]
+    near = [
+        class_vectors([truth + rng.normal(0, 0.5, size=(m, 50))])[0, 0]
+        for m in (1, 200)
+    ]
     assert near[0] < 0.6 and near[1] > 0.95
 
 

@@ -14,6 +14,9 @@ def packed_positions(lengths: np.ndarray) -> np.ndarray:
 
 
 def packed_mask(lengths: np.ndarray) -> np.ndarray:
-    """True where token i may look at token j: same text, and not after i. Returns (T, T)."""
+    """True where token i may look at token j: same text, and not after i.
+
+    Returns (T, T).
+    """
     text = np.repeat(np.arange(len(lengths)), lengths)
     return np.tril(text[:, None] == text)

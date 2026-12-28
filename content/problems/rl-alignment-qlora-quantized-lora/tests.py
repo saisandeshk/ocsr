@@ -4,7 +4,10 @@ from _load import load_solution
 
 _module = load_solution(__file__)
 compute_int8_scale, quantize_int8 = _module.compute_int8_scale, _module.quantize_int8
-dequantize_int8, qlora_linear_forward = _module.dequantize_int8, _module.qlora_linear_forward
+dequantize_int8, qlora_linear_forward = (
+    _module.dequantize_int8,
+    _module.qlora_linear_forward,
+)
 
 
 def test_the_largest_number_becomes_127():
@@ -24,24 +27,38 @@ def test_a_scale_for_each_row():
 
 
 def test_the_nearest_number_and_not_the_next_lower():
-    assert quantize_int8(np.array([0.9, -0.9, 2.2, -2.2]), 1.0).tolist() == [1, -1, 2, -2]
+    assert quantize_int8(np.array([0.9, -0.9, 2.2, -2.2]), 1.0).tolist() == [
+        1,
+        -1,
+        2,
+        -2,
+    ]
 
 
 def test_beyond_the_grid_is_cut_off():
-    assert quantize_int8(np.array([130.0, 500, -130, -500]), 1.0).tolist() == [127, 127, -128, -128]
+    assert quantize_int8(np.array([130.0, 500, -130, -500]), 1.0).tolist() == [
+        127,
+        127,
+        -128,
+        -128,
+    ]
 
 
 def test_zeros_do_no_harm():
     with np.errstate(all="raise"):
         assert compute_int8_scale(np.zeros((2, 3))) == 1
-        assert np.allclose(compute_int8_scale(np.array([[0.0, 0], [254, 1]]), per_row=True), [[1], [2]])
+        assert np.allclose(
+            compute_int8_scale(np.array([[0.0, 0], [254, 1]]), per_row=True), [[1], [2]]
+        )
 
 
 def test_back_to_ordinary_numbers():
     got = dequantize_int8(np.array([[100, -128], [3, 0]], dtype=np.int8), 2.0)
     assert got.dtype == np.float32
     assert np.array_equal(got, [[200, -256], [6, 0]])
-    got = dequantize_int8(np.array([[100, -128], [3, 0]], dtype=np.int8), np.array([[2.0], [0.5]]))
+    got = dequantize_int8(
+        np.array([[100, -128], [3, 0]], dtype=np.int8), np.array([[2.0], [0.5]])
+    )
     assert got.dtype == np.float32
     assert np.array_equal(got, [[200, -256], [1.5, 0]])
 

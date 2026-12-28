@@ -11,7 +11,8 @@ def nf4_levels() -> np.ndarray:
 
 
 def nf4_quantize(w: np.ndarray, block: int) -> tuple[np.ndarray, np.ndarray]:
-    """The number of the nearest level for each weight, (n,) as np.uint8, and a scale for each block, (n / block,)."""
+    """The number of the nearest level for each weight, (n,) as np.uint8,
+    and a scale for each block, (n / block,)."""
     ...
 
 

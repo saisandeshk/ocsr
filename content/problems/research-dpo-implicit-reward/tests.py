@@ -11,7 +11,10 @@ def kl(p, q):
 
 
 def test_a_reward_of_beta_times_ln_two_doubles_the_odds():
-    np.testing.assert_allclose(tilt(np.array([0.5, 0.5]), np.array([0.3 * np.log(2), 0.0]), 0.3), [2 / 3, 1 / 3])
+    np.testing.assert_allclose(
+        tilt(np.array([0.5, 0.5]), np.array([0.3 * np.log(2), 0.0]), 0.3),
+        [2 / 3, 1 / 3],
+    )
 
 
 def test_equal_rewards_leave_the_model_alone():
@@ -57,5 +60,7 @@ def test_no_model_within_the_distance_gets_more():
 
 
 def test_a_wider_limit_never_gives_less():
-    got = [best_within(REF, REWARDS, limit) @ REWARDS for limit in (0.01, 0.1, 0.3, 0.6)]
+    got = [
+        best_within(REF, REWARDS, limit) @ REWARDS for limit in (0.01, 0.1, 0.3, 0.6)
+    ]
     assert got == sorted(got)

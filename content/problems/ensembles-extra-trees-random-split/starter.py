@@ -5,13 +5,19 @@ from _load import load_solution
 information_gain = load_solution("decision-trees-information-gain").information_gain
 
 
-def random_split(X: np.ndarray, y: np.ndarray, k: int, rng: np.random.Generator) -> tuple[int, float, float] | None:
-    """The best of k random questions as (feature, threshold, gain), or None. X: (N, D). y: (N,), whole numbers."""
+def random_split(
+    X: np.ndarray, y: np.ndarray, k: int, rng: np.random.Generator
+) -> tuple[int, float, float] | None:
+    """The best of k random questions as (feature, threshold, gain), or None.
+
+    X: (N, D). y: (N,), whole numbers.
+    """
     ...
 
 
 def extra_tree(X: np.ndarray, y: np.ndarray, k: int, rng: np.random.Generator) -> dict:
-    """A tree of random questions, grown until each leaf is pure or cannot be divided."""
+    """A tree of random questions, grown until each leaf is pure
+    or cannot be divided."""
     ...
 
 
@@ -28,7 +34,14 @@ def vote(trees: list[dict], X: np.ndarray) -> np.ndarray:
 
     def leaf(node, row):
         while not node["leaf"]:
-            node = node["left"] if row[node["feature"]] <= node["threshold"] else node["right"]
+            node = (
+                node["left"]
+                if row[node["feature"]] <= node["threshold"]
+                else node["right"]
+            )
         return node["prediction"]
 
-    return np.array([sum(leaf(tree, row) for tree in trees) > len(trees) / 2 for row in X], dtype=int)
+    return np.array(
+        [sum(leaf(tree, row) for tree in trees) > len(trees) / 2 for row in X],
+        dtype=int,
+    )

@@ -5,7 +5,9 @@ learning_rate = load_solution(__file__).learning_rate
 
 
 def test_the_target_grows_with_the_batch():
-    assert [learning_rate(10, b) for b in (256, 512, 8192)] == pytest.approx([0.1, 0.2, 3.2])
+    assert [learning_rate(10, b) for b in (256, 512, 8192)] == pytest.approx(
+        [0.1, 0.2, 3.2]
+    )
 
 
 def test_the_warmup_begins_with_the_rate_of_the_small_batch():
@@ -35,7 +37,10 @@ def test_it_drops_exactly_at_the_given_epochs():
 
 
 def test_a_schedule_of_your_own():
-    got = [learning_rate(e, 300, base=1.0, reference=100, warmup=2, drops=(4,)) for e in (0, 1, 2, 3, 4, 9)]
+    got = [
+        learning_rate(e, 300, base=1.0, reference=100, warmup=2, drops=(4,))
+        for e in (0, 1, 2, 3, 4, 9)
+    ]
     assert got == pytest.approx([1.0, 2.0, 3.0, 3.0, 0.3, 0.3])
 
 

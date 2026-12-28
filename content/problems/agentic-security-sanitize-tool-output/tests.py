@@ -8,7 +8,10 @@ X = "[REDACTED]"
 
 
 def test_a_text_without_secrets():
-    assert sanitize_tool_output("the weather is sunny", ["password", "rain"]) == "the weather is sunny"
+    assert (
+        sanitize_tool_output("the weather is sunny", ["password", "rain"])
+        == "the weather is sunny"
+    )
     assert sanitize_tool_output("nothing to hide", []) == "nothing to hide"
     assert sanitize_tool_output("", ["a"]) == ""
 
@@ -45,11 +48,16 @@ def test_secrets_that_touch_become_one_stretch():
 
 
 def test_the_marker_is_not_searched():
-    assert sanitize_tool_output("key 77 of ED", ["77", "ED", "RED", "["]) == f"key {X} of {X}"
+    assert (
+        sanitize_tool_output("key 77 of ED", ["77", "ED", "RED", "["])
+        == f"key {X} of {X}"
+    )
 
 
 def test_signs_with_a_meaning_elsewhere():
-    assert sanitize_tool_output("a.c abc (x*) \\1", ["a.c", "(x*)"]) == f"{X} abc {X} \\1"
+    assert (
+        sanitize_tool_output("a.c abc (x*) \\1", ["a.c", "(x*)"]) == f"{X} abc {X} \\1"
+    )
 
 
 def test_upper_and_lower_case_differ():
@@ -61,7 +69,10 @@ def test_an_empty_secret_is_ignored():
 
 
 def test_line_breaks_and_other_alphabets():
-    assert sanitize_tool_output("naïve\nkey: ключ\n", ["ключ", "e\nk"]) == f"naïv{X}ey: {X}\n"
+    assert (
+        sanitize_tool_output("naïve\nkey: ключ\n", ["ключ", "e\nk"])
+        == f"naïv{X}ey: {X}\n"
+    )
 
 
 def test_random_texts_against_the_definition():

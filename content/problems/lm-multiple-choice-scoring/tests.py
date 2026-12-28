@@ -33,8 +33,17 @@ def test_another_way_is_an_error():
 
 
 def test_the_accuracy_depends_on_the_way():
-    questions = [(GIVEN, ALONE, 0), (GIVEN, ALONE, 1), (GIVEN, ALONE, 1), (GIVEN, ALONE, 2)]
-    assert [accuracy(questions, how) for how in ("sum", "mean", "gain")] == [0.25, 0.25, 0.5]
+    questions = [
+        (GIVEN, ALONE, 0),
+        (GIVEN, ALONE, 1),
+        (GIVEN, ALONE, 1),
+        (GIVEN, ALONE, 2),
+    ]
+    assert [accuracy(questions, how) for how in ("sum", "mean", "gain")] == [
+        0.25,
+        0.25,
+        0.5,
+    ]
 
 
 def test_of_equal_answers_the_first_one_is_taken():

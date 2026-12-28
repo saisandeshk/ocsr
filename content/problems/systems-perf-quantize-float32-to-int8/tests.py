@@ -14,12 +14,19 @@ def back(q, scale, zero_point):
 
 def test_numbers_on_one_side_get_all_steps():
     q, scale, zero = quantize(np.array([0.0, 25.5, 10.0]))
-    assert scale == pytest.approx(0.1) and zero == -128 and q.tolist() == [-128, 127, -28] and q.dtype == np.int8
+    assert (
+        scale == pytest.approx(0.1)
+        and zero == -128
+        and q.tolist() == [-128, 127, -28]
+        and q.dtype == np.int8
+    )
 
 
 def test_numbers_that_are_never_positive():
     q, scale, zero = quantize(np.array([-51.0, 0.0, -1.0]))
-    assert scale == pytest.approx(0.2) and zero == 127 and q.tolist() == [-128, 127, 122]
+    assert (
+        scale == pytest.approx(0.2) and zero == 127 and q.tolist() == [-128, 127, 122]
+    )
 
 
 def test_a_lopsided_range():
@@ -44,12 +51,20 @@ def test_nobody_is_off_by_more_than_a_step():
         x = rng.uniform(low, high, size=(20, 30))
         q, scale, zero = quantize(x)
         off = np.abs(back(q, scale, zero) - x)
-        assert q.shape == x.shape and off.max() <= scale and np.mean(off) < 0.3 * scale, (low, high)
+        assert (
+            q.shape == x.shape and off.max() <= scale and np.mean(off) < 0.3 * scale
+        ), (low, high)
 
 
 def test_the_range_includes_zero_even_if_the_numbers_do_not():
-    assert compute_scale_zero_point(np.array([99.0, 102.0])) == (pytest.approx(0.4), -128)
-    assert compute_scale_zero_point(np.array([-102.0, -99.0])) == (pytest.approx(0.4), 127)
+    assert compute_scale_zero_point(np.array([99.0, 102.0])) == (
+        pytest.approx(0.4),
+        -128,
+    )
+    assert compute_scale_zero_point(np.array([-102.0, -99.0])) == (
+        pytest.approx(0.4),
+        127,
+    )
 
 
 def test_the_largest_value_does_not_wrap_around():
@@ -61,7 +76,12 @@ def test_the_largest_value_does_not_wrap_around():
 
 def test_fewer_bits_have_fewer_steps():
     q, scale, zero = quantize(np.array([0.0, 1.0, 7.4, 15.0]), num_bits=4)
-    assert scale == pytest.approx(1) and zero == -8 and q.tolist() == [-8, -7, -1, 7] and q.dtype == np.int8
+    assert (
+        scale == pytest.approx(1)
+        and zero == -8
+        and q.tolist() == [-8, -7, -1, 7]
+        and q.dtype == np.int8
+    )
 
 
 def test_nothing_but_zeros():

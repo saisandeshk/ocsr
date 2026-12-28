@@ -3,7 +3,10 @@ import numpy as np
 from _load import load_solution
 
 _module = load_solution(__file__)
-reward_model_loss, reward_gradients = _module.reward_model_loss, _module.reward_gradients
+reward_model_loss, reward_gradients = (
+    _module.reward_model_loss,
+    _module.reward_gradients,
+)
 preference_accuracy = _module.preference_accuracy
 
 
@@ -45,9 +48,14 @@ def test_the_gradients_by_finite_differences():
 
 
 def test_a_pair_pulls_as_hard_as_the_model_was_surprised():
-    # The probabilities of the wrong result are 1/4 and 3/4, with a weight of 1/2 for each pair.
-    chosen, rejected = reward_gradients(np.array([np.log(3), 0.0]), np.array([0.0, np.log(3)]))
-    assert np.allclose(chosen, [-1 / 8, -3 / 8]) and np.allclose(rejected, [1 / 8, 3 / 8])
+    # The probabilities of the wrong result are 1/4 and 3/4,
+    # with a weight of 1/2 for each pair.
+    chosen, rejected = reward_gradients(
+        np.array([np.log(3), 0.0]), np.array([0.0, np.log(3)])
+    )
+    assert np.allclose(chosen, [-1 / 8, -3 / 8]) and np.allclose(
+        rejected, [1 / 8, 3 / 8]
+    )
 
 
 def test_a_draw_is_not_a_win():

@@ -2,8 +2,12 @@ import numpy as np
 
 
 def refine(A: np.ndarray, colors: np.ndarray) -> np.ndarray:
-    """One round: new colors, (N,), from the old ones, (N,), and those of the neighbors."""
-    signatures = [(int(own), tuple(sorted(colors[row > 0].tolist()))) for own, row in zip(colors, A)]
+    """One round: new colors, (N,), from the old ones, (N,),
+    and those of the neighbors."""
+    signatures = [
+        (int(own), tuple(sorted(colors[row > 0].tolist())))
+        for own, row in zip(colors, A)
+    ]
     place = {signature: i for i, signature in enumerate(sorted(set(signatures)))}
     return np.array([place[signature] for signature in signatures])
 

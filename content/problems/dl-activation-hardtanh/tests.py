@@ -17,11 +17,15 @@ def test_outside_it_stops_at_the_limits():
 
 def test_gradients_pass_only_between_the_limits():
     x = np.array([-7.0, -0.5, 0.25, 7.0])
-    assert np.array_equal(hardtanh_backward(np.array([9.0, -1.0, 2.0, 9.0]), x), [0, -1, 2, 0])
+    assert np.array_equal(
+        hardtanh_backward(np.array([9.0, -1.0, 2.0, 9.0]), x), [0, -1, 2, 0]
+    )
 
 
 def test_the_input_decides_and_not_the_gradient():
-    assert np.array_equal(hardtanh_backward(np.array([50.0, 0.5]), np.array([0.5, 50.0])), [50, 0])
+    assert np.array_equal(
+        hardtanh_backward(np.array([50.0, 0.5]), np.array([0.5, 50.0])), [50, 0]
+    )
 
 
 def test_at_the_limits_the_slope_is_zero():
@@ -31,7 +35,9 @@ def test_at_the_limits_the_slope_is_zero():
 def test_other_limits_make_a_relu6():
     x = np.array([-1.0, 0.5, 5.9, 8.0])
     assert np.array_equal(hardtanh(x, 0, 6), [0, 0.5, 5.9, 6])
-    assert np.array_equal(hardtanh_backward(np.ones(4), x, min_val=0, max_val=6), [0, 1, 1, 0])
+    assert np.array_equal(
+        hardtanh_backward(np.ones(4), x, min_val=0, max_val=6), [0, 1, 1, 0]
+    )
 
 
 def test_the_gradient_is_the_measured_slope():

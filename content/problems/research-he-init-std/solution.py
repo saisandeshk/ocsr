@@ -10,9 +10,11 @@ def measured_init(
     rng: np.random.Generator,
     target: float = 1.0,
 ) -> tuple[list[np.ndarray], list[float]]:
-    """Weights for a chain of layers, scaled so that h @ W has this standard deviation, and that of each output.
+    """Weights for a chain of layers, scaled so that h @ W has this standard deviation,
+    and that of each output.
 
-    X: (N, D). The weights have the shapes (D, widths[0]), (widths[0], widths[1]), and so on.
+    X: (N, D).
+    The weights have the shapes (D, widths[0]), (widths[0], widths[1]), and so on.
     """
     weights, spread, h = [], [], X
     for width in widths:

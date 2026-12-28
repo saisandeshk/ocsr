@@ -4,7 +4,10 @@ run = load_solution(__file__).run
 
 
 def says(*what):
-    """An agent that says these things in turn, and the last one again and again. It keeps the notes it has seen."""
+    """An agent that says these things in turn, and the last one again and again.
+
+    It keeps the notes it has seen.
+    """
 
     def agent(task, notes):
         agent.seen.append(notes)
@@ -33,7 +36,11 @@ def test_the_same_handoff_again_is_a_circle():
 def test_the_same_agent_with_a_new_note_is_no_circle():
     a = says(("handoff", "b", "x"), ("handoff", "b", "and also z"))
     b = says(("handoff", "a", "what about z?"), ("answer", "fine"))
-    assert run({"a": a, "b": b}, "a", "t", 50) == ("answer", "fine", ["a", "b", "a", "b"])
+    assert run({"a": a, "b": b}, "a", "t", 50) == (
+        "answer",
+        "fine",
+        ["a", "b", "a", "b"],
+    )
 
 
 def test_the_limit_counts_every_question():
@@ -54,7 +61,11 @@ def test_an_unknown_name_comes_back_as_a_note():
 
 
 def test_insisting_on_a_wrong_name_ends_at_the_limit():
-    assert run({"a": says(("handoff", "nobody", "please"))}, "a", "t", 3) == ("limit", "", ["a"] * 3)
+    assert run({"a": says(("handoff", "nobody", "please"))}, "a", "t", 3) == (
+        "limit",
+        "",
+        ["a"] * 3,
+    )
 
 
 def test_an_agent_cannot_rewrite_the_notes():

@@ -11,7 +11,11 @@ best_limit = _module.best_limit
 
 def test_a_few_values_by_hand():
     q, scale = quantize(np.array([0.0, 1.0, -12.7, 0.26, 12.7]), limit=12.7)
-    assert q.tolist() == [0, 10, -127, 3, 127] and q.dtype == np.int8 and scale == pytest.approx(0.1)
+    assert (
+        q.tolist() == [0, 10, -127, 3, 127]
+        and q.dtype == np.int8
+        and scale == pytest.approx(0.1)
+    )
 
 
 def test_values_beyond_the_limit_are_cut_off():
@@ -20,7 +24,9 @@ def test_values_beyond_the_limit_are_cut_off():
 
 
 def test_fewer_levels_and_any_shape():
-    q, scale = quantize(np.array([[7.0, -3.2], [0.4, -90.0], [2.6, 1.0]]), limit=7.0, levels=7)
+    q, scale = quantize(
+        np.array([[7.0, -3.2], [0.4, -90.0], [2.6, 1.0]]), limit=7.0, levels=7
+    )
     assert q.tolist() == [[7, -3], [0, -7], [3, 1]] and scale == pytest.approx(1)
 
 
@@ -34,7 +40,9 @@ def test_nobody_is_off_by_more_than_half_a_step():
     for levels in (127, 7, 1):
         q, scale = quantize(x, 3.0, levels)
         off = np.abs(x - restore(q, scale))
-        assert off.max() <= scale / 2 + 1e-12 and np.isclose(np.mean(off**2), scale**2 / 12, rtol=0.05), levels
+        assert off.max() <= scale / 2 + 1e-12 and np.isclose(
+            np.mean(off**2), scale**2 / 12, rtol=0.05
+        ), levels
 
 
 def test_the_best_limit_is_the_one_with_the_smallest_error():
@@ -42,7 +50,13 @@ def test_the_best_limit_is_the_one_with_the_smallest_error():
     x[7] = -15
     limits = [1.0, 2.0, 3.0, 5.0, 8.0, 15.0]
     for levels in (3, 7, 31, 127):
-        errors = [np.mean((np.clip(np.round(x * levels / c), -levels, levels) * c / levels - x) ** 2) for c in limits]
+        errors = [
+            np.mean(
+                (np.clip(np.round(x * levels / c), -levels, levels) * c / levels - x)
+                ** 2
+            )
+            for c in limits
+        ]
         assert best_limit(x, limits, levels) == limits[int(np.argmin(errors))], levels
 
 

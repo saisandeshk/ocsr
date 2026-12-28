@@ -2,7 +2,8 @@ import math
 
 
 def level_after(dose: float, kept: float, days: int) -> float:
-    """dose + dose * kept + dose * kept**2 + ..., with as many terms as there are days."""
+    """dose + dose * kept + dose * kept**2 + ...,
+    with as many terms as there are days."""
     if kept == 1:
         return dose * days
     return dose * (1 - kept**days) / (1 - kept)

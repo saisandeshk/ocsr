@@ -12,12 +12,19 @@ def order(n, epoch, seed):
 
 def together(n, batch, per_worker, epoch=0, seed=0):
     """For each step, what all workers read, one after the other."""
-    parts = [worker_batches(n, batch, per_worker, w, epoch, seed) for w in range(workers_needed(batch, per_worker))]
+    parts = [
+        worker_batches(n, batch, per_worker, w, epoch, seed)
+        for w in range(workers_needed(batch, per_worker))
+    ]
     return [np.concatenate(step) for step in zip(*parts, strict=True)]
 
 
 def test_the_number_of_workers_is_rounded_up():
-    assert workers_needed(8192, 32) == 256 and workers_needed(10, 3) == 4 and workers_needed(3, 10) == 1
+    assert (
+        workers_needed(8192, 32) == 256
+        and workers_needed(10, 3) == 4
+        and workers_needed(3, 10) == 1
+    )
     assert type(workers_needed(10, 3)) is int
     assert workers_needed(10**17 + 1, 10) == 10**16 + 1
 
@@ -37,11 +44,16 @@ def test_all_workers_together_are_one_large_machine():
         want = order(n, 0, 0)
         got = together(n, batch, per_worker)
         assert len(got) == n // batch
-        assert all(np.array_equal(g, want[s * batch : (s + 1) * batch]) for s, g in enumerate(got))
+        assert all(
+            np.array_equal(g, want[s * batch : (s + 1) * batch])
+            for s, g in enumerate(got)
+        )
 
 
 def test_the_last_worker_may_have_less():
-    sizes = [[len(rows) for rows in worker_batches(20, 8, 3, w, 0, 0)] for w in range(3)]
+    sizes = [
+        [len(rows) for rows in worker_batches(20, 8, 3, w, 0, 0)] for w in range(3)
+    ]
     assert sizes == [[3, 3], [3, 3], [2, 2]]
 
 
@@ -52,8 +64,13 @@ def test_another_division_of_the_work_reads_the_same_rows():
 
 def test_no_row_comes_twice_and_each_epoch_differs():
     first, second = (np.concatenate(together(96, 32, 8, epoch=e)) for e in (0, 1))
-    assert sorted(first) == sorted(second) == list(range(96)) and not np.array_equal(first, second)
+    assert sorted(first) == sorted(second) == list(range(96)) and not np.array_equal(
+        first, second
+    )
 
 
 def test_too_few_rows_make_no_step():
-    assert worker_batches(7, 8, 4, 0, 0, 0) == [] and len(worker_batches(8, 8, 4, 1, 0, 0)) == 1
+    assert (
+        worker_batches(7, 8, 4, 0, 0, 0) == []
+        and len(worker_batches(8, 8, 4, 1, 0, 0)) == 1
+    )

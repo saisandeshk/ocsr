@@ -14,7 +14,12 @@ def test_pixels_that_have_room():
 
 
 def test_bright_pixels_stay_bright():
-    assert brighten(np.array([200, 155, 156, 255], np.uint8), 100).tolist() == [255, 255, 255, 255]
+    assert brighten(np.array([200, 155, 156, 255], np.uint8), 100).tolist() == [
+        255,
+        255,
+        255,
+        255,
+    ]
 
 
 def test_dark_pixels_stay_dark():
@@ -30,13 +35,20 @@ def test_every_pixel_and_every_amount():
 
 def test_the_difference_has_no_direction():
     a, b = np.array([10, 200, 0], np.uint8), np.array([30, 50, 255], np.uint8)
-    assert difference(a, b).tolist() == [20, 150, 255] and difference(b, a).tolist() == [20, 150, 255]
+    assert difference(a, b).tolist() == [20, 150, 255] and difference(
+        b, a
+    ).tolist() == [20, 150, 255]
 
 
 def test_every_pair_of_pixels():
-    a, b = np.repeat(EVERY, 256).reshape(256, 256), np.tile(EVERY, 256).reshape(256, 256)
+    a, b = (
+        np.repeat(EVERY, 256).reshape(256, 256),
+        np.tile(EVERY, 256).reshape(256, 256),
+    )
     got = difference(a, b)
-    assert got.dtype == np.uint8 and got.tolist() == [[abs(i - j) for j in range(256)] for i in range(256)]
+    assert got.dtype == np.uint8 and got.tolist() == [
+        [abs(i - j) for j in range(256)] for i in range(256)
+    ]
 
 
 def test_images_with_colors():

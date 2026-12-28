@@ -21,9 +21,15 @@ def test_steps_larger_than_the_window():
 
 
 def test_each_map_is_by_itself():
-    image = np.stack([np.zeros((4, 4)), np.full((4, 4), 5.0), np.arange(16.0).reshape(4, 4)])
+    image = np.stack(
+        [np.zeros((4, 4)), np.full((4, 4), 5.0), np.arange(16.0).reshape(4, 4)]
+    )
     got = max_pool2d(image, 2)
-    assert got.shape == (3, 2, 2) and got[0].tolist() == [[0, 0], [0, 0]] and got[2].tolist() == [[5, 7], [13, 15]]
+    assert (
+        got.shape == (3, 2, 2)
+        and got[0].tolist() == [[0, 0], [0, 0]]
+        and got[2].tolist() == [[5, 7], [13, 15]]
+    )
 
 
 def test_what_is_left_over_is_not_used():
@@ -49,7 +55,9 @@ def test_the_type_stays():
 def test_a_small_move_inside_of_a_window_changes_nothing():
     image = np.zeros((1, 4, 4))
     image[0, 0, 0] = 1
-    assert np.array_equal(max_pool2d(image, 2), max_pool2d(np.roll(image, (1, 1), axis=(1, 2)), 2))
+    assert np.array_equal(
+        max_pool2d(image, 2), max_pool2d(np.roll(image, (1, 1), axis=(1, 2)), 2)
+    )
 
 
 def test_the_image_is_left_as_it_was():

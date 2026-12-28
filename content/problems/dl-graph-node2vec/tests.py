@@ -14,7 +14,8 @@ def graph(N, edges):
 
 
 def circle_of_groups(groups):
-    """Groups of five in which everybody knows everybody, with one edge from each group to the next."""
+    """Groups of five in which everybody knows everybody,
+    with one edge from each group to the next."""
     N = 5 * groups
     A = graph(N, [(i, j) for i in range(N) for j in range(i) if i // 5 == j // 5])
     return A + graph(N, [(5 * g + 4, (5 * g + 5) % N) for g in range(groups)])
@@ -22,8 +23,11 @@ def circle_of_groups(groups):
 
 def test_the_three_cases_by_hand():
     A = graph(5, [(0, 1), (0, 2), (1, 2), (1, 3), (1, 4)])
-    # Weights: back 1/0.5 = 2, node 2 has 1, nodes 3 and 4 have 1/4 each. The sum is 3.5.
-    assert np.allclose(step_probabilities(A, 0, 1, 0.5, 4), np.array([2, 0, 1, 0.25, 0.25]) / 3.5)
+    # Weights: back 1/0.5 = 2, node 2 has 1, nodes 3 and 4 have 1/4 each.
+    # The sum is 3.5.
+    assert np.allclose(
+        step_probabilities(A, 0, 1, 0.5, 4), np.array([2, 0, 1, 0.25, 0.25]) / 3.5
+    )
 
 
 def test_with_both_at_one_it_is_a_plain_walk():
@@ -61,7 +65,10 @@ def test_the_first_step_knows_no_factors():
 
 
 def test_the_second_step_follows_the_probabilities():
-    A, rng = graph(5, [(0, 1), (0, 2), (1, 2), (1, 3), (1, 4)]), np.random.default_rng(3)
+    A, rng = (
+        graph(5, [(0, 1), (0, 2), (1, 2), (1, 3), (1, 4)]),
+        np.random.default_rng(3),
+    )
     walks = np.array([walk(A, 0, 3, 0.5, 4, rng) for _ in range(5000)])
     after_one = walks[walks[:, 1] == 1, 2]
     got = np.bincount(after_one, minlength=5) / len(after_one)
@@ -70,5 +77,7 @@ def test_the_second_step_follows_the_probabilities():
 
 def test_a_small_q_leads_far_away():
     A, rng = circle_of_groups(8), np.random.default_rng(4)
-    groups = lambda p, q: np.mean([len(set(walk(A, 0, 30, p, q, rng) // 5)) for _ in range(60)])
+    groups = lambda p, q: np.mean(
+        [len(set(walk(A, 0, 30, p, q, rng) // 5)) for _ in range(60)]
+    )
     assert groups(1, 20) < 1.7 < 2 < groups(1, 1) < 3.2 < 4 < groups(1, 0.05)

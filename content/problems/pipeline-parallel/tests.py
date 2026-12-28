@@ -7,7 +7,8 @@ split_layers = load_solution(__file__).split_layers
 
 
 def slowest(costs, stages):
-    """The cost of the slowest stage, after a look whether the cuts are allowed at all."""
+    """The cost of the slowest stage, after a look whether the cuts
+    are allowed at all."""
     sizes = split_layers(list(costs), stages)
     assert len(sizes) == stages, "one number for each stage"
     assert min(sizes) >= 1, "every stage has a layer"

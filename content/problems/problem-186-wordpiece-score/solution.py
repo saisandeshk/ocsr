@@ -17,12 +17,15 @@ def _count(words: dict[tuple[str, ...], int]) -> tuple[Counter, Counter]:
 
 
 def pair_scores(words: dict[tuple[str, ...], int]) -> dict[tuple[str, str], float]:
-    """The score of each pair of neighbors: how often it appears, divided by the counts of both parts.
+    """The score of each pair of neighbors: how often it appears,
+    divided by the counts of both parts.
 
     words: from a word, as a tuple of pieces, to the number of times that it appears.
     """
     pieces, pairs = _count(words)
-    return {(a, b): together / (pieces[a] * pieces[b]) for (a, b), together in pairs.items()}
+    return {
+        (a, b): together / (pieces[a] * pieces[b]) for (a, b), together in pairs.items()
+    }
 
 
 def next_piece(words: dict[tuple[str, ...], int]) -> str:

@@ -10,7 +10,10 @@ ROWS = [["Ada", 36], ["Bo", 41], ["Cy", 29]]
 
 
 def test_each_row_becomes_a_dictionary():
-    assert records(HEADER, ROWS[:2]) == [{"name": "Ada", "age": 36}, {"name": "Bo", "age": 41}]
+    assert records(HEADER, ROWS[:2]) == [
+        {"name": "Ada", "age": 36},
+        {"name": "Bo", "age": 41},
+    ]
 
 
 def test_each_column_becomes_a_list():

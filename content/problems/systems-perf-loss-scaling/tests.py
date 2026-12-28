@@ -21,7 +21,11 @@ def test_small_gradients_survive_the_way_through_float16():
 
 
 def test_the_result_has_32_bits_or_more():
-    for given, want in ((np.float16, np.float32), (np.float32, np.float32), (np.float64, np.float64)):
+    for given, want in (
+        (np.float16, np.float32),
+        (np.float32, np.float32),
+        (np.float64, np.float64),
+    ):
         assert unscale_gradients([np.ones(2, given)], 2.0)[0].dtype == want
 
 
@@ -59,7 +63,8 @@ def test_good_steps_are_counted_until_the_scale_doubles():
 
 
 def test_a_training_run_finds_the_largest_scale_that_works():
-    # The largest gradient is 0.5, and float16 ends at 65504. So 2 ** 16 is fine and 2 ** 17 is too much.
+    # The largest gradient is 0.5, and float16 ends at 65504.
+    # So 2 ** 16 is fine and 2 ** 17 is too much.
     exact, scale, good, lost = np.array([0.5, 1e-6]), 2.0**20, 0, 0
     for _ in range(40):
         with np.errstate(over="ignore"):

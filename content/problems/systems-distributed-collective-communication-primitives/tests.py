@@ -1,5 +1,12 @@
 import numpy as np
-from solution import all_gather, all_reduce, all_to_all, broadcast, reduce_scatter, scatter
+from solution import (
+    all_gather,
+    all_reduce,
+    all_to_all,
+    broadcast,
+    reduce_scatter,
+    scatter,
+)
 
 rng = np.random.default_rng(0)
 
@@ -49,12 +56,26 @@ def test_two_patterns_make_a_third():
 
 def test_a_single_rank_talks_to_itself():
     x = [rng.normal(size=3)]
-    for f in (all_gather, all_reduce, reduce_scatter, all_to_all, lambda a: broadcast(a, 0), lambda a: scatter(a, 0)):
+    for f in (
+        all_gather,
+        all_reduce,
+        reduce_scatter,
+        all_to_all,
+        lambda a: broadcast(a, 0),
+        lambda a: scatter(a, 0),
+    ):
         same(f(x), x)
 
 
 def test_every_rank_has_memory_of_its_own():
-    for f in (all_gather, all_reduce, reduce_scatter, all_to_all, lambda a: broadcast(a, 0), lambda a: scatter(a, 0)):
+    for f in (
+        all_gather,
+        all_reduce,
+        reduce_scatter,
+        all_to_all,
+        lambda a: broadcast(a, 0),
+        lambda a: scatter(a, 0),
+    ):
         arrays = [np.zeros(4), np.zeros(4)]
         got = f(arrays)
         got[0] += 1

@@ -4,7 +4,8 @@ import numpy as np
 
 
 def products(D: int, degree: int) -> list[tuple[int, ...]]:
-    """All products of D features with up to this many factors, each as a tuple of feature numbers."""
+    """All products of D features with up to this many factors,
+    each as a tuple of feature numbers."""
     ...
 
 

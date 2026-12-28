@@ -17,5 +17,8 @@ class Module:
         ...
 
     def parameters(self) -> list[np.ndarray]:
-        """The arrays of this module and then those of its children, to any depth. The same array comes only once."""
+        """The arrays of this module and then those of its children, to any depth.
+
+        The same array comes only once.
+        """
         ...

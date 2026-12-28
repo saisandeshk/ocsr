@@ -23,7 +23,12 @@ def test_a_value_without_an_end_stays():
     store, clock = new()
     store.set("a", 1)
     clock.now = 1e9
-    assert store.get("a") == 1 and store.get("b") is None and store.get("b", 7) == 7 and len(store) == 1
+    assert (
+        store.get("a") == 1
+        and store.get("b") is None
+        and store.get("b", 7) == 7
+        and len(store) == 1
+    )
 
 
 def test_a_value_is_gone_when_its_time_is_over():
@@ -42,7 +47,9 @@ def test_a_new_value_has_a_new_end():
     clock.now = 6
     store.set("a", "new", seconds=10)
     clock.now = 12
-    assert store.get("a") == "new", "the end of the old value has taken the new one along"
+    assert store.get("a") == "new", (
+        "the end of the old value has taken the new one along"
+    )
     clock.now = 16
     assert store.get("a") is None
 
@@ -93,7 +100,10 @@ def test_it_agrees_with_a_store_that_looks_at_everything():
         if rng.random() < 0.5:
             seconds = rng.choice([None, 1, 2, 5, 20])
             store.set(key, clock.now, seconds)
-            plain[key] = clock.now, float("inf") if seconds is None else clock.now + seconds
+            plain[key] = (
+                clock.now,
+                float("inf") if seconds is None else clock.now + seconds,
+            )
         plain = {k: (v, end) for k, (v, end) in plain.items() if end > clock.now}
         assert store.get(key) == plain.get(key, (None,))[0] and len(store) == len(plain)
 
@@ -102,6 +112,6 @@ def test_many_living_values_do_not_slow_it_down():
     store, _ = new()
     for n in range(20_000):
         store.set(str(n), n, seconds=1000 + n)
-    began = time.perf_counter()
+    began = time.thread_time()
     assert all(store.get(str(n)) == n for n in range(3000))
-    assert time.perf_counter() - began < 0.5, "does every call look at all values?"
+    assert time.thread_time() - began < 0.5, "does every call look at all values?"

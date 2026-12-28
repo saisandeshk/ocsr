@@ -2,7 +2,9 @@ import numpy as np
 
 from _load import load_solution
 
-expected_calibration_error = load_solution("evaluation-calibration").expected_calibration_error
+expected_calibration_error = load_solution(
+    "evaluation-calibration"
+).expected_calibration_error
 
 
 def nll(scores: np.ndarray, labels: np.ndarray, T: float) -> float:

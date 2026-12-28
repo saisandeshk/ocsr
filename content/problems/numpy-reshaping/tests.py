@@ -9,7 +9,12 @@ from_tiles = _module.from_tiles
 
 def test_four_tiles_of_a_small_image():
     tiles = to_tiles(np.arange(16).reshape(4, 4, 1), 2)
-    assert tiles[..., 0].tolist() == [[[0, 1], [4, 5]], [[2, 3], [6, 7]], [[8, 9], [12, 13]], [[10, 11], [14, 15]]]
+    assert tiles[..., 0].tolist() == [
+        [[0, 1], [4, 5]],
+        [[2, 3], [6, 7]],
+        [[8, 9], [12, 13]],
+        [[10, 11], [14, 15]],
+    ]
 
 
 def test_a_wide_image():

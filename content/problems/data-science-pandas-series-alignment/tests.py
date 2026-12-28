@@ -6,7 +6,9 @@ align = load_solution(__file__).align
 
 
 def same(got, want):
-    return got.dtype == float and np.array_equal(got, np.array(want, dtype=float), equal_nan=True)
+    return got.dtype == float and np.array_equal(
+        got, np.array(want, dtype=float), equal_nan=True
+    )
 
 
 def test_the_order_of_the_two_sides_does_not_matter():
@@ -16,7 +18,11 @@ def test_the_order_of_the_two_sides_does_not_matter():
 
 def test_a_missing_label_is_a_gap():
     labels, x, y = align({"a": 1.0, "c": 3.0}, {"b": 5.0, "c": 7.0})
-    assert labels == ["a", "b", "c"] and same(x, [1, np.nan, 3]) and same(y, [np.nan, 5, 7])
+    assert (
+        labels == ["a", "b", "c"]
+        and same(x, [1, np.nan, 3])
+        and same(y, [np.nan, 5, 7])
+    )
 
 
 def test_each_label_stands_once():

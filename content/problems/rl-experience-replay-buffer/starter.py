@@ -17,5 +17,6 @@ class Replay:
         ...
 
     def sample(self, n: int, rng: np.random.Generator) -> dict[str, np.ndarray]:
-        """n random steps: state and next_state, (n, *shape), and action, reward and done, (n,)."""
+        """n random steps: state and next_state, (n, *shape), and action,
+        reward and done, (n,)."""
         ...

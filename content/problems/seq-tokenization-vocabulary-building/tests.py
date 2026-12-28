@@ -5,7 +5,12 @@ build_vocabulary, encode_with_unk = _module.build_vocabulary, _module.encode_wit
 
 
 def test_the_most_frequent_comes_first_after_the_unknown():
-    assert build_vocabulary([["x", "z", "z", "x", "z", "a"]]) == {"<unk>": 0, "z": 1, "x": 2, "a": 3}
+    assert build_vocabulary([["x", "z", "z", "x", "z", "a"]]) == {
+        "<unk>": 0,
+        "z": 1,
+        "x": 2,
+        "a": 3,
+    }
 
 
 def test_equally_frequent_ones_are_in_alphabetical_order():

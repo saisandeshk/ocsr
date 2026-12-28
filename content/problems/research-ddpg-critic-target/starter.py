@@ -1,21 +1,41 @@
 import numpy as np
 
 
-def goals(r: np.ndarray, x_next: np.ndarray, w_frozen: np.ndarray, k_frozen: float, gamma: float) -> np.ndarray:
-    """The goals of the critic, (B,): the reward plus what the frozen pair says about the next states."""
+def goals(
+    r: np.ndarray,
+    x_next: np.ndarray,
+    w_frozen: np.ndarray,
+    k_frozen: float,
+    gamma: float,
+) -> np.ndarray:
+    """The goals of the critic, (B,): the reward plus what the frozen pair says about
+    the next states."""
     ...
 
 
 def actor_slope(w: np.ndarray, k: float, x: np.ndarray) -> float:
-    """How fast the mean value of the actor's own actions grows with k. w: (3,), x: (B,)."""
+    """How fast the mean value of the actor's own actions grows with k.
+
+    w: (3,), x: (B,).
+    """
     ...
 
 
 def ddpg_step(
-    w: np.ndarray, k: float, w_frozen: np.ndarray, k_frozen: float, batch: tuple[np.ndarray, ...],
-    lr_critic: float, lr_actor: float, gamma: float, tau: float,
+    w: np.ndarray,
+    k: float,
+    w_frozen: np.ndarray,
+    k_frozen: float,
+    batch: tuple[np.ndarray, ...],
+    lr_critic: float,
+    lr_actor: float,
+    gamma: float,
+    tau: float,
 ) -> tuple[np.ndarray, float, np.ndarray, float]:
-    """The critic downhill, the actor uphill, both frozen ones a little closer. batch: x, a, r, x_next, each (B,)."""
+    """The critic downhill, the actor uphill, both frozen ones a little closer.
+
+    batch: x, a, r, x_next, each (B,).
+    """
     ...
 
 
@@ -33,6 +53,8 @@ def drive(steps: int, sigma: float, rng: np.random.Generator) -> list[float]:
         x = store[3, n]
         if n >= 64:
             batch = tuple(store[:, rng.integers(n + 1, size=64)])
-            w, k, w_frozen, k_frozen = ddpg_step(w, k, w_frozen, k_frozen, batch, 0.3, 0.05, 0.9, 0.02)
+            w, k, w_frozen, k_frozen = ddpg_step(
+                w, k, w_frozen, k_frozen, batch, 0.3, 0.05, 0.9, 0.02
+            )
         ks.append(k)
     return ks

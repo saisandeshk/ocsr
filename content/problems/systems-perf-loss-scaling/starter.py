@@ -16,6 +16,8 @@ def unscale_gradients(gradients: list[np.ndarray], scale: float) -> list[np.ndar
     ...
 
 
-def next_scale(scale: float, good_steps: int, overflowed: bool, growth_interval: int = 2000) -> tuple[float, int]:
+def next_scale(
+    scale: float, good_steps: int, overflowed: bool, growth_interval: int = 2000
+) -> tuple[float, int]:
     """The scale for the next step, and how many steps in a row have gone well."""
     ...

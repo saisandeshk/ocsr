@@ -27,7 +27,8 @@ def agrees(a, b, seed):
 
 
 def test_a_row_times_a_column():
-    # One number comes out, 1 * 4 + 2 * 5 + 3 * 6, so each element gets the one it was multiplied by.
+    # One number comes out, 1 * 4 + 2 * 5 + 3 * 6,
+    # so each element gets the one it was multiplied by.
     a, b = np.array([[1.0, 2.0, 3.0]]), np.array([[4.0], [5.0], [6.0]])
     grad_a, grad_b = matmul_backward(np.array([[10.0]]), a, b)
     assert np.array_equal(grad_a, [[40, 50, 60]])

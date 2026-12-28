@@ -11,7 +11,16 @@ def test_pieces_of_three_and_the_whole_word():
 
 
 def test_short_pieces_come_first():
-    assert char_ngrams("cat", 2, 3) == ["<c", "ca", "at", "t>", "<ca", "cat", "at>", "<cat>"]
+    assert char_ngrams("cat", 2, 3) == [
+        "<c",
+        "ca",
+        "at",
+        "t>",
+        "<ca",
+        "cat",
+        "at>",
+        "<cat>",
+    ]
 
 
 def test_the_whole_word_is_there_only_once():
@@ -24,12 +33,24 @@ def test_a_word_shorter_than_its_pieces():
 
 
 def test_a_piece_that_appears_twice_stays_twice():
-    assert char_ngrams("banana", 3, 3) == ["<ba", "ban", "ana", "nan", "ana", "na>", "<banana>"]
+    assert char_ngrams("banana", 3, 3) == [
+        "<ba",
+        "ban",
+        "ana",
+        "nan",
+        "ana",
+        "na>",
+        "<banana>",
+    ]
 
 
 def test_the_vector_is_the_mean_of_the_known_pieces():
     # "ca" and "at" are known, "<c", "t>" and "<cat>" are not: the sum is divided by 2.
-    table = {"ca": np.array([1.0, 0.0, 4.0]), "at": np.array([3.0, 2.0, 0.0]), "og": np.array([9.0, 9.0, 9.0])}
+    table = {
+        "ca": np.array([1.0, 0.0, 4.0]),
+        "at": np.array([3.0, 2.0, 0.0]),
+        "og": np.array([9.0, 9.0, 9.0]),
+    }
     assert np.allclose(subword_embedding("cat", table, 2, 2, 3), [2, 1, 2])
 
 
@@ -50,12 +71,20 @@ def test_nothing_known_gives_zeros():
 
 
 def test_a_new_word_lies_close_to_its_relatives():
-    # Each piece of "walking" and "table" has a random vector. "walked" shares "<wa", "wal" and "alk" with the first.
+    # Each piece of "walking" and "table" has a random vector.
+    # "walked" shares "<wa", "wal" and "alk" with the first.
     rng = np.random.default_rng(0)
-    table = {p: rng.normal(size=500) for w in ("walking", "table") for p in char_ngrams(w, 3, 3)}
-    new, near, far = (subword_embedding(w, table, 3, 3, 500) for w in ("walked", "walking", "table"))
+    table = {
+        p: rng.normal(size=500)
+        for w in ("walking", "table")
+        for p in char_ngrams(w, 3, 3)
+    }
+    new, near, far = (
+        subword_embedding(w, table, 3, 3, 500) for w in ("walked", "walking", "table")
+    )
     cosine = lambda a, b: a @ b / np.linalg.norm(a) / np.linalg.norm(b)
-    # Three random vectors of the 3 and the 8 that are averaged are the same: about 3 / sqrt(3 * 8) = 0.61.
+    # Three random vectors of the 3 and the 8 that are averaged are the same:
+    # about 3 / sqrt(3 * 8) = 0.61.
     assert cosine(new, near) > 0.5
     assert abs(cosine(new, far)) < 0.2
 

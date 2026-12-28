@@ -18,7 +18,11 @@ def module(*parameters, **children):
 
 def same(got, want):
     """Whether these are the same arrays, in the same order."""
-    return isinstance(got, list) and len(got) == len(want) and all(g is w for g, w in zip(got, want))
+    return (
+        isinstance(got, list)
+        and len(got) == len(want)
+        and all(g is w for g, w in zip(got, want))
+    )
 
 
 def test_a_new_module_has_none():

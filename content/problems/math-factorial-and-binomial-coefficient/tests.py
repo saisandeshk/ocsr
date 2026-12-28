@@ -57,7 +57,9 @@ def test_all_chances_together_are_one():
 
 def test_overlaps_that_cannot_happen():
     # 4 out of 5: at least 3 have to be right.
-    assert [chance(5, 4, right) for right in range(5)] == pytest.approx([0, 0, 0, 0.8, 0.2])
+    assert [chance(5, 4, right) for right in range(5)] == pytest.approx(
+        [0, 0, 0, 0.8, 0.2]
+    )
 
 
 def test_counts_that_no_float_can_hold():

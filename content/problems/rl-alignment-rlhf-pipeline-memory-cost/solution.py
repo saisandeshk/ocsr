@@ -13,7 +13,8 @@ def size(model: dict) -> float:
 
 
 def without(plan: Plan, i: int) -> float:
-    """The bytes that are left if the model at place i is not needed during the training."""
+    """The bytes that are left if the model at place i is not needed
+    during the training."""
     if any(model.get("on") == i for model in plan):
         raise ValueError(f"an adapter stands on model {i}")
     return memory(plan) - size(plan[i])

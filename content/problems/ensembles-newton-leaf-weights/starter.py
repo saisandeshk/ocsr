@@ -14,6 +14,9 @@ def leaf_weight(G: float, H: float, lam: float) -> float:
     ...
 
 
-def split_gain(G_L: float, H_L: float, G_R: float, H_R: float, lam: float, gamma: float) -> float:
-    """By how much the loss falls when a leaf is divided into these two sides, minus the price gamma."""
+def split_gain(
+    G_L: float, H_L: float, G_R: float, H_R: float, lam: float, gamma: float
+) -> float:
+    """By how much the loss falls when a leaf is divided into these two sides,
+    minus the price gamma."""
     ...

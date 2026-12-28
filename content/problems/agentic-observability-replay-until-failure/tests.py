@@ -6,7 +6,8 @@ turning_point = load_solution(__file__).turning_point
 
 
 def agent(bad, answers=None):
-    """An agent that is lost after step `bad`, and a list of the places it was asked for."""
+    """An agent that is lost after step `bad`,
+    and a list of the places it was asked for."""
     asked = []
 
     def retry(k):

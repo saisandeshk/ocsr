@@ -23,7 +23,11 @@ def test_the_rows_are_read_only_once():
 
 
 def test_merging_adds_what_both_have():
-    assert merge({"a": (2, 24), "b": (1, 20)}, {"a": (1, 30), "c": (0, 0)}) == {"a": (3, 54), "b": (1, 20), "c": (0, 0)}
+    assert merge({"a": (2, 24), "b": (1, 20)}, {"a": (1, 30), "c": (0, 0)}) == {
+        "a": (3, 54),
+        "b": (1, 20),
+        "c": (0, 0),
+    }
 
 
 def test_an_empty_summary_changes_nothing():
@@ -43,7 +47,9 @@ def test_merging_leaves_both_parts_alone():
 
 def test_any_split_gives_the_mean_of_all_rows():
     rng = random.Random(0)
-    rows = [(rng.choice("abcde"), rng.choice([None, *range(-50, 50)])) for _ in range(600)]
+    rows = [
+        (rng.choice("abcde"), rng.choice([None, *range(-50, 50)])) for _ in range(600)
+    ]
     want = {}
     for key in "abcde":
         known = [v for k, v in rows if k == key and v is not None]

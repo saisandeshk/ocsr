@@ -14,7 +14,9 @@ def test_it_starts_with_the_usual_numbers():
 
 
 def test_finite_gradients_are_divided_by_the_scale():
-    got = LossScaler(scale=1024.0).unscale(np.array([[512.0, -1.0], [0.0, 2048.0]], dtype=np.float16))
+    got = LossScaler(scale=1024.0).unscale(
+        np.array([[512.0, -1.0], [0.0, 2048.0]], dtype=np.float16)
+    )
     assert np.allclose(got, [[0.5, -1 / 1024], [0, 2]]) and got.dtype == np.float32
 
 

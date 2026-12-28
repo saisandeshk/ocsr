@@ -6,7 +6,9 @@ def reward_model_loss(r_chosen: np.ndarray, r_rejected: np.ndarray) -> float:
     ...
 
 
-def reward_gradients(r_chosen: np.ndarray, r_rejected: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+def reward_gradients(
+    r_chosen: np.ndarray, r_rejected: np.ndarray
+) -> tuple[np.ndarray, np.ndarray]:
     """The gradients of the loss with respect to both arrays of scores."""
     ...
 

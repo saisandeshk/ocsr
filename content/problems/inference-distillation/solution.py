@@ -12,9 +12,16 @@ def _log_softmax(x: np.ndarray) -> np.ndarray:
 
 
 def distillation_loss(
-    student: np.ndarray, teacher: np.ndarray, labels: np.ndarray, T: float = 2.0, alpha: float = 0.5
+    student: np.ndarray,
+    teacher: np.ndarray,
+    labels: np.ndarray,
+    T: float = 2.0,
+    alpha: float = 0.5,
 ) -> float:
-    """alpha times T^2 KL to the teacher plus (1 - alpha) times the cross-entropy. Logits (N, C), labels (N,)."""
+    """alpha times T^2 KL to the teacher plus (1 - alpha) times the cross-entropy.
+
+    Logits (N, C), labels (N,).
+    """
     log_p, log_q = _log_softmax(teacher / T), _log_softmax(student / T)
     soft = np.sum(np.exp(log_p) * (log_p - log_q), axis=1).mean()
     hard = -_log_softmax(student)[np.arange(len(labels)), labels].mean()
@@ -22,9 +29,14 @@ def distillation_loss(
 
 
 def distillation_gradient(
-    student: np.ndarray, teacher: np.ndarray, labels: np.ndarray, T: float = 2.0, alpha: float = 0.5
+    student: np.ndarray,
+    teacher: np.ndarray,
+    labels: np.ndarray,
+    T: float = 2.0,
+    alpha: float = 0.5,
 ) -> np.ndarray:
-    """The gradient of distillation_loss with respect to the logits of the student, (N, C)."""
+    """The gradient of distillation_loss with respect to the logits
+    of the student, (N, C)."""
     soft = softmax_last_axis(student / T) - softmax_last_axis(teacher / T)
     hard = softmax_last_axis(student)
     hard[np.arange(len(labels)), labels] -= 1

@@ -4,7 +4,9 @@ from solution import forever, horizon, returns
 
 
 def test_three_steps_by_hand():
-    np.testing.assert_allclose(returns(np.array([1.0, 2.0, 4.0]), 0.5), [1 + 1 + 1, 2 + 2, 4])
+    np.testing.assert_allclose(
+        returns(np.array([1.0, 2.0, 4.0]), 0.5), [1 + 1 + 1, 2 + 2, 4]
+    )
 
 
 def test_the_definition_gives_the_same():

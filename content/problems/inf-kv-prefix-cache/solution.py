@@ -15,7 +15,8 @@ def block_keys(tokens: list[int], block_size: int) -> list[str]:
 
 
 def tokens_to_compute(requests: list[list[int]], block_size: int) -> list[int]:
-    """How many tokens of each request are not found in what the earlier ones have left."""
+    """How many tokens of each request are not found in what the earlier
+    ones have left."""
     known, out = set(), []
     for tokens in requests:
         keys = block_keys(tokens, block_size)

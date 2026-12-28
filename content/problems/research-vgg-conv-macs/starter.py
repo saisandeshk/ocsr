@@ -2,7 +2,8 @@ import numpy as np
 
 
 def count(layers: list[tuple], shape: tuple[int, int, int]) -> list[tuple[int, int]]:
-    """The number of weights and of multiplications of each layer, for a picture of this shape, (C, H, W)."""
+    """The number of weights and of multiplications of each layer,
+    for a picture of this shape, (C, H, W)."""
     ...
 
 

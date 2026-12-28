@@ -24,7 +24,9 @@ def test_equal_numbers_and_no_numbers_have_none():
 def test_the_larger_group_counts_more():
     y = np.array([0.0, 0.0, 0.0, 0.0, 0.0, 6.0, 0.0, 10.0])
     # The left six have the variance 5, the right two 25.
-    assert np.isclose(variance_reduction(y, y[:6], y[6:]), np.var(y) - (6 / 8 * 5 + 2 / 8 * 25))
+    assert np.isclose(
+        variance_reduction(y, y[:6], y[6:]), np.var(y) - (6 / 8 * 5 + 2 / 8 * 25)
+    )
 
 
 def test_the_place_of_a_step():
@@ -46,11 +48,15 @@ def test_of_equal_reductions_the_lowest_threshold():
 def test_no_question_reduces_the_variance():
     X = np.array([[1.0], [2.0], [3.0]])
     assert find_best_regression_split(X, np.array([0.1, 0.1, 0.1])) is None
-    assert find_best_regression_split(np.ones((3, 2)), np.array([1.0, 2.0, 3.0])) is None
+    assert (
+        find_best_regression_split(np.ones((3, 2)), np.array([1.0, 2.0, 3.0])) is None
+    )
 
 
 def test_a_leaf_predicts_the_mean():
-    leaf = build_regression_tree(np.array([[1.0], [2.0], [3.0]]), np.array([2.0, 4.0, 9.0]), max_depth=0)
+    leaf = build_regression_tree(
+        np.array([[1.0], [2.0], [3.0]]), np.array([2.0, 4.0, 9.0]), max_depth=0
+    )
     assert leaf["leaf"] is True and np.isclose(leaf["prediction"], 5.0)
 
 
@@ -74,9 +80,12 @@ def test_beyond_the_last_row_nothing_changes():
 
 
 def test_it_agrees_with_scikit_learn():
-    # DecisionTreeRegressor(max_depth=3, random_state=0) has this mean squared error on the same rows.
+    # DecisionTreeRegressor(max_depth=3, random_state=0) has this mean squared error
+    # on the same rows.
     rng = np.random.default_rng(4)
     X = rng.normal(size=(60, 2)).round(3)
     y = 2 * X[:, 0] - X[:, 1] ** 2 + rng.normal(scale=0.2, size=60)
     tree = build_regression_tree(X, y, max_depth=3)
-    assert np.isclose(np.mean((predict_regression_tree(tree, X) - y) ** 2), 0.8723901975)
+    assert np.isclose(
+        np.mean((predict_regression_tree(tree, X) - y) ** 2), 0.8723901975
+    )

@@ -2,7 +2,8 @@ import json
 
 
 def complete(text: str) -> object | None:
-    """What is known from the beginning of a JSON text, with everything closed that is still open."""
+    """What is known from the beginning of a JSON text,
+    with everything closed that is still open."""
     closing: list[str] = []  # what closes the open brackets, the innermost last
     known = ""  # the longest beginning that could be closed, closed
     is_key = False  # whether a text in quotes would be a key here

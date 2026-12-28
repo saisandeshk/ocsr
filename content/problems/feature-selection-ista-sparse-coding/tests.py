@@ -17,7 +17,11 @@ def blurred(seed, n=40):
 
 
 def test_the_value_of_the_objective():
-    D, y, x = np.array([[1.0, 2.0], [0.0, 1.0]]), np.array([1.0, 1.0]), np.array([1.0, -2.0])
+    D, y, x = (
+        np.array([[1.0, 2.0], [0.0, 1.0]]),
+        np.array([1.0, 1.0]),
+        np.array([1.0, -2.0]),
+    )
     got = objective(D, y, x, 0.5)  # the rest is (4, 3)
     assert got == pytest.approx(12.5 + 1.5) and type(got) is float
 
@@ -35,7 +39,8 @@ def test_with_the_axes_as_atoms_one_step_is_enough():
 
 
 def test_two_rounds_of_ista_by_hand():
-    # One atom of length 2, so L = 4. y = (4, 0): from 0 the gradient is -8, x = 2 - 1 / 4.
+    # One atom of length 2, so L = 4.
+    # y = (4, 0): from 0 the gradient is -8, x = 2 - 1 / 4.
     D = np.array([[2.0, 0.0], [0.0, 1.0]])
     x1 = np.array([8 / 4 - 1 / 4, 4 / 4 - 1 / 4])
     y = np.array([4.0, 4.0])
@@ -52,7 +57,9 @@ def test_the_third_round_of_fista_starts_beyond_the_second():
     x1 = step(0.0)
     x2 = step(x1)  # (s - 1) is 0 in the first round
     x3 = step(x2 + (s2 - 1) / s3 * (x2 - x1))
-    assert np.allclose(fista(D, y, 1.0, 2)[1], x2) and np.allclose(fista(D, y, 1.0, 3)[1], x3)
+    assert np.allclose(fista(D, y, 1.0, 2)[1], x2) and np.allclose(
+        fista(D, y, 1.0, 3)[1], x3
+    )
 
 
 def test_ista_never_goes_uphill():
@@ -64,14 +71,19 @@ def test_ista_never_goes_uphill():
 def test_fista_is_far_ahead_after_the_same_number_of_rounds():
     D, y, _ = blurred(2)
     best = objective(D, y, fista(D, y, 0.05, 5000), 0.05)
-    slow, fast = (objective(D, y, way(D, y, 0.05, 300), 0.05) - best for way in (ista, fista))
+    slow, fast = (
+        objective(D, y, way(D, y, 0.05, 300), 0.05) - best for way in (ista, fista)
+    )
     assert 0 <= fast < slow / 5
 
 
 def test_the_stars_are_found_and_the_rest_is_zero():
     D, y, x = blurred(3)
     got = fista(D, y, 0.05, 4000)
-    assert set(np.flatnonzero(np.abs(got) > 0.2)) == {8, 15, 30} and np.count_nonzero(got) < 12
+    assert (
+        set(np.flatnonzero(np.abs(got) > 0.2)) == {8, 15, 30}
+        and np.count_nonzero(got) < 12
+    )
     assert np.allclose(got[[8, 15, 30]], x[[8, 15, 30]], atol=0.15)
 
 
@@ -80,4 +92,6 @@ def test_at_the_end_no_entry_wants_to_move():
     lam = 0.05
     x = fista(D, y, lam, 5000)
     pull = D.T @ (y - D @ x)
-    assert np.abs(pull).max() <= lam + 1e-6 and np.allclose(pull[x != 0], lam * np.sign(x[x != 0]), atol=1e-6)
+    assert np.abs(pull).max() <= lam + 1e-6 and np.allclose(
+        pull[x != 0], lam * np.sign(x[x != 0]), atol=1e-6
+    )

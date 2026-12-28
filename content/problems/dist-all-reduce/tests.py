@@ -66,4 +66,6 @@ def test_the_rows_are_left_and_the_states_are_their_own():
     got = ring_all_reduce(x)
     kept = [g.copy() for g in got[1:]]
     got[0][:] = 0
-    assert np.array_equal(x, before) and all(np.array_equal(a, b) for a, b in zip(got[1:], kept))
+    assert np.array_equal(x, before) and all(
+        np.array_equal(a, b) for a, b in zip(got[1:], kept)
+    )

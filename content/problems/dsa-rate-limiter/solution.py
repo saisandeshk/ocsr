@@ -8,7 +8,9 @@ class Limiter:
     def __init__(self, limit: int, seconds: float, clock: Callable[[], float]):
         """clock() gives the time in seconds."""
         self.limit, self.seconds, self.clock = limit, seconds, clock
-        self.times: dict[Hashable, deque[float]] = defaultdict(deque)  # of the allowed requests, the oldest first
+        self.times: dict[Hashable, deque[float]] = defaultdict(
+            deque
+        )  # of the allowed requests, the oldest first
 
     def allow(self, user: Hashable) -> bool:
         """Whether this user may make a request now. If so, it counts."""

@@ -27,16 +27,23 @@ def test_a_short_list_wastes_its_places():
 
 
 def test_nothing_is_relevant():
-    assert precision_at_k(RANKED, set(), 3) == 0.0 and recall_at_k(RANKED, set(), 3) == 0.0
+    assert (
+        precision_at_k(RANKED, set(), 3) == 0.0 and recall_at_k(RANKED, set(), 3) == 0.0
+    )
 
 
 def test_no_results_at_all():
-    assert precision_at_k([], RELEVANT, 3) == 0.0 and recall_at_k([], RELEVANT, 3) == 0.0
+    assert (
+        precision_at_k([], RELEVANT, 3) == 0.0 and recall_at_k([], RELEVANT, 3) == 0.0
+    )
 
 
 def test_no_places_or_fewer():
     for k in (0, -1, -3):
-        assert precision_at_k(RANKED, RELEVANT, k) == 0.0 and recall_at_k(RANKED, RELEVANT, k) == 0.0
+        assert (
+            precision_at_k(RANKED, RELEVANT, k) == 0.0
+            and recall_at_k(RANKED, RELEVANT, k) == 0.0
+        )
 
 
 def test_a_list_with_doubles_counts_each_thing_once():
@@ -54,4 +61,7 @@ def test_recall_never_falls_with_more_places():
 
 
 def test_the_results_are_floats():
-    assert type(precision_at_k(RANKED, RELEVANT, 2)) is float and type(recall_at_k(RANKED, set(), 2)) is float
+    assert (
+        type(precision_at_k(RANKED, RELEVANT, 2)) is float
+        and type(recall_at_k(RANKED, set(), 2)) is float
+    )

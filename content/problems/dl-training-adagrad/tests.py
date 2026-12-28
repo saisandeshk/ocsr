@@ -9,7 +9,9 @@ adagrad_step = load_solution(__file__).adagrad_step
 
 def test_a_step_by_hand():
     # The sums become 16 + 9 and 0 + 4.
-    w, s = adagrad_step(np.array([1.0, 1.0]), np.array([3.0, -2.0]), np.array([16.0, 0.0]), lr=0.5)
+    w, s = adagrad_step(
+        np.array([1.0, 1.0]), np.array([3.0, -2.0]), np.array([16.0, 0.0]), lr=0.5
+    )
     assert np.allclose(s, [25, 4]) and np.allclose(w, [1 - 0.5 * 3 / 5, 1.5])
 
 
@@ -30,7 +32,9 @@ def test_the_steps_shrink_with_the_root_of_their_number():
 def test_a_weight_without_gradients_stays_where_it_is():
     with warnings.catch_warnings():
         warnings.simplefilter("error")
-        w, s = adagrad_step(np.array([2.0, 3.0]), np.array([0.0, 1.0]), np.zeros(2), lr=0.1)
+        w, s = adagrad_step(
+            np.array([2.0, 3.0]), np.array([0.0, 1.0]), np.zeros(2), lr=0.1
+        )
     assert np.allclose(w, [2, 2.9]) and np.array_equal(s, [0, 1])
 
 
@@ -43,9 +47,16 @@ def test_epsilon_is_added_to_the_root():
 
 def test_other_units_give_the_same_steps():
     rng = np.random.default_rng(0)
-    units, a, b = np.array([1000.0, 0.01, 1.0]), (np.zeros(3), np.zeros(3)), (np.zeros(3), np.zeros(3))
+    units, a, b = (
+        np.array([1000.0, 0.01, 1.0]),
+        (np.zeros(3), np.zeros(3)),
+        (np.zeros(3), np.zeros(3)),
+    )
     for g in rng.normal(size=(20, 3)):
-        a, b = adagrad_step(a[0], g, a[1], 0.1), adagrad_step(b[0], g * units, b[1], 0.1)
+        a, b = (
+            adagrad_step(a[0], g, a[1], 0.1),
+            adagrad_step(b[0], g * units, b[1], 0.1),
+        )
     assert np.allclose(a[0], b[0], rtol=1e-4)
 
 

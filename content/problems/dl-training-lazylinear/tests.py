@@ -44,9 +44,16 @@ def test_without_functions_it_starts_with_zeros():
 
 
 def test_one_function_can_be_given_without_the_other():
-    layer = LazyLinear(2, bias_init=lambda out_features: np.arange(1.0, out_features + 1))
+    layer = LazyLinear(
+        2, bias_init=lambda out_features: np.arange(1.0, out_features + 1)
+    )
     assert np.allclose(layer.forward(np.ones((1, 3))), [[1, 2]])
-    layer = LazyLinear(2, weight_init=lambda in_features, out_features: np.ones((out_features, in_features)))
+    layer = LazyLinear(
+        2,
+        weight_init=lambda in_features, out_features: np.ones(
+            (out_features, in_features)
+        ),
+    )
     assert np.allclose(layer.forward(np.ones((1, 3))), [[3, 3]])
 
 

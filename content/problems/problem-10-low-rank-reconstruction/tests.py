@@ -21,7 +21,14 @@ def test_a_single_layer_is_enough_for_a_product_of_two_vectors():
 def test_the_smallest_number_that_is_enough():
     # The squares are 16, 4, 4 and 1, so the shares are 0.64, 0.8, 0.96 and 1.
     A = with_values([4, 2, 2, 1], 6, 5)
-    assert [compress(A, keep)[0] for keep in (0.1, 0.63, 0.65, 0.79, 0.81, 0.97)] == [1, 1, 2, 2, 3, 4]
+    assert [compress(A, keep)[0] for keep in (0.1, 0.63, 0.65, 0.79, 0.81, 0.97)] == [
+        1,
+        1,
+        2,
+        2,
+        3,
+        4,
+    ]
 
 
 def test_a_share_that_is_met_exactly():

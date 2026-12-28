@@ -8,7 +8,15 @@ leaf_numbers, fit = mod.leaf_numbers, mod.fit
 
 
 def test_the_first_split_is_the_lowest_digit():
-    X = np.array([[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0], [1.0, 1.0, 1.0], [0.0, 0.0, 0.0]])
+    X = np.array(
+        [
+            [1.0, 0.0, 0.0],
+            [0.0, 1.0, 0.0],
+            [0.0, 0.0, 1.0],
+            [1.0, 1.0, 1.0],
+            [0.0, 0.0, 0.0],
+        ]
+    )
     assert leaf_numbers(X, [(0, 0.5), (1, 0.5), (2, 0.5)]).tolist() == [1, 2, 4, 7, 0]
     assert leaf_numbers(X, [(2, 0.5), (0, 0.5)]).tolist() == [2, 0, 1, 3, 0]
 
@@ -25,11 +33,16 @@ def test_one_split_finds_the_jump():
 
 
 def test_the_best_split_for_all_leaves_together():
-    # After the first cut on column 0, column 1 helps in both halves and column 2 only in one.
-    X = np.array([[a, b, c] for a in (0.0, 1.0) for b in (0.0, 1.0) for c in (0.0, 1.0)])
+    # After the first cut on column 0, column 1 helps in both halves and column
+    # 2 only in one.
+    X = np.array(
+        [[a, b, c] for a in (0.0, 1.0) for b in (0.0, 1.0) for c in (0.0, 1.0)]
+    )
     y = 100 * X[:, 0] + 10 * X[:, 1] + 13 * X[:, 0] * X[:, 2]
     splits, values = fit(X, y, 2)
-    assert splits == [(0, 0.5), (1, 0.5)] and values == pytest.approx([0, 106.5, 10, 116.5])
+    assert splits == [(0, 0.5), (1, 0.5)] and values == pytest.approx(
+        [0, 106.5, 10, 116.5]
+    )
 
 
 def test_no_other_single_split_is_better():
@@ -56,7 +69,9 @@ def test_leaves_without_rows_have_the_value_zero():
     X = np.array([[0.0], [1.0], [2.0]])
     splits, values = fit(X, np.array([1.0, 5.0, 9.0]), 2)
     leaves = leaf_numbers(X, splits)
-    assert values.shape == (4,) and sorted(set(range(4)) - set(leaves.tolist())) == [i for i in range(4) if values[i] == 0]
+    assert values.shape == (4,) and sorted(set(range(4)) - set(leaves.tolist())) == [
+        i for i in range(4) if values[i] == 0
+    ]
     assert values[leaves] == pytest.approx([1, 5, 9])
 
 

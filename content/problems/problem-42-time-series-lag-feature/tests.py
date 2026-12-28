@@ -8,7 +8,9 @@ N = np.nan
 
 
 def same(got, want):
-    return got.dtype == float and np.array_equal(got, np.array(want, dtype=float), equal_nan=True)
+    return got.dtype == float and np.array_equal(
+        got, np.array(want, dtype=float), equal_nan=True
+    )
 
 
 def test_the_value_before():
@@ -16,7 +18,10 @@ def test_the_value_before():
 
 
 def test_several_lags_in_their_order():
-    assert same(lag_table(np.array([1.0, 2.0, 3.0, 4.0]), [2, 1]), [[N, N], [N, 1], [1, 2], [2, 3]])
+    assert same(
+        lag_table(np.array([1.0, 2.0, 3.0, 4.0]), [2, 1]),
+        [[N, N], [N, 1], [1, 2], [2, 3]],
+    )
 
 
 def test_a_lag_longer_than_the_series_is_all_gaps():

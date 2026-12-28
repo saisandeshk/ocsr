@@ -4,7 +4,10 @@ import numpy as np
 
 
 def bootstrap_resample(x: np.ndarray, rng: np.random.Generator) -> np.ndarray:
-    """As many values as x has, drawn from it with each one put back. x: (N,). Returns (N,)."""
+    """As many values as x has, drawn from it with each one put back.
+
+    x: (N,). Returns (N,).
+    """
     ...
 
 

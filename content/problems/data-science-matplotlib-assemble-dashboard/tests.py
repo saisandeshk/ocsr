@@ -31,7 +31,13 @@ def place(ax):
 def test_the_grid_is_filled_row_by_row():
     fig, axes = small_multiples(X, some(5), 3)
     assert len(fig.axes) == 6 and list(axes) == ["s0", "s1", "s2", "s3", "s4"]
-    assert [place(ax) for ax in axes.values()] == [(0, 0), (0, 1), (0, 2), (1, 0), (1, 1)]
+    assert [place(ax) for ax in axes.values()] == [
+        (0, 0),
+        (0, 1),
+        (0, 2),
+        (1, 0),
+        (1, 1),
+    ]
 
 
 def test_axes_without_an_entry_are_invisible():
@@ -44,7 +50,11 @@ def test_axes_without_an_entry_are_invisible():
 def test_the_own_line_lies_above_the_others():
     _, axes = small_multiples(X, some(4), 2)
     for i, ax in enumerate(axes.values()):
-        assert len(ax.lines) == 4 and ax.lines[-1].get_ydata().tolist() == [i, 10 * i, 5]
+        assert len(ax.lines) == 4 and ax.lines[-1].get_ydata().tolist() == [
+            i,
+            10 * i,
+            5,
+        ]
         assert [x.get_color() for x in ax.lines] == ["0.85"] * 3 + ["tab:blue"]
 
 
@@ -67,4 +77,8 @@ def test_each_picture_has_its_name():
 
 def test_fewer_entries_than_columns():
     fig, axes = small_multiples(X, some(1), 3)
-    assert len(fig.axes) == 3 and [ax.get_visible() for ax in fig.axes] == [True, False, False] and len(axes["s0"].lines) == 1
+    assert (
+        len(fig.axes) == 3
+        and [ax.get_visible() for ax in fig.axes] == [True, False, False]
+        and len(axes["s0"].lines) == 1
+    )

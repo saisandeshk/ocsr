@@ -17,7 +17,10 @@ def mul(a: np.ndarray, b: np.ndarray) -> np.ndarray:
 
 
 def div(a: np.ndarray, b: np.ndarray) -> np.ndarray:
-    """a divided by b, element by element and never rounded down. Whole numbers give float32."""
+    """a divided by b, element by element and never rounded down.
+
+    Whole numbers give float32.
+    """
     ...
 
 

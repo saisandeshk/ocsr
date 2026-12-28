@@ -1,4 +1,6 @@
-def solve(beams: list[tuple[list[int], float]], alpha: float) -> tuple[list[int], float]:
+def solve(
+    beams: list[tuple[list[int], float]], alpha: float
+) -> tuple[list[int], float]:
     """The pair (tokens, score) with the largest score / length ** alpha."""
     if not beams:
         raise ValueError("There are no beams to choose from.")

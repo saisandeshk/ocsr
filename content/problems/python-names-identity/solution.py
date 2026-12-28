@@ -1,5 +1,6 @@
 def shared_rows(table: list[list]) -> list[list[int]]:
-    """The indexes of rows that are one and the same list, a group for each list that stands there more than once."""
+    """The indexes of rows that are one and the same list,
+    a group for each list that stands there more than once."""
     places: dict[int, list[int]] = {}
     for i, row in enumerate(table):
         places.setdefault(id(row), []).append(i)

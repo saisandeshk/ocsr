@@ -10,7 +10,9 @@ confusion_matrix, mean_iou = mod.confusion_matrix, mod.mean_iou
 
 def test_rows_are_true_and_columns_are_predicted():
     target, pred = np.array([[0, 0, 1], [2, 2, 2]]), np.array([[0, 1, 1], [2, 0, 0]])
-    assert np.array_equal(confusion_matrix(pred, target, 3), [[1, 1, 0], [0, 1, 0], [2, 0, 1]])
+    assert np.array_equal(
+        confusion_matrix(pred, target, 3), [[1, 1, 0], [0, 1, 0], [2, 0, 1]]
+    )
 
 
 def test_the_table_agrees_with_counting_each_pair():
@@ -29,7 +31,10 @@ def test_many_classes_in_small_numbers():
 
 
 def test_pixels_without_a_label_do_not_count():
-    target, pred = np.array([[0, 255, 1, 255]], np.uint8), np.array([[0, 1, 1, 0]], np.uint8)
+    target, pred = (
+        np.array([[0, 255, 1, 255]], np.uint8),
+        np.array([[0, 1, 1, 0]], np.uint8),
+    )
     assert np.array_equal(confusion_matrix(pred, target, 2), [[1, 0], [0, 1]])
 
 
@@ -37,7 +42,10 @@ def test_the_iou_agrees_with_sets_of_pixels():
     rng = np.random.default_rng(1)
     pred, target = rng.integers(0, 4, size=(2, 20, 20))
     mean, each = mean_iou(confusion_matrix(pred, target, 4))
-    want = [((pred == c) & (target == c)).sum() / ((pred == c) | (target == c)).sum() for c in range(4)]
+    want = [
+        ((pred == c) & (target == c)).sum() / ((pred == c) | (target == c)).sum()
+        for c in range(4)
+    ]
     assert each.shape == (4,) and np.allclose(each, want)
     assert isinstance(mean, float) and np.isclose(mean, np.mean(want))
 
@@ -46,7 +54,11 @@ def test_an_absent_class_is_left_out_without_a_warning():
     with warnings.catch_warnings():
         warnings.simplefilter("error")
         mean, each = mean_iou(np.array([[3, 1, 0], [0, 4, 0], [0, 0, 0]]))
-    assert np.allclose(each[:2], [3 / 4, 4 / 5]) and np.isnan(each[2]) and np.isclose(mean, 0.775)
+    assert (
+        np.allclose(each[:2], [3 / 4, 4 / 5])
+        and np.isnan(each[2])
+        and np.isclose(mean, 0.775)
+    )
 
 
 def test_a_class_that_was_missed_or_made_up_has_zero():

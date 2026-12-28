@@ -19,7 +19,10 @@ def test_pooling_costs_nothing_and_halves_the_map():
 
 
 def test_a_linear_layer_takes_all_numbers():
-    assert pairs([("linear", 10), ("linear", 3)], (2, 5, 4)) == [(41 * 10, 400), (33, 30)]
+    assert pairs([("linear", 10), ("linear", 3)], (2, 5, 4)) == [
+        (41 * 10, 400),
+        (33, 30),
+    ]
 
 
 def test_the_layers_hand_on_their_maps():
@@ -35,7 +38,10 @@ def test_the_known_number_of_weights_of_vgg():
 
 def test_the_work_grows_with_the_picture_and_the_weights_do_not():
     convolutions = VGG16[:18]
-    small, large = pairs(convolutions, (3, 224, 224)), pairs(convolutions, (3, 448, 448))
+    small, large = (
+        pairs(convolutions, (3, 224, 224)),
+        pairs(convolutions, (3, 448, 448)),
+    )
     assert [w for w, _ in small] == [w for w, _ in large]
     assert [4 * m for _, m in small] == [m for _, m in large]
 

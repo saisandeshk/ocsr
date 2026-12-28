@@ -7,11 +7,18 @@ rnn_backward = load_solution("seq-rnn-cell-backward").rnn_backward
 
 
 def train_in_chunks(
-    xs: np.ndarray, targets: np.ndarray, weights: tuple, length: int, lr: float, carry: bool = True
+    xs: np.ndarray,
+    targets: np.ndarray,
+    weights: tuple,
+    length: int,
+    lr: float,
+    carry: bool = True,
 ) -> tuple[tuple, np.ndarray]:
-    """One pass through a long sequence with a step of training per piece: the new weights and the loss of each piece.
+    """One pass through a long sequence with a step of training per piece:
+    the new weights and the loss of each piece.
 
-    xs: (T, N, D). targets: (T, N). weights: weight_ih (H, D), weight_hh (H, H), bias (H,) and c (H,).
+    xs: (T, N, D). targets: (T, N).
+    weights: weight_ih (H, D), weight_hh (H, H), bias (H,) and c (H,).
     """
     weight_ih, weight_hh, bias, c = weights
     empty = np.zeros((xs.shape[1], len(c)))
@@ -26,7 +33,9 @@ def train_in_chunks(
         error = hs[1:] @ c - targets[start : start + length]
         losses.append(np.mean(error**2))
         slope = 2 * error / error.size
-        grad_ih, grad_hh, grad_bias = rnn_backward(piece, hs, slope[:, :, None] * c, weight_ih, weight_hh)
+        grad_ih, grad_hh, grad_bias = rnn_backward(
+            piece, hs, slope[:, :, None] * c, weight_ih, weight_hh
+        )
         grad_c = np.einsum("tn,tnh->h", slope, hs[1:])
         weight_ih, weight_hh = weight_ih - lr * grad_ih, weight_hh - lr * grad_hh
         bias, c = bias - lr * grad_bias, c - lr * grad_c

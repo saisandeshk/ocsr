@@ -4,10 +4,14 @@ Module = load_solution("dl-training-module-base-class").Module
 
 
 class Sequential(Module):
-    """Layers in a row: the output of each is the input of the next. A layer is a module with forward and backward."""
+    """Layers in a row: the output of each is the input of the next.
+
+    A layer is a module with forward and backward.
+    """
 
     def __init__(self, *layers):
-        """Keeps the layers in self.layers, and registers each as a child under its number."""
+        """Keeps the layers in self.layers, and registers each as a child
+        under its number."""
         ...
 
     def forward(self, x):
@@ -15,5 +19,6 @@ class Sequential(Module):
         ...
 
     def backward(self, grad_output):
-        """The gradient for the input of the first layer, from the gradient for the output of the last."""
+        """The gradient for the input of the first layer,
+        from the gradient for the output of the last."""
         ...

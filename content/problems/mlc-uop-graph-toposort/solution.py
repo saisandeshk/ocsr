@@ -2,7 +2,8 @@ Expr = int | str | tuple
 
 
 def to_program(expr: Expr) -> list[tuple]:
-    """The instructions that compute expr, each different one once, inputs before the operations that use them.
+    """The instructions that compute expr, each different one once,
+    inputs before the operations that use them.
 
     expr: a whole number, a name, or (op, left, right) with op "+", "-" or "*".
     """

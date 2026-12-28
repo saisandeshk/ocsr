@@ -4,7 +4,13 @@ import pytest
 from _load import load_solution
 
 mod = load_solution(__file__)
-puct, search, policy, moves, play = mod.puct, mod.search, mod.policy, mod.moves, mod.play
+puct, search, policy, moves, play = (
+    mod.puct,
+    mod.search,
+    mod.policy,
+    mod.moves,
+    mod.play,
+)
 
 
 def blind(state):
@@ -17,9 +23,15 @@ def best(state, simulations, net=blind):
 
 
 def test_the_score_by_hand():
-    W, N, P = np.array([3.0, 0.0, -1.0]), np.array([4.0, 0.0, 4.0]), np.array([0.5, 0.3, 0.2])
+    W, N, P = (
+        np.array([3.0, 0.0, -1.0]),
+        np.array([4.0, 0.0, 4.0]),
+        np.array([0.5, 0.3, 0.2]),
+    )
     # The square root of 1 + 8 is 3.
-    assert puct(W, N, P, 2.0) == pytest.approx([0.75 + 2 * 0.5 * 3 / 5, 2 * 0.3 * 3, -0.25 + 2 * 0.2 * 3 / 5])
+    assert puct(W, N, P, 2.0) == pytest.approx(
+        [0.75 + 2 * 0.5 * 3 / 5, 2 * 0.3 * 3, -0.25 + 2 * 0.2 * 3 / 5]
+    )
 
 
 def test_before_any_visit_the_network_decides():
@@ -53,7 +65,11 @@ def test_the_network_is_asked_once_for_each_position():
         return blind(state)
 
     search((2, 2, 1), net, 300, 1.5)
-    assert len(asked) == len(set(asked)) and asked[0] == (2, 2, 1) and (0, 0, 0) not in asked
+    assert (
+        len(asked) == len(set(asked))
+        and asked[0] == (2, 2, 1)
+        and (0, 0, 0) not in asked
+    )
 
 
 def test_a_good_network_needs_fewer_simulations():
@@ -66,5 +82,9 @@ def test_a_good_network_needs_fewer_simulations():
 
 def test_probabilities_from_visits():
     N = np.array([10.0, 30.0, 60.0, 0.0])
-    assert policy(N, 1.0) == pytest.approx([0.1, 0.3, 0.6, 0]) and policy(N, 0.5) == pytest.approx(np.array([1, 9, 36, 0]) / 46)
-    assert policy(N, 0.001) == pytest.approx([0, 0, 1, 0]) and policy(np.array([5, 5]), 0.001) == pytest.approx([0.5, 0.5])
+    assert policy(N, 1.0) == pytest.approx([0.1, 0.3, 0.6, 0]) and policy(
+        N, 0.5
+    ) == pytest.approx(np.array([1, 9, 36, 0]) / 46)
+    assert policy(N, 0.001) == pytest.approx([0, 0, 1, 0]) and policy(
+        np.array([5, 5]), 0.001
+    ) == pytest.approx([0.5, 0.5])

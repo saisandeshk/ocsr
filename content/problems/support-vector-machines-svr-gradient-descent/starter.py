@@ -6,6 +6,9 @@ def epsilon_loss(input: np.ndarray, target: np.ndarray, epsilon: float) -> float
     ...
 
 
-def flattest_line(x: np.ndarray, y: np.ndarray, epsilon: float) -> tuple[float, float] | None:
-    """(slope, intercept) of the flattest line that misses no point by more than epsilon. x, y: (N,)."""
+def flattest_line(
+    x: np.ndarray, y: np.ndarray, epsilon: float
+) -> tuple[float, float] | None:
+    """(slope, intercept) of the flattest line that misses no point by more
+    than epsilon. x, y: (N,)."""
     ...

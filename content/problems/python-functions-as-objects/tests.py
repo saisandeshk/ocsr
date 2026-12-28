@@ -28,7 +28,9 @@ def test_without_a_step_nothing_happens():
 
 def test_nothing_runs_before_it_is_called():
     calls = []
-    run = pipeline(lambda x: calls.append("first") or x, lambda x: calls.append("second") or x)
+    run = pipeline(
+        lambda x: calls.append("first") or x, lambda x: calls.append("second") or x
+    )
     assert calls == []
     run(1)
     assert calls == ["first", "second"]

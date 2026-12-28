@@ -35,8 +35,24 @@ def test_no_pair_leads_from_one_word_into_the_next():
 
 def test_the_first_row_holds_the_beginnings_and_the_first_column_the_ends():
     counts, itos = bigram_counts(["anna", "adam", "eva"])
-    assert dict(zip(itos, counts[0])) == {".": 0, "a": 2, "d": 0, "e": 1, "m": 0, "n": 0, "v": 0}
-    assert dict(zip(itos, counts[:, 0])) == {".": 0, "a": 2, "d": 0, "e": 0, "m": 1, "n": 0, "v": 0}
+    assert dict(zip(itos, counts[0])) == {
+        ".": 0,
+        "a": 2,
+        "d": 0,
+        "e": 1,
+        "m": 0,
+        "n": 0,
+        "v": 0,
+    }
+    assert dict(zip(itos, counts[:, 0])) == {
+        ".": 0,
+        "a": 2,
+        "d": 0,
+        "e": 0,
+        "m": 1,
+        "n": 0,
+        "v": 0,
+    }
 
 
 def test_a_word_has_one_pair_more_than_letters():

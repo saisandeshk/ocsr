@@ -41,7 +41,9 @@ def test_the_loudest_notes_from_low_to_high():
     signal = wave(400, 30, 1.0) + wave(400, 12, 3.0, 2.0) + wave(400, 50, 2.0, 1.0)
     # 400 numbers at 1000 per second last 0.4 seconds.
     assert np.allclose(notes(signal, 1000, 3), [30, 75, 125])
-    assert np.allclose(notes(signal, 1000, 2), [30, 125]) and np.allclose(notes(signal, 1000, 1), [30])
+    assert np.allclose(notes(signal, 1000, 2), [30, 125]) and np.allclose(
+        notes(signal, 1000, 1), [30]
+    )
 
 
 def test_a_large_mean_is_no_note():
@@ -52,7 +54,9 @@ def test_a_large_mean_is_no_note():
 
 def test_the_highest_and_the_lowest_notes_are_found():
     for N, top in ((20, 9), (21, 10)):
-        assert np.allclose(notes(wave(N, top, 1.0, 0.4) + wave(N, 1, 2.0), N, 2), [1, top]), N
+        assert np.allclose(
+            notes(wave(N, top, 1.0, 0.4) + wave(N, 1, 2.0), N, 2), [1, top]
+        ), N
 
 
 def test_the_signal_stays_as_it_was():

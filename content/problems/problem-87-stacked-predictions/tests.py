@@ -32,7 +32,8 @@ def test_the_mean_of_the_other_rows():
 
 
 def test_the_predictions_stand_at_their_rows():
-    # A line is learned exactly from any rows, so each prediction has to be the value of its own row.
+    # A line is learned exactly from any rows, so each prediction has to be the value
+    # of its own row.
     X = np.random.default_rng(1).normal(size=(17, 2))
     y = 3 * X[:, 0] - X[:, 1] + 2
     got = out_of_fold(X, y, _folds(17, 4), _line)

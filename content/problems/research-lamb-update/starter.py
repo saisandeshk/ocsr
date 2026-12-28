@@ -18,5 +18,8 @@ def lamb_step(
     eps: float = 1e-6,
     decay: float = 0.01,
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """Step t (1 for the first) for one layer: the new weights and the new averages. All arrays have the same shape."""
+    """Step t (1 for the first) for one layer: the new weights and the new averages.
+
+    All arrays have the same shape.
+    """
     ...

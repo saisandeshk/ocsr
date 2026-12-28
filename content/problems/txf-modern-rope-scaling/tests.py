@@ -9,7 +9,8 @@ plain, apply_rope = _rope.compute_rope_angles, _rope.apply_rope
 
 
 def test_all_pairs_slower_by_hand():
-    # Four numbers are two pairs, with the speeds 1 and 1 / 100. Everything is divided by 4.
+    # Four numbers are two pairs, with the speeds 1 and 1 / 100.
+    # Everything is divided by 4.
     assert np.allclose(scaled(3, 4, 4), [[0, 0], [0.25, 0.0025], [0.5, 0.005]])
 
 

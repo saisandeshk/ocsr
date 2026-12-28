@@ -16,7 +16,8 @@ def parallel_step(
 ) -> list[np.ndarray]:
     """The weights of each GPU after one step with the gradient over all examples.
 
-    weights: (D,) for each GPU. parts: the pair (X, y) of each GPU, with (n, D) and (n,). n may differ.
+    weights: (D,) for each GPU.
+    parts: the pair (X, y) of each GPU, with (n, D) and (n,). n may differ.
     """
     counts = [len(y) for _, y in parts]
     sums = [n * local_gradient(w, X, y) for n, w, (X, y) in zip(counts, weights, parts)]

@@ -26,11 +26,15 @@ def test_within_is_an_average_over_texts_and_not_over_pieces():
 
 def test_a_piece_never_reaches_into_the_next_text():
     # ab and cd are all there is. Joined, there would be bc as well.
-    assert variety([["a", "b"], ["c", "d"], ["a", "b"]], 2) == pytest.approx((1.0, 2 / 3))
+    assert variety([["a", "b"], ["c", "d"], ["a", "b"]], 2) == pytest.approx(
+        (1.0, 2 / 3)
+    )
 
 
 def test_a_text_that_is_too_short_does_not_count():
-    assert variety([["a"], ["a", "b", "a", "b"], []], 2) == pytest.approx((2 / 3, 2 / 3))
+    assert variety([["a"], ["a", "b", "a", "b"], []], 2) == pytest.approx(
+        (2 / 3, 2 / 3)
+    )
 
 
 def test_nothing_long_enough_gives_two_zeros():

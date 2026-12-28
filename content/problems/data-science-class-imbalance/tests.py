@@ -25,12 +25,18 @@ def test_the_right_share_of_the_negatives_stays():
 
 def test_the_rows_come_in_order_and_only_once():
     rows = thin_out(some(500), 0.4, np.random.default_rng(3))
-    assert rows.ndim == 1 and np.issubdtype(rows.dtype, np.integer) and np.all(np.diff(rows) > 0)
+    assert (
+        rows.ndim == 1
+        and np.issubdtype(rows.dtype, np.integer)
+        and np.all(np.diff(rows) > 0)
+    )
 
 
 def test_which_negatives_stay_is_left_to_chance():
     y = some(2000)
-    a, b, c = (set(thin_out(y, 0.3, np.random.default_rng(s)).tolist()) for s in (1, 1, 2))
+    a, b, c = (
+        set(thin_out(y, 0.3, np.random.default_rng(s)).tolist()) for s in (1, 1, 2)
+    )
     assert a == b and a != c
     first = sum(i < 1000 and y[i] == 0 for i in a) / sum(y[i] == 0 for i in a)
     assert 0.4 < first < 0.6
@@ -64,4 +70,6 @@ def test_the_real_shares_come_back():
     y = (rng.random(300_000) < truth[kind]).astype(int)
     rows = thin_out(y, 0.1, rng)
     learned = np.array([y[rows][kind[rows] == k].mean() for k in range(3)])
-    assert np.all(learned > 5 * truth) and np.allclose(make_rare(learned, 0.1), truth, rtol=0.15)
+    assert np.all(learned > 5 * truth) and np.allclose(
+        make_rare(learned, 0.1), truth, rtol=0.15
+    )

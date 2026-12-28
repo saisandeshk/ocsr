@@ -12,8 +12,14 @@ C = {1: ctypes.c_int8, 2: ctypes.c_int16, 4: ctypes.c_int32, 8: ctypes.c_double}
 
 def as_in_c(fields):
     """What a C compiler makes of these fields."""
-    struct = type("Struct", (ctypes.Structure,), {"_fields_": [(name, C[size]) for name, size in fields]})
-    return {name: getattr(struct, name).offset for name, _ in fields}, ctypes.sizeof(struct)
+    struct = type(
+        "Struct",
+        (ctypes.Structure,),
+        {"_fields_": [(name, C[size]) for name, size in fields]},
+    )
+    return {name: getattr(struct, name).offset for name, _ in fields}, ctypes.sizeof(
+        struct
+    )
 
 
 def test_a_small_field_leaves_a_gap_before_a_large_one():
@@ -26,7 +32,10 @@ def test_the_end_is_filled_up_for_the_next_struct():
 
 
 def test_a_field_can_stand_in_the_gap_of_another():
-    assert layout([("a", 4), ("b", 1), ("c", 2), ("d", 8)]) == ({"a": 0, "b": 4, "c": 6, "d": 8}, 16)
+    assert layout([("a", 4), ("b", 1), ("c", 2), ("d", 8)]) == (
+        {"a": 0, "b": 4, "c": 6, "d": 8},
+        16,
+    )
 
 
 def test_random_structs_are_laid_out_as_in_c():

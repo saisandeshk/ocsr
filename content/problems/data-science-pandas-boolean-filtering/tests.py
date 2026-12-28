@@ -7,7 +7,8 @@ narrowed = load_solution(__file__).narrowed
 
 def people():
     return pd.DataFrame(
-        {"age": [10, 20, 30, None, 50, 60], "job": ["a", "b", None, "a", "c", "b"]}, index=[5, 6, 7, 8, 9, 10]
+        {"age": [10, 20, 30, None, 50, 60], "job": ["a", "b", None, "a", "c", "b"]},
+        index=[5, 6, 7, 8, 9, 10],
     )
 
 
@@ -32,13 +33,22 @@ def test_equal_and_not_equal():
 
 def test_one_of_several_values():
     assert one(("job", "in", ["a", "c"])) == ([5, 8, 9], ["job in ['a', 'c']", 2, 1, 3])
-    assert one(("job", "not in", ["a", "c"])) == ([6, 10], ["job not in ['a', 'c']", 3, 1, 2])
+    assert one(("job", "not in", ["a", "c"])) == (
+        [6, 10],
+        ["job not in ['a', 'c']", 3, 1, 2],
+    )
 
 
 def test_each_step_sees_only_what_is_left():
-    rest, report = narrowed(people(), [("age", ">=", 20), ("job", "!=", "c"), ("age", "<=", 20)])
+    rest, report = narrowed(
+        people(), [("age", ">=", 20), ("job", "!=", "c"), ("age", "<=", 20)]
+    )
     assert rest.index.tolist() == [6]
-    assert report[["failed", "missing", "left"]].values.tolist() == [[1, 1, 4], [1, 1, 2], [1, 0, 1]]
+    assert report[["failed", "missing", "left"]].values.tolist() == [
+        [1, 1, 4],
+        [1, 1, 2],
+        [1, 0, 1],
+    ]
     assert report.index.tolist() == [0, 1, 2]
 
 
@@ -50,12 +60,20 @@ def test_the_numbers_of_each_step_add_up():
 
 def test_nothing_is_left_and_nothing_breaks():
     rest, report = narrowed(people(), [("age", ">=", 99), ("job", "==", "a")])
-    assert len(rest) == 0 and rest.columns.tolist() == ["age", "job"] and report["left"].tolist() == [0, 0]
+    assert (
+        len(rest) == 0
+        and rest.columns.tolist() == ["age", "job"]
+        and report["left"].tolist() == [0, 0]
+    )
 
 
 def test_without_steps_everything_stays():
     rest, report = narrowed(people(), [])
-    assert rest.equals(people()) and report.columns.tolist() == ["step", "failed", "missing", "left"] and len(report) == 0
+    assert (
+        rest.equals(people())
+        and report.columns.tolist() == ["step", "failed", "missing", "left"]
+        and len(report) == 0
+    )
 
 
 def test_the_table_is_not_changed():

@@ -10,7 +10,9 @@ def test_two_players_by_their_duels():
 
 
 def test_equal_players_have_equal_strengths():
-    np.testing.assert_allclose(strengths(np.array([[0, 5, 5], [5, 0, 5], [5, 5, 0]])), 1.0)
+    np.testing.assert_allclose(
+        strengths(np.array([[0, 5, 5], [5, 0, 5], [5, 5, 0]])), 1.0
+    )
 
 
 def test_one_step_by_hand():

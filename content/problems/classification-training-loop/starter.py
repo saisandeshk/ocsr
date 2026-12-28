@@ -11,7 +11,8 @@ bce_gradient = load_solution("classification-bce-gradient").bce_gradient
 def train_logistic_regression(
     input: np.ndarray, target: np.ndarray, lr: float, epochs: int
 ) -> tuple[np.ndarray, np.ndarray]:
-    """The weights (1, D) and the bias (1,) after this many steps with all examples, from a start at 0.
+    """The weights (1, D) and the bias (1,) after this many steps with all examples,
+    from a start at 0.
 
     input: (N, D). target: (N,), 0 or 1.
     """

@@ -27,7 +27,15 @@ def test_the_choice_is_made_in_both_directions():
 def test_each_pair_is_a_question_of_its_own():
     scores, bias = np.array([[2.0, -1.0], [0.5, 3.0]]), -1.0
     sigma = lambda x: 1 / (1 + np.exp(-x))
-    want = -(np.log(sigma(1)) + np.log(1 - sigma(-2)) + np.log(1 - sigma(-0.5)) + np.log(sigma(2))) / 2
+    want = (
+        -(
+            np.log(sigma(1))
+            + np.log(1 - sigma(-2))
+            + np.log(1 - sigma(-0.5))
+            + np.log(sigma(2))
+        )
+        / 2
+    )
     assert siglip_loss(scores, bias) == pytest.approx(want)
 
 

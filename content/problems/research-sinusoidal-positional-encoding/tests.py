@@ -6,7 +6,10 @@ import numpy as np
 from _load import load_solution
 
 _module = load_solution(__file__)
-sinusoidal_positional_encoding, shift_matrix = _module.sinusoidal_positional_encoding, _module.shift_matrix
+sinusoidal_positional_encoding, shift_matrix = (
+    _module.sinusoidal_positional_encoding,
+    _module.shift_matrix,
+)
 
 
 def test_the_first_position_is_zeros_and_ones():
@@ -29,7 +32,9 @@ def test_every_speed_of_a_longer_vector():
 
 
 def test_a_longer_table_begins_like_a_short_one():
-    assert np.allclose(sinusoidal_positional_encoding(20, 8)[:5], sinusoidal_positional_encoding(5, 8))
+    assert np.allclose(
+        sinusoidal_positional_encoding(20, 8)[:5], sinusoidal_positional_encoding(5, 8)
+    )
 
 
 def test_one_step_from_the_first_position():
@@ -65,4 +70,6 @@ def test_the_speeds_do_not_mix():
 def test_there_is_no_loop_over_positions_or_speeds():
     tree = ast.parse(inspect.getsource(_module))
     loops = (ast.For, ast.While, ast.ListComp, ast.GeneratorExp)
-    assert not any(isinstance(n, loops) for n in ast.walk(tree)), "fill the table at once"
+    assert not any(isinstance(n, loops) for n in ast.walk(tree)), (
+        "fill the table at once"
+    )

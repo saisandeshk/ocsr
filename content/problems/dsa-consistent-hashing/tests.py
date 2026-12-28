@@ -16,7 +16,9 @@ def position(text):
 def by_hand(servers, places, key, copies):
     """The same answer, slowly: all places in the order in which they follow the key."""
     at = position(key)
-    circle = sorted(((position(f"{s}#{i}") - at) % SIZE, s) for s in servers for i in range(places))
+    circle = sorted(
+        ((position(f"{s}#{i}") - at) % SIZE, s) for s in servers for i in range(places)
+    )
     return list(dict.fromkeys(s for _, s in circle))[:copies]
 
 
@@ -39,7 +41,9 @@ def test_a_single_server_owns_every_key():
 def test_a_key_belongs_to_the_server_that_follows():
     servers = ["north", "south", "east"]
     ring = ring_of(servers, places=4)
-    assert [ring.owners(k, 1) for k in KEYS] == [by_hand(servers, 4, k, 1) for k in KEYS]
+    assert [ring.owners(k, 1) for k in KEYS] == [
+        by_hand(servers, 4, k, 1) for k in KEYS
+    ]
 
 
 def test_behind_the_last_place_comes_the_first_one():
@@ -47,13 +51,17 @@ def test_behind_the_last_place_comes_the_first_one():
     last = max(position(f"{s}#0") for s in servers)
     behind = [k for k in KEYS if position(k) > last]
     first = min(servers, key=lambda s: position(f"{s}#0"))
-    assert behind and all(ring_of(servers, places=1).owners(k, 1) == [first] for k in behind)
+    assert behind and all(
+        ring_of(servers, places=1).owners(k, 1) == [first] for k in behind
+    )
 
 
 def test_a_place_at_the_position_of_the_key_counts():
     # The key is the text from which the server's own place was made.
     ring = ring_of(["north", "south", "east", "west"], places=3)
-    assert ring.owners("east#1", 1) == ["east"] and ring.owners("south#2", 1) == ["south"]
+    assert ring.owners("east#1", 1) == ["east"] and ring.owners("south#2", 1) == [
+        "south"
+    ]
 
 
 def test_the_copies_are_on_different_servers_in_their_order():
@@ -75,7 +83,9 @@ def test_a_new_server_takes_keys_and_no_other_key_moves():
     ring.add("center")
     after = {k: ring.owners(k, 1)[0] for k in KEYS}
     moved = [k for k in KEYS if after[k] != before[k]]
-    assert {after[k] for k in moved} == {"center"} and 0.1 * len(KEYS) < len(moved) < 0.3 * len(KEYS)
+    assert {after[k] for k in moved} == {"center"} and 0.1 * len(KEYS) < len(
+        moved
+    ) < 0.3 * len(KEYS)
 
 
 def test_the_second_copy_becomes_the_first_when_a_server_goes():
@@ -99,7 +109,10 @@ def test_the_order_of_adding_makes_no_difference():
 
 
 def test_adding_twice_and_removing_a_stranger_change_nothing():
-    ring, same = ring_of(["north", "south"], places=5), ring_of(["north", "south"], places=5)
+    ring, same = (
+        ring_of(["north", "south"], places=5),
+        ring_of(["north", "south"], places=5),
+    )
     ring.add("north")
     ring.remove("nobody")
     assert all(ring.owners(k, 1) == same.owners(k, 1) for k in KEYS[:300])

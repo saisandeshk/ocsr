@@ -35,7 +35,10 @@ def test_as_many_terms_as_are_needed_and_no_more():
 def test_the_error_stays_below_the_tolerance():
     for x in np.linspace(-10, 10, 81):
         for tolerance in (1.0, 0.1, 1e-4, 1e-9):
-            assert abs(sine(x, tolerance)[0] - math.sin(x)) < tolerance + 1e-11, (x, tolerance)
+            assert abs(sine(x, tolerance)[0] - math.sin(x)) < tolerance + 1e-11, (
+                x,
+                tolerance,
+            )
 
 
 def test_the_terms_may_grow_before_they_shrink():

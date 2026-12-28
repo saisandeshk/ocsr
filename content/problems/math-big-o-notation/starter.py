@@ -4,7 +4,10 @@ Steps = Callable[[int], float]
 
 
 def holds_from(f: Steps, g: Steps, C: float, limit: int) -> int | None:
-    """The smallest n0 with f(n) <= C * g(n) for every n from n0 to limit. None if it fails at limit."""
+    """The smallest n0 with f(n) <= C * g(n) for every n from n0 to limit.
+
+    None if it fails at limit.
+    """
     ...
 
 

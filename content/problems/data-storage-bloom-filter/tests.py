@@ -20,10 +20,14 @@ def test_an_added_item_is_never_denied():
     for n, word in enumerate(words):
         small.add(word)
         assert small.may_contain(word) is True
-        assert small.may_contain(words[n // 2]), "an item was forgotten when others came"
+        assert small.may_contain(words[n // 2]), (
+            "an item was forgotten when others came"
+        )
 
 
-@pytest.mark.parametrize("size, wanted", [(1, 1), (8, 1), (9, 2), (1000, 125), (1001, 126)])
+@pytest.mark.parametrize(
+    "size, wanted", [(1, 1), (8, 1), (9, 2), (1000, 125), (1001, 126)]
+)
 def test_a_byte_holds_eight_bits(size, wanted):
     bits = S.BloomFilter(size, 2).bits
     assert isinstance(bits, bytearray) and len(bits) == wanted
@@ -55,11 +59,19 @@ def test_a_filter_that_is_full_says_perhaps_to_everything():
 
 @pytest.mark.parametrize(
     "items, error, wanted",
-    [(1000, 0.01, (9586, 7)), (1000, 0.001, (14378, 10)), (50, 0.5, (73, 1)), (1000, 0.9, (220, 1)), (1, 0.01, (10, 7))],
+    [
+        (1000, 0.01, (9586, 7)),
+        (1000, 0.001, (14378, 10)),
+        (50, 0.5, (73, 1)),
+        (1000, 0.9, (220, 1)),
+        (1, 0.01, (10, 7)),
+    ],
 )
 def test_the_size_follows_from_the_error(items, error, wanted):
     size, hashes = S.size_for(items, error)
-    assert (size, hashes) == wanted and isinstance(size, int) and isinstance(hashes, int)
+    assert (
+        (size, hashes) == wanted and isinstance(size, int) and isinstance(hashes, int)
+    )
 
 
 def test_the_error_is_as_large_as_planned():
@@ -67,4 +79,6 @@ def test_the_error_is_as_large_as_planned():
     for n in range(5000):
         planned.add(f"in {n}")
     wrong = sum(planned.may_contain(f"out {n}") for n in range(20_000)) / 20_000
-    assert 0.015 < wrong < 0.025, f"{wrong:.1%} of the foreign items were taken for known ones"
+    assert 0.015 < wrong < 0.025, (
+        f"{wrong:.1%} of the foreign items were taken for known ones"
+    )

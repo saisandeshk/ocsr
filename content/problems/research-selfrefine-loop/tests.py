@@ -4,7 +4,10 @@ refine = load_solution(__file__).refine
 
 
 def play(scores, rounds=99, patience=99, silent=()):
-    """A writer whose drafts are "0", "1", … with these scores. The judge has nothing to say about those in `silent`."""
+    """A writer whose drafts are "0", "1", … with these scores.
+
+    The judge has nothing to say about those in `silent`.
+    """
     asked, judged = [], []
 
     def write(task, draft, criticism):

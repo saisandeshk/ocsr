@@ -2,7 +2,10 @@ import numpy as np
 
 
 def mu_law_encode(x: np.ndarray, mu: float = 255) -> np.ndarray:
-    """Sound from -1 to 1 with its quiet values stretched, again from -1 to 1. Any shape."""
+    """Sound from -1 to 1 with its quiet values stretched, again from -1 to 1.
+
+    Any shape.
+    """
     return np.sign(x) * np.log1p(mu * np.abs(x)) / np.log1p(mu)
 
 

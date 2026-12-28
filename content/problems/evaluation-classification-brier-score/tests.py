@@ -7,7 +7,9 @@ brier_score = load_solution(__file__).brier_score
 
 def test_the_squares_by_hand():
     # (0.1^2 + 0.3^2 + 0.6^2) / 3
-    assert np.isclose(brier_score(np.array([1, 0, 1]), np.array([0.9, 0.3, 0.4])), 0.46 / 3)
+    assert np.isclose(
+        brier_score(np.array([1, 0, 1]), np.array([0.9, 0.3, 0.4])), 0.46 / 3
+    )
 
 
 def test_always_one_half_gets_a_quarter():
@@ -24,7 +26,9 @@ def test_the_honest_forecast_is_the_best_one():
     for rainy in (1, 4, 7, 10):
         y = np.array([1] * rainy + [0] * (10 - rainy))
         ps = np.linspace(0, 1, 101)
-        assert np.isclose(ps[np.argmin([brier_score(y, np.full(10, p)) for p in ps])], rainy / 10)
+        assert np.isclose(
+            ps[np.argmin([brier_score(y, np.full(10, p)) for p in ps])], rainy / 10
+        )
 
 
 def test_a_label_that_is_no_label_is_an_error():

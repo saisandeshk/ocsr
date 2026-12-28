@@ -6,12 +6,17 @@ from solution import error_of, exact_values, watched_values
 
 
 def test_a_room_that_one_never_leaves():
-    np.testing.assert_allclose(exact_values(np.array([[1.0]]), np.array([2.0]), 0.5), [4])
+    np.testing.assert_allclose(
+        exact_values(np.array([[1.0]]), np.array([2.0]), 0.5), [4]
+    )
 
 
 def test_two_rooms_in_turn_by_hand():
     # V0 = 1 + V1 / 2 and V1 = V0 / 2
-    np.testing.assert_allclose(exact_values(np.array([[0.0, 1.0], [1.0, 0.0]]), np.array([1.0, 0.0]), 0.5), [4 / 3, 2 / 3])
+    np.testing.assert_allclose(
+        exact_values(np.array([[0.0, 1.0], [1.0, 0.0]]), np.array([1.0, 0.0]), 0.5),
+        [4 / 3, 2 / 3],
+    )
 
 
 def test_the_values_solve_their_equation():
@@ -52,7 +57,10 @@ def test_the_error_leaves_unknown_rooms_out():
 
 def test_many_walks_come_close_to_the_exact_values():
     rng = np.random.default_rng(1)
-    P, R = np.array([[0.2, 0.8, 0.0], [0.0, 0.5, 0.5], [0.3, 0.0, 0.7]]), np.array([1.0, -2.0, 0.5])
+    P, R = (
+        np.array([[0.2, 0.8, 0.0], [0.0, 0.5, 0.5], [0.3, 0.0, 0.7]]),
+        np.array([1.0, -2.0, 0.5]),
+    )
     walks = []
     for _ in range(4000):
         walk = [int(rng.integers(3))]

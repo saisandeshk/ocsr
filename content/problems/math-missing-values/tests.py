@@ -7,7 +7,9 @@ from _load import load_solution
 Filler = load_solution(__file__).Filler
 
 nan = np.nan
-TRAIN = np.array([[1.0, 50.0, 7.0], [2.0, nan, 7.0], [3.0, 70.0, nan], [4.0, 90.0, 9.0]])
+TRAIN = np.array(
+    [[1.0, 50.0, 7.0], [2.0, nan, 7.0], [3.0, 70.0, nan], [4.0, 90.0, 9.0]]
+)
 
 
 def test_gaps_take_the_median_of_their_column():
@@ -17,17 +19,25 @@ def test_gaps_take_the_median_of_their_column():
 
 def test_a_column_for_each_one_with_gaps():
     got = Filler().fit(TRAIN).transform(TRAIN)
-    assert got.shape == (4, 5) and np.allclose(got[:, 3:], [[0, 0], [1, 0], [0, 1], [0, 0]])
+    assert got.shape == (4, 5) and np.allclose(
+        got[:, 3:], [[0, 0], [1, 0], [0, 1], [0, 0]]
+    )
 
 
 def test_new_rows_are_filled_with_what_was_learned():
-    got = Filler().fit(TRAIN).transform(np.array([[nan, nan, 1000.0], [8.0, 2000.0, nan]]))
+    got = (
+        Filler()
+        .fit(TRAIN)
+        .transform(np.array([[nan, nan, 1000.0], [8.0, 2000.0, nan]]))
+    )
     assert np.allclose(got, [[2.5, 70, 1000, 1, 0], [8, 2000, 7, 0, 1]])
 
 
 def test_the_number_of_columns_never_changes():
     filler = Filler().fit(TRAIN)
-    assert filler.transform(np.zeros((2, 3))).shape == (2, 5) and filler.transform(np.full((1, 3), nan)).shape == (1, 5)
+    assert filler.transform(np.zeros((2, 3))).shape == (2, 5) and filler.transform(
+        np.full((1, 3), nan)
+    ).shape == (1, 5)
 
 
 def test_a_table_without_gaps_stays_as_it_is():
@@ -54,8 +64,14 @@ def test_fit_returns_the_object_itself():
 
 
 def test_two_fillers_do_not_share_what_they_learned():
-    a, b = Filler().fit(np.array([[1.0], [nan]])), Filler().fit(np.array([[5.0], [nan]]))
-    assert a.transform(np.array([[nan]]))[0, 0] == 1 and b.transform(np.array([[nan]]))[0, 0] == 5
+    a, b = (
+        Filler().fit(np.array([[1.0], [nan]])),
+        Filler().fit(np.array([[5.0], [nan]])),
+    )
+    assert (
+        a.transform(np.array([[nan]]))[0, 0] == 1
+        and b.transform(np.array([[nan]]))[0, 0] == 5
+    )
 
 
 def test_no_table_is_changed():

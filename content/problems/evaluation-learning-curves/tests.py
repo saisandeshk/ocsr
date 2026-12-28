@@ -60,14 +60,19 @@ def test_rows_with_several_features_work():
 
     train, val = learning_curve(least_squares, A, b, A[:5], b[:5], [3, 30])
     w = np.linalg.lstsq(A, b, rcond=None)[0]
-    assert np.isclose(train[0], 0, atol=1e-18) and np.isclose(train[1], np.mean((A @ w - b) ** 2))
+    assert np.isclose(train[0], 0, atol=1e-18) and np.isclose(
+        train[1], np.mean((A @ w - b) ** 2)
+    )
     assert np.isclose(val[1], np.mean((A[:5] @ w - b[:5]) ** 2))
 
 
 def test_a_stiff_and_a_free_model_show_their_shapes():
     rng = np.random.default_rng(1)
     x, z = rng.random(800), rng.random(800)
-    a, b = np.sin(6 * x) + rng.normal(0, 0.2, 800), np.sin(6 * z) + rng.normal(0, 0.2, 800)
+    a, b = (
+        np.sin(6 * x) + rng.normal(0, 0.2, 800),
+        np.sin(6 * z) + rng.normal(0, 0.2, 800),
+    )
     stiff = learning_curve(mod.polynomial(1), x, a, z, b, [20, 800])
     free = learning_curve(mod.polynomial(9), x, a, z, b, [20, 800])
     assert stiff[1][1] > 0.15 and abs(stiff[1][1] - stiff[0][1]) < 0.03

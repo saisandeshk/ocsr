@@ -22,12 +22,19 @@ def test_without_a_star_the_words_must_be_the_same():
 
 
 def test_whole_words_are_compared():
-    assert decide("lsof", RULES) == "ask" and decide("git logs", RULES) == "ask" and decide("LS", RULES) == "ask"
+    assert (
+        decide("lsof", RULES) == "ask"
+        and decide("git logs", RULES) == "ask"
+        and decide("LS", RULES) == "ask"
+    )
 
 
 def test_the_strictest_rule_counts_in_any_order():
     for rules in (RULES, RULES[::-1]):
-        assert decide("git log --all", rules) == "ask" and decide("sudo -v", rules) == "deny"
+        assert (
+            decide("git log --all", rules) == "ask"
+            and decide("sudo -v", rules) == "deny"
+        )
 
 
 def test_what_nobody_has_named_is_asked_about():
@@ -36,12 +43,21 @@ def test_what_nobody_has_named_is_asked_about():
 
 def test_each_part_of_a_line_is_checked():
     assert decide("ls | git log; git status", RULES) == "allow"
-    assert decide("ls && make", RULES) == "ask" and decide("ls || sudo reboot", RULES) == "deny"
-    assert decide("ls\nsudo reboot", RULES) == "deny" and decide("ls & make", RULES) == "ask"
+    assert (
+        decide("ls && make", RULES) == "ask"
+        and decide("ls || sudo reboot", RULES) == "deny"
+    )
+    assert (
+        decide("ls\nsudo reboot", RULES) == "deny"
+        and decide("ls & make", RULES) == "ask"
+    )
 
 
 def test_the_strictest_part_decides_wherever_it_stands():
-    assert decide("sudo reboot; ls; make", RULES) == "deny" and decide("make; ls", RULES) == "ask"
+    assert (
+        decide("sudo reboot; ls; make", RULES) == "deny"
+        and decide("make; ls", RULES) == "ask"
+    )
 
 
 def test_empty_parts_do_not_count():
@@ -50,7 +66,13 @@ def test_empty_parts_do_not_count():
 
 
 def test_hidden_commands_and_written_files_are_asked_about():
-    for line in ("ls $(make)", "ls `make`", "ls > files.txt", "ls <(make)", "git log >>x"):
+    for line in (
+        "ls $(make)",
+        "ls `make`",
+        "ls > files.txt",
+        "ls <(make)",
+        "git log >>x",
+    ):
         assert decide(line, RULES) == "ask", line
     # Without the bracket it is a variable, and nothing else runs.
     assert decide("ls $HOME", RULES) == "allow"

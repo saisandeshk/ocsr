@@ -11,7 +11,9 @@ def world(S=5, A=3, seed=0):
 
 def test_an_action_is_worth_its_reward_and_where_it_leads():
     P = np.array([[[0.0, 1.0], [0.5, 0.5]], [[1.0, 0.0], [0.0, 1.0]]])
-    Q = action_values(np.array([10.0, 20.0]), P, np.array([[1.0, 2.0], [3.0, 4.0]]), 0.5)
+    Q = action_values(
+        np.array([10.0, 20.0]), P, np.array([[1.0, 2.0], [3.0, 4.0]]), 0.5
+    )
     np.testing.assert_allclose(Q, [[11, 9.5], [8, 14]])
 
 

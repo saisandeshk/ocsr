@@ -29,7 +29,9 @@ def test_fewer_terms_than_the_lag():
 def test_agrees_with_the_long_way():
     for lag in range(1, 7):
         for n in range(0, 15):
-            assert telescoped(lambda k: k**3 - 5 * k, lag, n) == by_hand(lambda k: k**3 - 5 * k, lag, n), (lag, n)
+            assert telescoped(lambda k: k**3 - 5 * k, lag, n) == by_hand(
+                lambda k: k**3 - 5 * k, lag, n
+            ), (lag, n)
 
 
 def test_only_the_survivors_are_asked_for():
@@ -52,7 +54,10 @@ def test_the_sum_with_wider_gaps_is_exact():
         for n in (1, 2, 5, 40):
             got = gap_sum(n, lag)
             assert isinstance(got, Fraction)
-            assert got == sum(Fraction(1, k * (k + lag)) for k in range(1, n + 1)), (n, lag)
+            assert got == sum(Fraction(1, k * (k + lag)) for k in range(1, n + 1)), (
+                n,
+                lag,
+            )
 
 
 def test_a_long_sum_comes_close_to_its_limit():

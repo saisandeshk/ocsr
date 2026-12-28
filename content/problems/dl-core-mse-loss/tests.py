@@ -34,7 +34,9 @@ def test_with_a_mean_the_gradient_is_divided_by_all_six():
 def test_the_gradient_from_above_is_multiplied_in():
     assert np.allclose(backward(X, T, "sum", grad_output=0.5), [[1, 0, -2], [0, 1, -3]])
     weights = np.array([[1.0, 1.0, 0.0], [0.0, 10.0, 1.0]])
-    assert np.allclose(backward(X, T, "none", grad_output=weights), [[2, 0, 0], [0, 20, -6]])
+    assert np.allclose(
+        backward(X, T, "none", grad_output=weights), [[2, 0, 0], [0, 20, -6]]
+    )
 
 
 def test_the_gradient_is_the_measured_slope():
@@ -45,7 +47,9 @@ def test_the_gradient_is_the_measured_slope():
         for i in np.ndindex(x.shape):
             step = np.zeros((4, 3))
             step[i] = h
-            slope = (forward(x + step, t, reduction) - forward(x - step, t, reduction)) / (2 * h)
+            slope = (
+                forward(x + step, t, reduction) - forward(x - step, t, reduction)
+            ) / (2 * h)
             assert np.isclose(got[i], slope)
 
 

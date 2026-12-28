@@ -45,7 +45,8 @@ def test_a_layer_by_hand():
     A = np.array([[0.0, 1], [1, 0]])
     X = np.array([[1.0, 0.0], [0.0, 1.0]])
     W1, W2 = np.array([[1.0, -1.0], [2.0, 1.0]]), np.array([[1.0], [10.0]])
-    # Node 0: (1.5, 1) @ W1 = (3.5, -0.5), the ReLU cuts the second. Node 1: (1, 1.5) @ W1 = (4, 0.5).
+    # Node 0: (1.5, 1) @ W1 = (3.5, -0.5), the ReLU cuts the second.
+    # Node 1: (1, 1.5) @ W1 = (4, 0.5).
     assert np.allclose(gin_layer(X, A, W1, W2, 0.5), [[3.5], [9]])
 
 
@@ -58,7 +59,8 @@ def test_epsilon_tells_the_node_from_its_neighbor():
 
 
 def test_the_layer_counts_neighbors():
-    # Two stars: a center with one neighbor, and one with three. All nodes look the same.
+    # Two stars: a center with one neighbor, and one with three.
+    # All nodes look the same.
     A = np.zeros((6, 6))
     A[0, 1] = A[1, 0] = 1
     A[2, 3:] = A[3:, 2] = 1
@@ -68,7 +70,12 @@ def test_the_layer_counts_neighbors():
 
 def test_a_layer_agrees_with_a_loop_over_the_nodes():
     rng = np.random.default_rng(3)
-    X, A, W1, W2 = rng.normal(size=(7, 3)), some_graph(7, 4), rng.normal(size=(3, 5)), rng.normal(size=(5, 2))
+    X, A, W1, W2 = (
+        rng.normal(size=(7, 3)),
+        some_graph(7, 4),
+        rng.normal(size=(3, 5)),
+        rng.normal(size=(5, 2)),
+    )
     got = gin_layer(X, A, W1, W2, -0.3)
     assert got.shape == (7, 2)
     for i in range(7):

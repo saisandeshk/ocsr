@@ -24,7 +24,9 @@ def test_a_state_that_does_not_decay():
         A_bar, B_bar = zoh_discretize(0.0, 2.0, 0.25)
         some, gains = zoh_discretize(np.array([0.0, -1.0]), 1.0, 1.0)
     assert A_bar == 1 and B_bar == 0.5
-    assert np.allclose(some, [1, np.exp(-1)]) and np.allclose(gains, [1, 1 - np.exp(-1)])
+    assert np.allclose(some, [1, np.exp(-1)]) and np.allclose(
+        gains, [1, 1 - np.exp(-1)]
+    )
 
 
 def test_no_time_changes_nothing():
@@ -41,7 +43,11 @@ def test_tiny_steps_keep_their_digits():
 
 def test_every_state_and_every_word_has_its_own_step():
     rng = np.random.default_rng(0)
-    A, B, delta = -rng.uniform(0.1, 3, size=4), rng.normal(size=4), rng.uniform(0.01, 2, size=(6, 1))
+    A, B, delta = (
+        -rng.uniform(0.1, 3, size=4),
+        rng.normal(size=4),
+        rng.uniform(0.01, 2, size=(6, 1)),
+    )
     A_bar, B_bar = zoh_discretize(A, B, delta)
     assert A_bar.shape == B_bar.shape == (6, 4)
     assert np.allclose(A_bar, np.exp(delta * A))

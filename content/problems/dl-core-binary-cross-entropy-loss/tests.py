@@ -52,13 +52,20 @@ def test_the_gradient_stays_finite_at_the_ends():
 
 def test_the_gradient_is_the_measured_slope():
     rng = np.random.default_rng(0)
-    probs, target, h = rng.uniform(0.1, 0.9, size=(3, 2)), rng.integers(0, 2, size=(3, 2)), 1e-6
+    probs, target, h = (
+        rng.uniform(0.1, 0.9, size=(3, 2)),
+        rng.integers(0, 2, size=(3, 2)),
+        1e-6,
+    )
     weights = rng.normal(size=(3, 2))
     got = backward(probs, target, "none", grad_output=weights)
     for i in np.ndindex(probs.shape):
         step = np.zeros((3, 2))
         step[i] = h
-        up, down = forward(probs + step, target, "none"), forward(probs - step, target, "none")
+        up, down = (
+            forward(probs + step, target, "none"),
+            forward(probs - step, target, "none"),
+        )
         assert np.isclose(got[i], (weights * (up - down)).sum() / (2 * h), atol=1e-6)
 
 

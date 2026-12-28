@@ -3,7 +3,12 @@ import numpy as np
 from _load import load_solution
 
 _module = load_solution(__file__)
-make_tensor, zeros, ones, arange = _module.make_tensor, _module.zeros, _module.ones, _module.arange
+make_tensor, zeros, ones, arange = (
+    _module.make_tensor,
+    _module.zeros,
+    _module.ones,
+    _module.arange,
+)
 
 
 def same(got, want, dtype):

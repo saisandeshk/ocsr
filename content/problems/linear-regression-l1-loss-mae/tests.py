@@ -29,7 +29,9 @@ def test_points_on_a_line_give_this_line():
 
 
 def test_two_points_are_enough():
-    assert l1_line(np.array([3.0, 1.0]), np.array([0.0, 8.0])) == pytest.approx((-4.0, 12.0))
+    assert l1_line(np.array([3.0, 1.0]), np.array([0.0, 8.0])) == pytest.approx(
+        (-4.0, 12.0)
+    )
 
 
 def test_a_wrong_target_does_not_move_the_line():
@@ -59,7 +61,12 @@ def test_no_other_line_is_better():
         x, y = rng.normal(size=15), rng.normal(size=15)
         got = l1_line(x, y)
         least = loss_of(got, x, y)
-        others = np.concatenate([rng.normal(size=(3000, 2)), np.array(got) + 0.05 * rng.normal(size=(3000, 2))])
+        others = np.concatenate(
+            [
+                rng.normal(size=(3000, 2)),
+                np.array(got) + 0.05 * rng.normal(size=(3000, 2)),
+            ]
+        )
         losses = np.abs(others[:, :1] * x + others[:, 1:] - y).mean(axis=1)
         assert losses.min() >= least - 1e-12
 
@@ -70,7 +77,9 @@ def test_it_agrees_with_scikit_learn():
     x = rng.uniform(0, 10, size=31)
     y = 3 * x - 2 + rng.standard_cauchy(size=31)
     model = linear_model.QuantileRegressor(quantile=0.5, alpha=0).fit(x[:, None], y)
-    assert loss_of(l1_line(x, y), x, y) == pytest.approx(loss_of((model.coef_[0], model.intercept_), x, y))
+    assert loss_of(l1_line(x, y), x, y) == pytest.approx(
+        loss_of((model.coef_[0], model.intercept_), x, y)
+    )
 
 
 def test_the_data_stay_as_they_are():

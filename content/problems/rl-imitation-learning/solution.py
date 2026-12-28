@@ -4,17 +4,24 @@ from collections.abc import Callable
 
 
 def clone(examples: list[tuple[int, int]]) -> dict[int, int]:
-    """For each place, the action that was seen there most often, and the smallest of equally frequent ones."""
+    """For each place, the action that was seen there most often,
+    and the smallest of equally frequent ones."""
     seen = defaultdict(Counter)
     for place, action in examples:
         seen[place][action] += 1
-    return {place: max(actions, key=lambda a: (actions[a], -a)) for place, actions in seen.items()}
+    return {
+        place: max(actions, key=lambda a: (actions[a], -a))
+        for place, actions in seen.items()
+    }
 
 
 def dagger(
-    expert: Callable[[int], int], record: Callable[[dict[int, int] | str], list[int]], rounds: int
+    expert: Callable[[int], int],
+    record: Callable[[dict[int, int] | str], list[int]],
+    rounds: int,
 ) -> dict[int, int]:
-    """The policy of a student that is corrected by the expert at all places that it comes to."""
+    """The policy of a student that is corrected by the expert at all places
+    that it comes to."""
     examples = [(place, expert(place)) for place in record("expert")]
     policy = clone(examples)
     for _ in range(rounds):
@@ -33,7 +40,10 @@ def expert(place: int) -> int:
 
 
 def record(policy: dict[int, int] | str) -> list[int]:
-    """The places of one drive. It ends in the ditch, 4 away from the middle, or after 200 steps."""
+    """The places of one drive.
+
+    It ends in the ditch, 4 away from the middle, or after 200 steps.
+    """
     place, places = 0, []
     while len(places) < STEPS and abs(place) < EDGE:
         places.append(place)

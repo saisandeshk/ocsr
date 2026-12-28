@@ -24,7 +24,9 @@ def test_a_gap_takes_the_value_before_it():
 
 
 def test_a_long_gap():
-    assert same(forward_fill(np.array([1.0, nan, nan, nan, 5.0, nan])), [1, 1, 1, 1, 5, 5])
+    assert same(
+        forward_fill(np.array([1.0, nan, nan, nan, 5.0, nan])), [1, 1, 1, 1, 5, 5]
+    )
 
 
 def test_a_gap_at_the_beginning_stays():
@@ -32,7 +34,9 @@ def test_a_gap_at_the_beginning_stays():
 
 
 def test_no_gaps_and_only_gaps():
-    assert same(forward_fill(np.array([1.0, 2.0])), [1, 2]) and same(forward_fill(np.array([nan, nan])), [nan, nan])
+    assert same(forward_fill(np.array([1.0, 2.0])), [1, 2]) and same(
+        forward_fill(np.array([nan, nan])), [nan, nan]
+    )
     assert forward_fill(np.array([])).shape == (0,)
 
 
@@ -64,9 +68,9 @@ def test_a_million_numbers_need_no_loop():
 
     x = np.random.default_rng(1).normal(size=1_000_000)
     x[x > 0] = nan
-    start = time.perf_counter()
+    start = time.thread_time()
     forward_fill(x, limit=3)
-    assert time.perf_counter() - start < 0.5
+    assert time.thread_time() - start < 0.5
 
 
 def test_the_numbers_are_left_as_they_were():

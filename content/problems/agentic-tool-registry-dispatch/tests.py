@@ -34,7 +34,10 @@ def filled():
 def test_a_call_gives_the_result():
     box, ran = filled()
     assert box.call("divide", {"b": 4, "a": 10}) == {"ok": True, "result": 2.5}
-    assert box.call("divide", {"a": 10}) == {"ok": True, "result": 5} and ran == [(10, 4), (10, 2)]
+    assert box.call("divide", {"a": 10}) == {"ok": True, "result": 5} and ran == [
+        (10, 4),
+        (10, 2),
+    ]
 
 
 def test_a_result_of_none_is_a_result():
@@ -42,7 +45,10 @@ def test_a_result_of_none_is_a_result():
 
 
 def test_an_unknown_tool_shows_the_others():
-    assert filled()[0].call("multiply", {}) == {"ok": False, "error": "no tool 'multiply', only ask, broken, divide"}
+    assert filled()[0].call("multiply", {}) == {
+        "ok": False,
+        "error": "no tool 'multiply', only ask, broken, divide",
+    }
 
 
 def test_an_exception_becomes_an_answer():
@@ -61,7 +67,11 @@ def test_wrong_arguments_are_found_before_the_tool_runs():
 def test_a_type_error_inside_the_tool_is_not_about_the_call():
     box, ran = filled()
     got = box.call("broken", {"n": 5})
-    assert got["error"].startswith("TypeError: ") and "len()" in got["error"] and ran == [5]
+    assert (
+        got["error"].startswith("TypeError: ")
+        and "len()" in got["error"]
+        and ran == [5]
+    )
 
 
 def test_the_tools_describe_themselves():

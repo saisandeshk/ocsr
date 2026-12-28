@@ -9,7 +9,9 @@ stack, merge, conv2d_single_filter = mod.stack, mod.merge, mod.conv2d_single_fil
 def test_two_filters_by_hand():
     got = merge([np.array([[1.0, 2.0]]), np.array([[10.0, 0.0, -1.0]])])
     assert np.allclose(got, [[10, 20, -1, -2]])
-    assert np.allclose(merge([np.array([[1.0, 2.0]]), np.array([[3.0], [5.0]])]), [[3, 6], [5, 10]])
+    assert np.allclose(
+        merge([np.array([[1.0, 2.0]]), np.array([[3.0], [5.0]])]), [[3, 6], [5, 10]]
+    )
 
 
 def test_one_filter_stays_as_it_is():
@@ -20,11 +22,17 @@ def test_one_filter_stays_as_it_is():
 def test_the_merged_filter_does_the_same():
     rng = np.random.default_rng(1)
     image = rng.normal(size=(14, 11))
-    for shapes in ([(3, 3), (3, 3)], [(2, 4), (3, 1), (5, 2)], [(1, 1), (3, 3), (3, 3), (3, 3)]):
+    for shapes in (
+        [(3, 3), (3, 3)],
+        [(2, 4), (3, 1), (5, 2)],
+        [(1, 1), (3, 3), (3, 3), (3, 3)],
+    ):
         kernels = [rng.normal(size=s) for s in shapes]
         one = merge(kernels)
         assert one.shape == tuple(1 + sum(s[d] - 1 for s in shapes) for d in (0, 1))
-        assert np.allclose(conv2d_single_filter(image, one), stack(image, kernels, False))
+        assert np.allclose(
+            conv2d_single_filter(image, one), stack(image, kernels, False)
+        )
 
 
 def test_the_order_of_the_filters_does_not_matter():

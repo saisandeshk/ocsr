@@ -8,7 +8,10 @@ to_additive, attention = _module.to_additive, _module.scaled_dot_product_attenti
 
 def _random(*batch, T_q=4, T_k=6, d_k=5, d_v=3, seed=0):
     rng = np.random.default_rng(seed)
-    return [rng.normal(size=(*batch, *shape)) for shape in ((T_q, d_k), (T_k, d_k), (T_k, d_v))]
+    return [
+        rng.normal(size=(*batch, *shape))
+        for shape in ((T_q, d_k), (T_k, d_k), (T_k, d_v))
+    ]
 
 
 def test_ones_and_zeros_become_zeros_and_infinities():
@@ -21,13 +24,16 @@ def test_ones_and_zeros_become_zeros_and_infinities():
 
 def test_a_softmax_by_hand():
     # d_k is 1. The scores are 0 and log 3, so the weights are 1/4 and 3/4.
-    output, weights = attention(np.array([[1.0]]), np.array([[0.0], [np.log(3)]]), np.array([[4.0], [8.0]]))
+    output, weights = attention(
+        np.array([[1.0]]), np.array([[0.0], [np.log(3)]]), np.array([[4.0], [8.0]])
+    )
     assert np.allclose(weights, [[0.25, 0.75]])
     assert np.allclose(output, [[7]])
 
 
 def test_the_width_is_divided_out():
-    # d_k is 4. The products are 0 and 2 log 3, and divided by the root of 4 they are 0 and log 3 again.
+    # d_k is 4. The products are 0 and 2 log 3,
+    # and divided by the root of 4 they are 0 and log 3 again.
     K = np.array([[0.0, 0, 0, 0], [np.log(3), 0, 0, 0]])
     _, weights = attention(np.array([[2.0, 0, 0, 0]]), K, K)
     assert np.allclose(weights, [[0.25, 0.75]])
@@ -63,8 +69,15 @@ def test_who_sees_nothing_gets_zeros():
 
 def test_large_scores_do_not_overflow():
     with np.errstate(over="raise", invalid="raise", divide="raise"):
-        _, weights = attention(np.array([[1.0]]), np.array([[3000.0], [2999.0], [-3000.0]]), np.eye(3), [1, 1, 1])
-        _, low = attention(np.array([[1.0]]), np.array([[-3000.0], [-3000.0]]), np.eye(2))
+        _, weights = attention(
+            np.array([[1.0]]),
+            np.array([[3000.0], [2999.0], [-3000.0]]),
+            np.eye(3),
+            [1, 1, 1],
+        )
+        _, low = attention(
+            np.array([[1.0]]), np.array([[-3000.0], [-3000.0]]), np.eye(2)
+        )
     p = 1 / (1 + np.exp(-1))
     assert np.allclose(weights, [[p, 1 - p, 0]])
     assert np.allclose(low, [[0.5, 0.5]])

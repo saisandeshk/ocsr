@@ -34,13 +34,15 @@ def test_random_folds_against_least_squares():
 
 
 def test_the_rule_by_hand():
-    # Means 5, 2.4, 2, 3. The best row has the standard deviation 1 and the standard error 1/sqrt(3) = 0.577.
+    # Means 5, 2.4, 2, 3. The best row has the standard deviation 1 and the standard
+    # error 1/sqrt(3) = 0.577.
     errors = np.array([[4.0, 5, 6], [2.4, 2.4, 2.4], [1, 2, 3], [3, 3, 3]])
     assert simplest_good_one(errors) == (2, 1)
 
 
 def test_the_limit_divides_by_the_right_numbers():
-    # The best row: mean 2, standard deviation 2 / sqrt(3) = 1.155, standard error 0.577 for four folds.
+    # The best row: mean 2, standard deviation 2 / sqrt(3) = 1.155,
+    # standard error 0.577 for four folds.
     best = [1.0, 1, 3, 3]
     for mean, chosen in ((2.57, 0), (2.59, 1), (3.0, 1)):
         assert simplest_good_one(np.array([[mean] * 4, best])) == (1, chosen)
@@ -64,7 +66,12 @@ def test_equal_means_go_to_the_first():
 
 def test_nothing_that_is_passed_in_changes():
     x, y = np.arange(6.0), np.arange(6.0) ** 2
-    errors = degree_errors(x, y, range(3), [(np.arange(4), np.arange(4, 6)), (np.arange(2, 6), np.arange(2))])
+    errors = degree_errors(
+        x,
+        y,
+        range(3),
+        [(np.arange(4), np.arange(4, 6)), (np.arange(2, 6), np.arange(2))],
+    )
     before = errors.copy()
     simplest_good_one(errors)
     assert np.array_equal(errors, before) and np.array_equal(x, np.arange(6.0))

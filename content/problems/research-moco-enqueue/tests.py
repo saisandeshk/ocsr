@@ -12,9 +12,14 @@ def unit_rows(n, D, seed):
 
 
 def test_the_slow_network_goes_a_small_way():
-    slow, fast = [np.array([1.0, 2.0]), np.array([[10.0]])], [np.array([2.0, 0.0]), np.array([[0.0]])]
+    slow, fast = (
+        [np.array([1.0, 2.0]), np.array([[10.0]])],
+        [np.array([2.0, 0.0]), np.array([[0.0]])],
+    )
     got = momentum_update(slow, fast, 0.9)
-    assert np.allclose(got[0], [1.1, 1.8]) and np.allclose(got[1], [[9]]) and len(got) == 2
+    assert (
+        np.allclose(got[0], [1.1, 1.8]) and np.allclose(got[1], [[9]]) and len(got) == 2
+    )
     assert np.array_equal(slow[0], [1, 2]) and np.array_equal(slow[1], [[10]])
 
 
@@ -23,13 +28,17 @@ def test_many_small_steps_are_an_average_of_the_past():
     history, slow = [rng.normal(size=3) for _ in range(12)], [np.zeros(3)]
     for fast in history:
         slow = momentum_update(slow, [fast], m)
-    assert np.allclose(slow[0], sum((1 - m) * m ** (11 - t) * f for t, f in enumerate(history)))
+    assert np.allclose(
+        slow[0], sum((1 - m) * m ** (11 - t) * f for t, f in enumerate(history))
+    )
 
 
 def test_new_vectors_go_to_their_place():
     queue, keys = np.zeros((5, 2)), np.array([[1.0, 1.0], [2.0, 2.0]])
     new, place = enqueue(queue, 1, keys)
-    assert np.array_equal(new[:, 0], [0, 1, 2, 0, 0]) and place == 3 and np.all(queue == 0)
+    assert (
+        np.array_equal(new[:, 0], [0, 1, 2, 0, 0]) and place == 3 and np.all(queue == 0)
+    )
 
 
 def test_the_queue_goes_on_at_the_start():
@@ -64,4 +73,7 @@ def test_the_loss_agrees_with_one_row_after_the_other():
 def test_large_scores_do_no_harm():
     q = np.array([[1.0, 0.0]])
     with np.errstate(over="raise", invalid="raise"):
-        assert np.isclose(moco_loss(q, -q, q, 0.002), 1000) and moco_loss(q, q, -q, 0.002) == 0
+        assert (
+            np.isclose(moco_loss(q, -q, q, 0.002), 1000)
+            and moco_loss(q, q, -q, 0.002) == 0
+        )

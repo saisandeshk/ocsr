@@ -7,7 +7,8 @@ TrainableModule, evaluating = _module.TrainableModule, _module.evaluating
 
 
 def tree():
-    """model with two children, the first of which has a child with a child of its own."""
+    """model with two children, the first of which has a child
+    with a child of its own."""
     model, first, second, inner, deep = modules = [TrainableModule() for _ in range(5)]
     model.register_module("first", first)
     model.register_module("second", second)

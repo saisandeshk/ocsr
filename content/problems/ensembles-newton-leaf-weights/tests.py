@@ -9,7 +9,9 @@ split_gain = _module.split_gain
 
 
 def loss(y, f):
-    return np.logaddexp(0, f) - y * f  # the logistic loss, in a form that holds for all scores
+    return (
+        np.logaddexp(0, f) - y * f
+    )  # the logistic loss, in a form that holds for all scores
 
 
 def test_both_derivatives_at_a_score_of_0():
@@ -22,12 +24,16 @@ def test_both_agree_with_small_steps():
     y, f, e = rng.integers(0, 2, size=30), rng.normal(size=30) * 2, 1e-4
     g, h = logistic_grad_hess(y, f)
     assert np.allclose(g, (loss(y, f + e) - loss(y, f - e)) / (2 * e), atol=1e-6)
-    assert np.allclose(h, (loss(y, f + e) - 2 * loss(y, f) + loss(y, f - e)) / e**2, atol=1e-5)
+    assert np.allclose(
+        h, (loss(y, f + e) - 2 * loss(y, f) + loss(y, f - e)) / e**2, atol=1e-5
+    )
 
 
 def test_large_scores_are_borne():
     with np.errstate(over="raise", invalid="raise", divide="raise"):
-        g, h = logistic_grad_hess(np.array([1, 0, 1, 0]), np.array([-1000.0, -1000.0, 1000.0, 1000.0]))
+        g, h = logistic_grad_hess(
+            np.array([1, 0, 1, 0]), np.array([-1000.0, -1000.0, 1000.0, 1000.0])
+        )
     assert np.allclose(g, [-1, 0, 0, 1]) and np.allclose(h, 0)
 
 
@@ -44,12 +50,16 @@ def test_the_value_of_a_leaf():
 def test_it_is_the_lowest_point_of_the_parabola():
     G, H, lam = 1.7, 2.3, 0.6
     w = np.linspace(-3, 3, 60001)
-    assert abs(leaf_weight(G, H, lam) - w[np.argmin(G * w + (H + lam) * w**2 / 2)]) < 1e-3
+    assert (
+        abs(leaf_weight(G, H, lam) - w[np.argmin(G * w + (H + lam) * w**2 / 2)]) < 1e-3
+    )
 
 
 def test_what_a_question_is_worth():
     # (16 / 4 + 4 / 2 - 4 / 5) / 2 - 0.1, with 4 = 3 + 1, 2 = 1 + 1 and 5 = 4 + 1
-    assert np.isclose(split_gain(-4.0, 3.0, 2.0, 1.0, lam=1.0, gamma=0.1), (4 + 2 - 0.8) / 2 - 0.1)
+    assert np.isclose(
+        split_gain(-4.0, 3.0, 2.0, 1.0, lam=1.0, gamma=0.1), (4 + 2 - 0.8) / 2 - 0.1
+    )
 
 
 def test_the_two_sides_can_be_swapped():
@@ -64,7 +74,11 @@ def test_it_is_what_the_parabolas_say():
         return G * w + (H + lam) * w**2 / 2
 
     G_L, H_L, G_R, H_R, lam = -1.2, 0.8, 0.9, 1.4, 0.3
-    want = lowest(G_L + G_R, H_L + H_R, lam) - lowest(G_L, H_L, lam) - lowest(G_R, H_R, lam)
+    want = (
+        lowest(G_L + G_R, H_L + H_R, lam)
+        - lowest(G_L, H_L, lam)
+        - lowest(G_R, H_R, lam)
+    )
     assert np.isclose(split_gain(G_L, H_L, G_R, H_R, lam, gamma=0.0), want)
 
 

@@ -2,7 +2,8 @@ from typing import Any
 
 
 def apply(settings: dict[str, Any], patch: dict[str, Any]) -> dict[str, Any]:
-    """The settings with the changes of the patch: None removes a key, a dictionary is applied one level deeper."""
+    """The settings with the changes of the patch: None removes a key,
+    a dictionary is applied one level deeper."""
     result = dict(settings)
     for key, value in patch.items():
         if value is None:

@@ -29,6 +29,11 @@ class MeanAbsoluteError(Mean):
     """How far off the predictions are on average."""
 
 
-def evaluate(measures: dict[str, Any], batches: Iterable[tuple[list, list]]) -> dict[str, Any]:
-    """The value of each measure over all batches. A measure is anything with update() and value()."""
+def evaluate(
+    measures: dict[str, Any], batches: Iterable[tuple[list, list]]
+) -> dict[str, Any]:
+    """The value of each measure over all batches.
+
+    A measure is anything with update() and value().
+    """
     ...

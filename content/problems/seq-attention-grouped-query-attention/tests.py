@@ -4,15 +4,27 @@ import pytest
 from _load import load_solution
 
 _module = load_solution(__file__)
-repeat_kv_heads, grouped_query_attention = _module.repeat_kv_heads, _module.grouped_query_attention
-attention = load_solution("seq-attention-scaled-dot-product").scaled_dot_product_attention
+repeat_kv_heads, grouped_query_attention = (
+    _module.repeat_kv_heads,
+    _module.grouped_query_attention,
+)
+attention = load_solution(
+    "seq-attention-scaled-dot-product"
+).scaled_dot_product_attention
 per_head = load_solution("seq-attention-mha-split-heads").multi_head_attention_per_head
 
 
 def _random(kv_heads, seed=0):
-    """Two texts with 3 queries and 5 keys. There are 6 query heads, and every head has 4 numbers."""
+    """Two texts with 3 queries and 5 keys.
+
+    There are 6 query heads, and every head has 4 numbers.
+    """
     rng = np.random.default_rng(seed)
-    return rng.normal(size=(2, 3, 24)), rng.normal(size=(2, 5, kv_heads * 4)), rng.normal(size=(2, 5, kv_heads * 4))
+    return (
+        rng.normal(size=(2, 3, 24)),
+        rng.normal(size=(2, 5, kv_heads * 4)),
+        rng.normal(size=(2, 5, kv_heads * 4)),
+    )
 
 
 def test_the_copies_stand_side_by_side():

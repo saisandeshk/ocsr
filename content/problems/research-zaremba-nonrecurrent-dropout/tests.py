@@ -7,14 +7,19 @@ drop, stacked_rnn = _module.drop, _module.stacked_rnn
 
 
 class _Draws:
-    """Hands out given arrays in place of random ones, and keeps the shapes that were asked for."""
+    """Hands out given arrays in place of random ones,
+    and keeps the shapes that were asked for."""
 
     def __init__(self, *arrays):
         self.arrays, self.shapes = list(arrays), []
 
     def random(self, shape):
         self.shapes.append(tuple(shape))
-        return np.broadcast_to(self.arrays.pop(0), shape) if self.arrays else np.full(shape, 0.999)
+        return (
+            np.broadcast_to(self.arrays.pop(0), shape)
+            if self.arrays
+            else np.full(shape, 0.999)
+        )
 
 
 def weights(D, H, seed):
@@ -34,12 +39,19 @@ def plain(xs, layers):
 
 
 def test_the_draw_decides_what_stays():
-    got = drop(np.array([[1.0, 2.0, 3.0, 4.0]]), 0.25, _Draws(np.array([[0.1, 0.25, 0.24, 0.9]])))
+    got = drop(
+        np.array([[1.0, 2.0, 3.0, 4.0]]),
+        0.25,
+        _Draws(np.array([[0.1, 0.25, 0.24, 0.9]])),
+    )
     assert np.allclose(got, [[0, 2 / 0.75, 0, 4 / 0.75]])
 
 
 def test_without_noise_it_is_a_plain_stack():
-    xs, layers = np.random.default_rng(0).normal(size=(5, 3, 2)), [weights(2, 4, 1), weights(4, 3, 2)]
+    xs, layers = (
+        np.random.default_rng(0).normal(size=(5, 3, 2)),
+        [weights(2, 4, 1), weights(4, 3, 2)],
+    )
     got = stacked_rnn(xs, layers, 0.0, np.random.default_rng(0))
     assert got.shape == (5, 3, 3) and np.allclose(got, plain(xs, layers))
 
@@ -51,9 +63,12 @@ def test_the_draws_go_from_the_bottom_to_the_top():
 
 
 def test_the_memory_survives_when_its_way_up_is_dropped():
-    # Step 0: the input stays, the output is dropped. Step 1: no input, and the output stays.
+    # Step 0: the input stays, the output is dropped.
+    # Step 1: no input, and the output stays.
     keep = np.eye(1), np.eye(1), np.zeros(1), np.zeros(1)
-    got = stacked_rnn(np.array([[[0.3]], [[0.0]]]), [keep], 0.5, _Draws(0.9, 0.1, 0.9, 0.9))
+    got = stacked_rnn(
+        np.array([[[0.3]], [[0.0]]]), [keep], 0.5, _Draws(0.9, 0.1, 0.9, 0.9)
+    )
     assert got[0, 0, 0] == 0 and np.isclose(got[1, 0, 0], 2 * np.tanh(np.tanh(0.6)))
 
 
@@ -86,4 +101,6 @@ def test_what_is_passed_in_stays():
     xs, layers = np.ones((3, 2, 2)), [weights(2, 2, 8)]
     before = [a.copy() for a in layers[0]]
     stacked_rnn(xs, layers, 0.5, np.random.default_rng(0))
-    assert (xs == 1).all() and all(np.array_equal(a, b) for a, b in zip(before, layers[0]))
+    assert (xs == 1).all() and all(
+        np.array_equal(a, b) for a, b in zip(before, layers[0])
+    )

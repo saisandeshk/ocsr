@@ -10,5 +10,8 @@ def lars_update(
     decay: float = 0.0005,
     momentum: float = 0.9,
 ) -> tuple[np.ndarray, np.ndarray]:
-    """The new weights and the new velocity of one layer. w, g and v have the same shape, of any kind."""
+    """The new weights and the new velocity of one layer.
+
+    w, g and v have the same shape, of any kind.
+    """
     ...

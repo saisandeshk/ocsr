@@ -10,7 +10,9 @@ def test_votes_by_hand():
     # sigmoid(log 3) = 3/4.
     assert np.isclose(nll(1, np.log(3), 0.0), np.log(4 / 3))
     assert np.isclose(nll(0, np.log(3), 0.0), np.log(4))
-    assert isinstance(nll(1, 1.0, 0.0), float) and isinstance(gradient(1, 1.0, 0.0), float)
+    assert isinstance(nll(1, 1.0, 0.0), float) and isinstance(
+        gradient(1, 1.0, 0.0), float
+    )
 
 
 def test_a_draw_asks_for_equal_rewards():
@@ -42,9 +44,15 @@ def test_the_gradient_by_finite_differences():
 
 def test_without_noise_an_extreme_contradiction_is_exact():
     with np.errstate(all="raise", under="ignore"):
-        assert np.isclose(nll(1, 0.0, 1000.0), 1000) and np.isclose(nll(0, 5000.0, 0.0), 5000)
-        assert np.isclose(gradient(1, 0.0, 1000.0), -1) and np.isclose(gradient(0, 5000.0, 0.0), 1)
-        assert np.isclose(nll(1, 1000.0, 0.0), 0) and np.isclose(gradient(1, 1000.0, 0.0), 0)
+        assert np.isclose(nll(1, 0.0, 1000.0), 1000) and np.isclose(
+            nll(0, 5000.0, 0.0), 5000
+        )
+        assert np.isclose(gradient(1, 0.0, 1000.0), -1) and np.isclose(
+            gradient(0, 5000.0, 0.0), 1
+        )
+        assert np.isclose(nll(1, 1000.0, 0.0), 0) and np.isclose(
+            gradient(1, 1000.0, 0.0), 0
+        )
 
 
 def test_with_noise_the_loss_has_a_ceiling():
@@ -57,9 +65,12 @@ def test_with_noise_the_loss_has_a_ceiling():
 
 
 def test_one_wrong_vote_among_many():
-    # 20 votes: the first item wins 19 of them. With noise, the best distance is larger, since the odd one is excused.
+    # 20 votes: the first item wins 19 of them.
+    # With noise, the best distance is larger, since the odd one is excused.
     d = np.linspace(0, 12, 1201)
-    plain, noisy = (19 * nll(1, d, 0.0, noise) + nll(0, d, 0.0, noise) for noise in (0.0, 0.08))
+    plain, noisy = (
+        19 * nll(1, d, 0.0, noise) + nll(0, d, 0.0, noise) for noise in (0.0, 0.08)
+    )
     assert np.isclose(d[plain.argmin()], np.log(19), atol=0.01)
     # 0.92 p + 0.04 = 0.95 gives p = 0.989.
     assert np.isclose(d[noisy.argmin()], np.log(0.91 / 0.01), atol=0.01)

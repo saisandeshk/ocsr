@@ -32,7 +32,12 @@ def test_a_caption_that_does_not_fit_starts_a_new_chunk():
 
 def test_a_block_that_is_too_large_stands_alone():
     blocks = [("table", 50), ("a", 1), ("b", 2), ("long table", 11), ("c", 1)]
-    assert chunk_with_atomic_blocks(blocks, 10) == [["table"], ["a", "b"], ["long table"], ["c"]]
+    assert chunk_with_atomic_blocks(blocks, 10) == [
+        ["table"],
+        ["a", "b"],
+        ["long table"],
+        ["c"],
+    ]
 
 
 def test_no_blocks_give_no_chunks():
@@ -44,7 +49,9 @@ def test_nothing_is_lost_and_the_order_stays():
     for seed in range(10):
         blocks = some_blocks(seed, count=20, largest=14)
         chunks = chunk_with_atomic_blocks(blocks, 10)
-        assert [c for chunk in chunks for c in chunk] == [c for c, _ in blocks] and all(chunks)
+        assert [c for chunk in chunks for c in chunk] == [c for c, _ in blocks] and all(
+            chunks
+        )
 
 
 def test_no_way_to_cut_needs_fewer_chunks():
@@ -57,4 +64,7 @@ def test_no_way_to_cut_needs_fewer_chunks():
 
 def test_equal_contents_are_kept_apart():
     blocks = [("same", 5), ("same", 5), ("same", 5)]
-    assert chunk_with_atomic_blocks(blocks, 10) == [["same", "same"], ["same"]] and len(blocks) == 3
+    assert (
+        chunk_with_atomic_blocks(blocks, 10) == [["same", "same"], ["same"]]
+        and len(blocks) == 3
+    )

@@ -28,7 +28,10 @@ def test_the_label_stays_with_its_row():
 
 def test_the_rows_are_put_back():
     X = np.arange(300.0)[:, None]
-    seen = [len(np.unique(bootstrap_sample(X, np.arange(300), seed=s)[1])) / 300 for s in range(20)]
+    seen = [
+        len(np.unique(bootstrap_sample(X, np.arange(300), seed=s)[1])) / 300
+        for s in range(20)
+    ]
     assert abs(np.mean(seen) - 0.632) < 0.02
 
 
@@ -41,7 +44,10 @@ def test_a_seed_gives_the_same_sample_each_time():
 def test_a_generator_goes_on_where_it_was():
     X, y = np.arange(20.0)[:, None], np.arange(20)
     rng = np.random.default_rng(5)
-    first, second = bootstrap_sample(X, y, seed=rng)[1], bootstrap_sample(X, y, seed=rng)[1]
+    first, second = (
+        bootstrap_sample(X, y, seed=rng)[1],
+        bootstrap_sample(X, y, seed=rng)[1],
+    )
     want = np.random.default_rng(5).integers(0, 20, size=40)
     assert np.array_equal(np.concatenate([first, second]), want)
 

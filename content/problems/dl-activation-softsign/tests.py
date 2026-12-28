@@ -7,7 +7,9 @@ softsign, softsign_backward = _module.softsign, _module.softsign_backward
 
 
 def test_values_by_hand():
-    assert np.allclose(softsign(np.array([-4.0, -1.0, 0.0, 1.0, 9.0])), [-0.8, -0.5, 0, 0.5, 0.9])
+    assert np.allclose(
+        softsign(np.array([-4.0, -1.0, 0.0, 1.0, 9.0])), [-0.8, -0.5, 0, 0.5, 0.9]
+    )
 
 
 def test_slopes_by_hand():
@@ -17,7 +19,9 @@ def test_slopes_by_hand():
 
 
 def test_the_gradient_that_comes_in_is_multiplied():
-    assert np.allclose(softsign_backward(np.array([8.0, -8.0]), np.array([0.5, -0.5])), [2, -2])
+    assert np.allclose(
+        softsign_backward(np.array([8.0, -8.0]), np.array([0.5, -0.5])), [2, -2]
+    )
 
 
 def test_the_gradient_is_the_measured_slope():
@@ -25,7 +29,9 @@ def test_the_gradient_is_the_measured_slope():
     grad_output = np.random.default_rng(1).normal(size=(4, 5))
     h = 1e-6
     slope = (softsign(x + h) - softsign(x - h)) / (2 * h)
-    assert np.allclose(softsign_backward(grad_output, softsign(x)), grad_output * slope, atol=1e-8)
+    assert np.allclose(
+        softsign_backward(grad_output, softsign(x)), grad_output * slope, atol=1e-8
+    )
 
 
 def test_far_out_there_is_still_a_slope():

@@ -11,7 +11,9 @@ def positive(n, seed=0):
 
 
 def test_a_diagonal_matrix_is_treated_number_by_number():
-    np.testing.assert_allclose(matrix_power(np.diag([16.0, 81.0]), -0.25), np.diag([1 / 2, 1 / 3]), atol=1e-12)
+    np.testing.assert_allclose(
+        matrix_power(np.diag([16.0, 81.0]), -0.25), np.diag([1 / 2, 1 / 3]), atol=1e-12
+    )
 
 
 def test_it_is_not_the_root_of_every_entry():
@@ -30,13 +32,19 @@ def test_four_fourth_roots_make_the_inverse():
 
 def test_powers_add_up():
     S = positive(4, seed=1)
-    np.testing.assert_allclose(matrix_power(S, 0.3) @ matrix_power(S, 0.9), matrix_power(S, 1.2))
+    np.testing.assert_allclose(
+        matrix_power(S, 0.3) @ matrix_power(S, 0.9), matrix_power(S, 1.2)
+    )
     np.testing.assert_allclose(matrix_power(S, 1.0), S)
     np.testing.assert_allclose(matrix_power(S, 0.0), np.eye(4), atol=1e-12)
 
 
 def test_eps_is_added_to_every_eigenvalue():
-    np.testing.assert_allclose(matrix_power(np.diag([3.0, 0.0]), -0.5, eps=1.0), np.diag([0.5, 1.0]), atol=1e-12)
+    np.testing.assert_allclose(
+        matrix_power(np.diag([3.0, 0.0]), -0.5, eps=1.0),
+        np.diag([0.5, 1.0]),
+        atol=1e-12,
+    )
 
 
 def test_a_negative_power_of_zero_is_an_error():
@@ -47,7 +55,9 @@ def test_a_negative_power_of_zero_is_an_error():
 
 
 def test_whitened_data_are_round():
-    X = rng.normal(size=(500, 3)) @ rng.normal(size=(3, 3)) + np.array([5.0, -2.0, 100.0])
+    X = rng.normal(size=(500, 3)) @ rng.normal(size=(3, 3)) + np.array(
+        [5.0, -2.0, 100.0]
+    )
     Z = whiten(X)
     np.testing.assert_allclose(Z.mean(axis=0), 0, atol=1e-10)
     np.testing.assert_allclose(Z.T @ Z / 500, np.eye(3), atol=1e-8)

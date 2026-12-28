@@ -11,6 +11,11 @@ def selective_step(delta_raw: np.ndarray) -> np.ndarray:
     ...
 
 
-def selective_scan(x: np.ndarray, delta_raw: np.ndarray, A: np.ndarray, B: np.ndarray, C: np.ndarray) -> np.ndarray:
-    """One channel of a selective state space. x, delta_raw, result: (T,). A: (N,), negative. B, C: (T, N)."""
+def selective_scan(
+    x: np.ndarray, delta_raw: np.ndarray, A: np.ndarray, B: np.ndarray, C: np.ndarray
+) -> np.ndarray:
+    """One channel of a selective state space.
+
+    x, delta_raw, result: (T,). A: (N,), negative. B, C: (T, N).
+    """
     ...

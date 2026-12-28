@@ -16,7 +16,9 @@ def sensors(seed, n=200):
     """Six columns that say nearly the same, and two that say something else."""
     rng = np.random.default_rng(seed)
     a, b, c = rng.normal(size=(3, n))
-    return np.column_stack([a + 0.1 * rng.normal(size=n) for _ in range(6)] + [b, c]), 3 * a + 2 * b + 1.9 * c
+    return np.column_stack(
+        [a + 0.1 * rng.normal(size=n) for _ in range(6)] + [b, c]
+    ), 3 * a + 2 * b + 1.9 * c
 
 
 def test_the_last_round_reaches_the_target():
@@ -24,7 +26,9 @@ def test_the_last_round_reaches_the_target():
 
 
 def test_the_share_after_half_of_the_rounds():
-    assert math.isclose(cubic_sparsity(2, 4, 0.8), 0.7) and math.isclose(cubic_sparsity(1, 4, 0.64), 0.37)
+    assert math.isclose(cubic_sparsity(2, 4, 0.8), 0.7) and math.isclose(
+        cubic_sparsity(1, 4, 0.64), 0.37
+    )
 
 
 def test_most_go_in_the_first_rounds():
@@ -56,9 +60,15 @@ def test_the_weights_learn_again_after_the_last_round():
 def test_in_one_round_what_is_shared_is_lost():
     for seed in range(5):
         X, y = sensors(seed)
-        once, slowly = prune_gradually(X, y, 0.75, steps=1), prune_gradually(X, y, 0.75, steps=4)
+        once, slowly = (
+            prune_gradually(X, y, 0.75, steps=1),
+            prune_gradually(X, y, 0.75, steps=4),
+        )
         assert not once[:6].any()
-        assert np.count_nonzero(slowly[:6]) == 1 and error(X, y, slowly) < error(X, y, once) / 2
+        assert (
+            np.count_nonzero(slowly[:6]) == 1
+            and error(X, y, slowly) < error(X, y, once) / 2
+        )
 
 
 def test_the_data_stay_as_they_are():

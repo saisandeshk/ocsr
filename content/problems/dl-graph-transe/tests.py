@@ -11,7 +11,10 @@ R = np.array([[1.0], [-2.0]])
 
 
 def test_the_distance_is_from_the_end_of_the_step():
-    P, S = np.array([[0.0, 0.0], [3.0, 4.0], [1.0, 1.0]]), np.array([[0.0, 0.0], [2.0, 3.0]])
+    P, S = (
+        np.array([[0.0, 0.0], [3.0, 4.0], [1.0, 1.0]]),
+        np.array([[0.0, 0.0], [2.0, 3.0]]),
+    )
     got = distance(P, S, np.array([[0, 0, 1], [2, 1, 1], [1, 1, 0]]))
     assert np.allclose(got, [5, 0, np.hypot(5, 7)])
 
@@ -25,7 +28,10 @@ def test_only_missing_distance_costs():
 def test_the_nearest_thing_has_rank_one():
     assert tail_rank(E, R, (0, 0, 1), set()) == 1
     # From 1, the step ends at 2. The distances are 2, 1, 0, 3, 3.
-    assert tail_rank(E, R, (1, 0, 1), set()) == 2 and tail_rank(E, R, (1, 0, 0), set()) == 3
+    assert (
+        tail_rank(E, R, (1, 0, 1), set()) == 2
+        and tail_rank(E, R, (1, 0, 0), set()) == 3
+    )
 
 
 def test_other_right_answers_are_left_out():
@@ -44,7 +50,17 @@ def test_equal_distances_count_one_half():
 def test_the_rank_agrees_with_sorting():
     rng = np.random.default_rng(0)
     P, S = rng.normal(size=(30, 4)), rng.normal(size=(3, 4))
-    known = {tuple(int(x) for x in f) for f in np.stack([rng.integers(0, 30, 400), rng.integers(0, 3, 400), rng.integers(0, 30, 400)], 1)}
+    known = {
+        tuple(int(x) for x in f)
+        for f in np.stack(
+            [
+                rng.integers(0, 30, 400),
+                rng.integers(0, 3, 400),
+                rng.integers(0, 30, 400),
+            ],
+            1,
+        )
+    }
     for h, r, t in list(known)[:40]:
         order = np.argsort(distance(P, S, [(h, r, c) for c in range(30)]))
         order = [c for c in order if c == t or (h, r, c) not in known]
@@ -52,7 +68,9 @@ def test_the_rank_agrees_with_sorting():
 
 
 def test_the_map_is_found_from_a_part_of_the_facts():
-    facts = [(i, 0, i + 1) for i in range(12) if i % 4 < 3] + [(i, 1, i + 4) for i in range(8)]
+    facts = [(i, 0, i + 1) for i in range(12) if i % 4 < 3] + [
+        (i, 1, i + 4) for i in range(8)
+    ]
     hidden = [(5, 0, 6), (3, 1, 7), (8, 0, 9)]
     P, S = mod.train([f for f in facts if f not in hidden], 12, 2)
     assert all(tail_rank(P, S, f, set(facts)) == 1 for f in facts)

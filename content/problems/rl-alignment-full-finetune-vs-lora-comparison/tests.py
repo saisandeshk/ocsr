@@ -3,14 +3,20 @@ from solution import merged, mixed_batch, rows_to_merge
 
 rng = np.random.default_rng(0)
 K, R, IN, OUT = 4, 2, 7, 5
-W, A, B = rng.normal(size=(OUT, IN)), rng.normal(size=(K, R, IN)), rng.normal(size=(K, OUT, R))
+W, A, B = (
+    rng.normal(size=(OUT, IN)),
+    rng.normal(size=(K, R, IN)),
+    rng.normal(size=(K, OUT, R)),
+)
 SCALE = np.array([1.0, 0.5, -2.0, 3.0])
 
 
 def test_one_adapter_for_all_is_the_ordinary_layer():
     x = rng.normal(size=(3, IN))
     want = x @ W.T + 0.5 * x @ A[1].T @ B[1].T
-    np.testing.assert_allclose(mixed_batch(x, np.array([1, 1, 1]), W, A, B, SCALE), want)
+    np.testing.assert_allclose(
+        mixed_batch(x, np.array([1, 1, 1]), W, A, B, SCALE), want
+    )
 
 
 def test_every_row_gets_its_own_adapter():
@@ -30,13 +36,21 @@ def test_a_row_without_an_adapter_gets_the_plain_model():
 def test_the_merged_matrix_does_the_same():
     x = rng.normal(size=(6, IN))
     for k in range(K):
-        np.testing.assert_allclose(x @ merged(k, W, A, B, SCALE).T, mixed_batch(x, np.full(6, k), W, A, B, SCALE))
+        np.testing.assert_allclose(
+            x @ merged(k, W, A, B, SCALE).T,
+            mixed_batch(x, np.full(6, k), W, A, B, SCALE),
+        )
 
 
 def test_merging_pays_off_after_enough_rows():
     # 10 * 30 / 40 = 7.5 rows, for any rank
     for rank in (1, 4, 16):
-        assert [rows_to_merge((10, 30), rank, n) for n in (0, 7, 8, 100)] == [False, False, True, True]
+        assert [rows_to_merge((10, 30), rank, n) for n in (0, 7, 8, 100)] == [
+            False,
+            False,
+            True,
+            True,
+        ]
 
 
 def test_equal_costs_do_not_count_as_fewer():

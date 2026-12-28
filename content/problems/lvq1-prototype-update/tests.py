@@ -30,7 +30,9 @@ def test_at_the_same_distance_the_first_one_moves():
 
 def test_the_steps_shrink_from_round_to_round():
     # Shares of 0.4 and 0.2. The row at 10 pulls: 0 -> 4 -> 5.2.
-    got = lvq1_train(np.array([[0.0]]), np.array([1]), np.array([[10.0]]), np.array([1]), 0.4, 2)
+    got = lvq1_train(
+        np.array([[0.0]]), np.array([1]), np.array([[10.0]]), np.array([1]), 0.4, 2
+    )
     assert np.allclose(got, [[5.2]])
 
 
@@ -55,7 +57,9 @@ def test_no_rounds_change_nothing_and_give_a_copy():
 
 
 def test_the_nearest_prototype_gives_the_label():
-    assert classify(P, NAMES, np.array([[4.0, 0.0], [6.0, 9.0], [5.0, 1.0]])).tolist() == [5, 8, 5]
+    assert classify(
+        P, NAMES, np.array([[4.0, 0.0], [6.0, 9.0], [5.0, 1.0]])
+    ).tolist() == [5, 8, 5]
 
 
 def test_two_prototypes_find_the_two_heaps_of_their_class():
@@ -66,4 +70,8 @@ def test_two_prototypes_find_the_two_heaps_of_their_class():
     start, names = np.array([[2.0, 0.0], [3.0, 1.0], [3.0, -1.0]]), np.array([0, 1, 1])
     found = lvq1_train(start, names, X, y, 0.1, 15)
     assert (classify(found, names, X) == y).mean() > 0.98
-    assert np.allclose(np.sort(found[1:, 1]), [-7, 7], atol=1) and start.tolist() == [[2, 0], [3, 1], [3, -1]]
+    assert np.allclose(np.sort(found[1:, 1]), [-7, 7], atol=1) and start.tolist() == [
+        [2, 0],
+        [3, 1],
+        [3, -1],
+    ]

@@ -10,5 +10,8 @@ def message_passing(
     message: Callable[[np.ndarray, np.ndarray], np.ndarray],
     gather: Literal["sum", "mean", "max"] = "sum",
 ) -> np.ndarray:
-    """What each node gathers, (N, M). x is (N, D), edges (E, 2) with rows (sender, receiver)."""
+    """What each node gathers, (N, M).
+
+    x is (N, D), edges (E, 2) with rows (sender, receiver).
+    """
     ...

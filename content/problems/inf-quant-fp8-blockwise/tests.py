@@ -11,7 +11,12 @@ quantize_blocks = _module.quantize_blocks
 # All numbers of the format that are not negative, from its definition.
 NUMBERS = np.array(
     [f / 8 * 2.0**-6 for f in range(8)]
-    + [(1 + f / 8) * 2.0**e for e in range(-6, 9) for f in range(8) if (1 + f / 8) * 2.0**e <= 448]
+    + [
+        (1 + f / 8) * 2.0**e
+        for e in range(-6, 9)
+        for f in range(8)
+        if (1 + f / 8) * 2.0**e <= 448
+    ]
 )
 
 
@@ -27,7 +32,9 @@ def test_a_few_numbers_by_hand():
 
 def test_the_numbers_of_the_format_stay_as_they_are():
     assert len(NUMBERS) == 127
-    assert np.array_equal(to_fp8(NUMBERS), NUMBERS) and np.array_equal(to_fp8(-NUMBERS), -NUMBERS)
+    assert np.array_equal(to_fp8(NUMBERS), NUMBERS) and np.array_equal(
+        to_fp8(-NUMBERS), -NUMBERS
+    )
 
 
 def test_agrees_with_trying_all_numbers():
@@ -42,11 +49,20 @@ def test_below_the_smallest_exponent_the_steps_are_even():
 
 
 def test_nothing_is_larger_than_448():
-    assert np.array_equal(to_fp8(np.array([449.0, 479.0, -500.0, 1e9])), [448, 448, -448, 448])
+    assert np.array_equal(
+        to_fp8(np.array([449.0, 479.0, -500.0, 1e9])), [448, 448, -448, 448]
+    )
 
 
 def test_every_block_has_its_own_scale():
-    W = np.array([[448.0, 1.0, 4.48, 0.0], [0.0, 0.0, 0.0, -1.05], [0.0, 0.0, 2.0, 2.0], [0.0, 0.0, 2.0, -896.0]])
+    W = np.array(
+        [
+            [448.0, 1.0, 4.48, 0.0],
+            [0.0, 0.0, 0.0, -1.05],
+            [0.0, 0.0, 2.0, 2.0],
+            [0.0, 0.0, 2.0, -896.0],
+        ]
+    )
     with warnings.catch_warnings():
         warnings.simplefilter("error")
         back, scales = quantize_blocks(W, 2)
@@ -63,7 +79,9 @@ def test_tables_that_are_not_square():
     for j in range(3):
         block = W[:, 3 * j : 3 * j + 3]
         s = np.abs(block).max() / 448
-        assert np.isclose(scales[0, j], s) and np.allclose(back[:, 3 * j : 3 * j + 3], nearest(block / s) * s)
+        assert np.isclose(scales[0, j], s) and np.allclose(
+            back[:, 3 * j : 3 * j + 3], nearest(block / s) * s
+        )
 
 
 def test_the_relative_error_is_small_for_large_and_small_weights():

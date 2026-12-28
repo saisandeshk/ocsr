@@ -17,9 +17,12 @@ def _random(n_heads, n_kv_heads, T=5, w=3, seed=0):
 
 
 def _with_copies(W, n_heads, n_kv_heads):
-    """The matrix for ordinary attention in which each query head has a copy of its shared head."""
+    """The matrix for ordinary attention in which each query head has a copy
+    of its shared head."""
     parts = np.split(W, n_kv_heads, axis=1)
-    return np.concatenate([parts[h * n_kv_heads // n_heads] for h in range(n_heads)], axis=1)
+    return np.concatenate(
+        [parts[h * n_kv_heads // n_heads] for h in range(n_heads)], axis=1
+    )
 
 
 def test_a_single_word_shows_whose_values_each_head_gets():
@@ -40,7 +43,9 @@ def test_copies_would_give_the_same():
 
 def test_as_many_shared_heads_as_queries_is_ordinary_attention():
     arrays = _random(4, 4, seed=1)
-    assert np.allclose(grouped_query_attention(*arrays, 4, 4), multi_head_attention(*arrays, 4))
+    assert np.allclose(
+        grouped_query_attention(*arrays, 4, 4), multi_head_attention(*arrays, 4)
+    )
 
 
 def test_one_shared_head_for_all():
@@ -60,8 +65,13 @@ def test_the_mask_holds_for_every_head():
 def test_nothing_is_copied_and_nothing_is_looped():
     tree = ast.parse(Path(_module.__file__).read_text())
     names = {node.attr for node in ast.walk(tree) if isinstance(node, ast.Attribute)}
-    assert not names & {"repeat", "tile", "concatenate", "stack", "hstack", "take"}, "the shared heads are copied"
-    assert not any(isinstance(node, (ast.For, ast.While, ast.comprehension)) for node in ast.walk(tree))
+    assert not names & {"repeat", "tile", "concatenate", "stack", "hstack", "take"}, (
+        "the shared heads are copied"
+    )
+    assert not any(
+        isinstance(node, (ast.For, ast.While, ast.comprehension))
+        for node in ast.walk(tree)
+    )
 
 
 def test_the_arrays_stay_as_they_were():

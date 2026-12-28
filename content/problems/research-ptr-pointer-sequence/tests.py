@@ -6,7 +6,11 @@ import numpy as np
 from _load import load_solution
 
 _module = load_solution(__file__)
-point, pointer_sequence, sequence_loss = _module.point, _module.pointer_sequence, _module.sequence_loss
+point, pointer_sequence, sequence_loss = (
+    _module.point,
+    _module.pointer_sequence,
+    _module.sequence_loss,
+)
 
 SORT = np.array([[50.0, 1.0]]), np.array([[-50.0, 0.0]]), np.array([10.0, -20.0])
 START = np.array([-1.0])
@@ -22,7 +26,9 @@ def by_hand(q, E, weights, used):
     W_e, W_q, v = weights
     exps = []
     for j, row in enumerate(E):
-        s = sum(v[k] * math.tanh(row @ W_e[:, k] + q @ W_q[:, k]) for k in range(len(v)))
+        s = sum(
+            v[k] * math.tanh(row @ W_e[:, k] + q @ W_q[:, k]) for k in range(len(v))
+        )
         exps.append(0.0 if used[j] else math.exp(s))
     return np.array(exps) / sum(exps)
 
@@ -38,7 +44,9 @@ def test_what_is_used_has_no_probability_and_the_rest_adds_up():
     q, E, weights = some(seed=1)
     got = point(q, E, weights, np.array([False, True, True, False, True]))
     assert (got[[1, 2, 4]] == 0).all() and np.isclose(got.sum(), 1)
-    assert np.allclose(point(q, E, weights, np.array([True, True, False, True, True])), [0, 0, 1, 0, 0])
+    assert np.allclose(
+        point(q, E, weights, np.array([True, True, False, True, True])), [0, 0, 1, 0, 0]
+    )
 
 
 def test_the_same_weights_sort_any_number_of_numbers():
@@ -50,7 +58,8 @@ def test_the_same_weights_sort_any_number_of_numbers():
 
 
 def test_the_last_input_is_the_next_state():
-    # The score is largest for the input closest behind the state, so the way depends on where one stands.
+    # The score is largest for the input closest behind the state,
+    # so the way depends on where one stands.
     q, E, weights = some(n=6, seed=3)
     used, want = [False] * 6, []
     for _ in range(6):
@@ -67,7 +76,10 @@ def test_equal_inputs_are_taken_from_the_left():
 
 def test_the_probabilities_of_all_orders_add_up_to_one():
     q, E, weights = some(n=4, seed=4)
-    total = sum(math.exp(-sequence_loss(q, E, weights, list(o))) for o in itertools.permutations(range(4)))
+    total = sum(
+        math.exp(-sequence_loss(q, E, weights, list(o)))
+        for o in itertools.permutations(range(4))
+    )
     assert np.isclose(total, 1)
 
 

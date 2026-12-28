@@ -39,7 +39,9 @@ def test_the_steps_are_as_described():
     assert len(seen) == 6
     moves = np.array([z - x for z in seen])
     assert (np.count_nonzero(moves, axis=1) == 1).all()
-    assert np.allclose(moves.max(axis=0), [0.1, 0.2, 0.01]) and np.allclose(moves.min(axis=0), [-0.1, -0.2, -0.01])
+    assert np.allclose(moves.max(axis=0), [0.1, 0.2, 0.01]) and np.allclose(
+        moves.min(axis=0), [-0.1, -0.2, -0.01]
+    )
 
 
 def test_a_step_to_both_sides():

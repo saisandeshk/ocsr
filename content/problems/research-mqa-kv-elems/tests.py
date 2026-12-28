@@ -7,7 +7,9 @@ ONE = dict(head_dim=1, itemsize=1)
 
 
 def test_a_layer_without_a_window_keeps_everything():
-    assert cache_bytes([{"kv_heads": 3}], 10, head_dim=4, itemsize=2) == 2 * 3 * 10 * 4 * 2
+    assert (
+        cache_bytes([{"kv_heads": 3}], 10, head_dim=4, itemsize=2) == 2 * 3 * 10 * 4 * 2
+    )
 
 
 def test_a_window_limits_what_is_kept():
@@ -21,7 +23,11 @@ def test_a_layer_that_shares_costs_nothing():
 
 
 def test_layers_can_have_different_numbers_of_heads():
-    layers = [{"kv_heads": 1}, {"kv_heads": 2, "window": 3}, {"kv_heads": 5, "window": 8}]
+    layers = [
+        {"kv_heads": 1},
+        {"kv_heads": 2, "window": 3},
+        {"kv_heads": 5, "window": 8},
+    ]
     assert cache_bytes(layers, 6, **ONE) == 2 * (6 + 2 * 3 + 5 * 6)
 
 
@@ -29,7 +35,9 @@ def test_the_longest_text_fits_and_the_next_one_does_not():
     layers = [{"kv_heads": 2}, {"kv_heads": 7, "window": 100}, {"same_as": 0}]
     for memory in (18, 1000, 1801, 5555, 10**9 + 1):
         n = longest_text(layers, memory, **ONE)
-        assert cache_bytes(layers, n, **ONE) <= memory < cache_bytes(layers, n + 1, **ONE)
+        assert (
+            cache_bytes(layers, n, **ONE) <= memory < cache_bytes(layers, n + 1, **ONE)
+        )
         assert type(n) is int
 
 

@@ -4,7 +4,8 @@ import numpy as np
 
 
 def canonical(program: list[tuple]) -> tuple[tuple[tuple, ...], list[str]]:
-    """The lines with a number for each name, in the order in which the names turn up, and the inputs in that order."""
+    """The lines with a number for each name, in the order in which the names turn up,
+    and the inputs in that order."""
     ...
 
 
@@ -26,7 +27,8 @@ OPS = {"add": np.add, "sub": np.subtract, "mul": np.multiply, "matmul": np.matmu
 
 
 def compile_kernel(lines: tuple[tuple, ...], shapes: tuple) -> Callable:
-    """A function that runs these lines on arrays, which it takes in the order of their numbers."""
+    """A function that runs these lines on arrays,
+    which it takes in the order of their numbers."""
     print("compiling for", [shape for shape, _ in shapes])
     made = {number for number, *_ in lines}
     inputs = sorted({x for _, _, *args in lines for x in args} - made)

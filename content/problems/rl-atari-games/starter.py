@@ -7,7 +7,8 @@ def gray(frame: np.ndarray) -> np.ndarray:
 
 
 def shrink(image: np.ndarray, k: int) -> np.ndarray:
-    """The means of the blocks of k by k pixels of an image, (H, W): (H / k, W / k), uint8."""
+    """The means of the blocks of k by k pixels of an image, (H, W):
+    (H / k, W / k), uint8."""
     ...
 
 
@@ -22,5 +23,6 @@ class Eyes:
         ...
 
     def see(self, before: np.ndarray, frame: np.ndarray) -> np.ndarray:
-        """The memory, (n, H / k, W / k), after two more pictures of the machine, the oldest first."""
+        """The memory, (n, H / k, W / k), after two more pictures of the machine,
+        the oldest first."""
         ...

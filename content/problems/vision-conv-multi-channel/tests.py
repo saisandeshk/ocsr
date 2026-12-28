@@ -9,7 +9,13 @@ def slow(image, kernel):
     C, kH, kW = kernel.shape
     _, H, W = image.shape
     return np.array(
-        [[np.sum(image[:, i : i + kH, j : j + kW] * kernel) for j in range(W - kW + 1)] for i in range(H - kH + 1)]
+        [
+            [
+                np.sum(image[:, i : i + kH, j : j + kW] * kernel)
+                for j in range(W - kW + 1)
+            ]
+            for i in range(H - kH + 1)
+        ]
     )
 
 
@@ -31,7 +37,9 @@ def test_a_layer_with_weights_of_0_does_not_count():
     kernel[1] = 0
     other = image.copy()
     other[1] = 999
-    assert np.allclose(conv2d_multi_channel(image, kernel), conv2d_multi_channel(other, kernel))
+    assert np.allclose(
+        conv2d_multi_channel(image, kernel), conv2d_multi_channel(other, kernel)
+    )
 
 
 def test_each_layer_has_weights_of_its_own():

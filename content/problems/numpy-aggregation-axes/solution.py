@@ -19,5 +19,8 @@ def best_exam(points: np.ndarray) -> np.ndarray:
 
 
 def relative(points: np.ndarray) -> np.ndarray:
-    """The points minus the mean of the question over all students. Returns (S, E, Q)."""
+    """The points minus the mean of the question over all students.
+
+    Returns (S, E, Q).
+    """
     return points - points.mean(axis=0)

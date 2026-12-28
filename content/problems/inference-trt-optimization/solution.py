@@ -10,13 +10,17 @@ def fold_batchnorm(
     var: np.ndarray,
     eps: float = 1e-5,
 ) -> tuple[np.ndarray, np.ndarray]:
-    """Weights and bias that do the work of the layer and its batch norm. W (out, ...), all others (out,)."""
+    """Weights and bias that do the work of the layer and its batch norm.
+
+    W (out, ...), all others (out,).
+    """
     scale = gamma / np.sqrt(var + eps)
     return W * scale.reshape(-1, *[1] * (W.ndim - 1)), scale * (b - mean) + beta
 
 
 def fold_network(layers: list[tuple]) -> list[tuple]:
-    """The same network without the batch norms that follow a linear layer or a convolution."""
+    """The same network without the batch norms that follow a linear layer
+    or a convolution."""
     folded = []
     for layer in layers:
         if layer[0] == "batchnorm" and folded and folded[-1][0] in ("linear", "conv"):

@@ -30,7 +30,9 @@ def test_only_right_check_digits_are_cards():
 
 
 def test_a_number_that_is_no_card_uses_up_no_name():
-    assert Mask().hide(f"4111 1111 1111 1112, {CARD}") == "4111 1111 1111 1112, [CARD_1]"
+    assert (
+        Mask().hide(f"4111 1111 1111 1112, {CARD}") == "4111 1111 1111 1112, [CARD_1]"
+    )
 
 
 def test_values_come_back_as_first_written():
@@ -43,7 +45,10 @@ def test_values_come_back_as_first_written():
 def test_unknown_names_stay():
     mask = Mask()
     mask.hide("a@x.org")
-    assert mask.show("[EMAIL_1] [EMAIL_2] [CARD_1] [1]") == "a@x.org [EMAIL_2] [CARD_1] [1]"
+    assert (
+        mask.show("[EMAIL_1] [EMAIL_2] [CARD_1] [1]")
+        == "a@x.org [EMAIL_2] [CARD_1] [1]"
+    )
 
 
 def test_ten_and_more_are_not_mixed_up():
@@ -61,4 +66,7 @@ def test_two_masks_know_nothing_of_each_other():
 
 
 def test_a_text_without_any_stays():
-    assert Mask().hide("Order 12345 of 2024-05-01, room 4, @home") == "Order 12345 of 2024-05-01, room 4, @home"
+    assert (
+        Mask().hide("Order 12345 of 2024-05-01, room 4, @home")
+        == "Order 12345 of 2024-05-01, room 4, @home"
+    )

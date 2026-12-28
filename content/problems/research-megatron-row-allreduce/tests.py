@@ -15,17 +15,33 @@ def some(n, d, m, seed=0):
 
 def whole(X, A, B):
     """The block on one GPU, number by number."""
-    H = [[max(0.0, sum(x[i] * A[i, j] for i in range(len(x)))) for j in range(A.shape[1])] for x in X]
-    return np.array([[sum(h[j] * B[j, k] for j in range(len(h))) for k in range(B.shape[1])] for h in H])
+    H = [
+        [
+            max(0.0, sum(x[i] * A[i, j] for i in range(len(x))))
+            for j in range(A.shape[1])
+        ]
+        for x in X
+    ]
+    return np.array(
+        [
+            [sum(h[j] * B[j, k] for j in range(len(h))) for k in range(B.shape[1])]
+            for h in H
+        ]
+    )
 
 
 def test_each_gpu_gets_rows_below_each_other():
     a, b = row_shard(np.array([[1, 2, 3], [4, 5, 6], [7, 8, 9], [10, 11, 12]]), 2)
-    assert a.tolist() == [[1, 2, 3], [4, 5, 6]] and b.tolist() == [[7, 8, 9], [10, 11, 12]]
+    assert a.tolist() == [[1, 2, 3], [4, 5, 6]] and b.tolist() == [
+        [7, 8, 9],
+        [10, 11, 12],
+    ]
 
 
 def test_the_sum_over_all_gpus():
-    got = allreduce_sum([np.array([[1.0, 2.0]]), np.array([[10.0, 20.0]]), np.array([[100.0, 200.0]])])
+    got = allreduce_sum(
+        [np.array([[1.0, 2.0]]), np.array([[10.0, 20.0]]), np.array([[100.0, 200.0]])]
+    )
     assert np.array_equal(got, [[111.0, 222.0]])
 
 
@@ -44,7 +60,9 @@ def test_many_gpus_give_the_same_result():
 def test_the_relu_stands_in_the_middle():
     # Without the ReLU the two numbers would cancel out.
     X, A_shards = np.array([[1.0]]), [np.array([[5.0]]), np.array([[-5.0]])]
-    assert np.allclose(parallel_mlp(X, A_shards, [np.array([[1.0]]), np.array([[1.0]])]), [[5.0]])
+    assert np.allclose(
+        parallel_mlp(X, A_shards, [np.array([[1.0]]), np.array([[1.0]])]), [[5.0]]
+    )
 
 
 def test_the_order_of_the_gpus_matters_only_for_both_together():
@@ -57,7 +75,9 @@ def test_the_order_of_the_gpus_matters_only_for_both_together():
 def test_nothing_that_was_passed_in_is_changed():
     parts = [np.ones((2, 2)), np.ones((2, 2))]
     allreduce_sum(parts)[:] = 7
-    assert np.array_equal(parts[0], np.ones((2, 2))) and np.array_equal(parts[1], np.ones((2, 2)))
+    assert np.array_equal(parts[0], np.ones((2, 2))) and np.array_equal(
+        parts[1], np.ones((2, 2))
+    )
     X, A, B = some(2, 3, 4, seed=3)
     before = [X.copy(), A.copy(), B.copy()]
     parallel_mlp(X, np.split(A, 2, axis=1), np.split(B, 2, axis=0))

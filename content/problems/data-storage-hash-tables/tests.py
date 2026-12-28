@@ -28,7 +28,9 @@ def filled(keys, capacity=8):
 
 def test_what_was_put_in_comes_out():
     table = filled(["tea", "salt", (1, 2)])
-    assert table.get("salt") == "value of salt" and table.get((1, 2)) == "value of (1, 2)"
+    assert (
+        table.get("salt") == "value of salt" and table.get((1, 2)) == "value of (1, 2)"
+    )
 
 
 def test_a_missing_key_gives_the_default():
@@ -54,7 +56,12 @@ def test_keys_that_share_a_bucket_stay_apart():
     table = filled([3, 11, 19])
     assert [len(b) for b in table.buckets] == [0, 0, 0, 3, 0, 0, 0, 0]
     table.put(11, "new")
-    assert [table.get(k) for k in (3, 11, 19, 27)] == ["value of 3", "new", "value of 19", None]
+    assert [table.get(k) for k in (3, 11, 19, 27)] == [
+        "value of 3",
+        "new",
+        "value of 19",
+        None,
+    ]
 
 
 def test_keys_with_the_same_hash_stay_apart():

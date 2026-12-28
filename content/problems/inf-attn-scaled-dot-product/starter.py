@@ -11,7 +11,9 @@ def scaled_dot_product_attention(
 ) -> tuple[np.ndarray, np.ndarray]:
     """Attention with a mask that says 1 where a query may look and 0 where it may not.
 
-    Q: (..., T_q, d_k). K: (..., T_k, d_k). V: (..., T_k, d_v). mask: fits (..., T_q, T_k).
-    Returns output (..., T_q, d_v) and weights (..., T_q, T_k). Who sees nothing gets zeros.
+    Q: (..., T_q, d_k). K: (..., T_k, d_k). V: (..., T_k, d_v).
+    mask: fits (..., T_q, T_k).
+    Returns output (..., T_q, d_v) and weights (..., T_q, T_k).
+    Who sees nothing gets zeros.
     """
     ...

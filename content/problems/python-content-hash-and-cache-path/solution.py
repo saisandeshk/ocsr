@@ -34,4 +34,7 @@ class Store:
 
     def __contains__(self, digest: str) -> bool:
         """Whether the content with this digest is there."""
-        return re.fullmatch(r"[0-9a-f]{64}", digest) is not None and self.path(digest).is_file()
+        return (
+            re.fullmatch(r"[0-9a-f]{64}", digest) is not None
+            and self.path(digest).is_file()
+        )

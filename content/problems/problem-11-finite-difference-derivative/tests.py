@@ -26,14 +26,30 @@ def test_quotients_follow_the_quotient_rule():
 
 def test_plain_numbers_work_on_both_sides():
     a = Dual(4.0, 3.0)
-    assert is_dual(a + 1, 5, 3) and is_dual(1 + a, 5, 3) and is_dual(a - 1, 3, 3) and is_dual(1 - a, -3, -3)
-    assert is_dual(a * 2, 8, 6) and is_dual(2 * a, 8, 6) and is_dual(a / 2, 2, 1.5) and is_dual(8 / a, 2, -8 * 3 / 16)
+    assert (
+        is_dual(a + 1, 5, 3)
+        and is_dual(1 + a, 5, 3)
+        and is_dual(a - 1, 3, 3)
+        and is_dual(1 - a, -3, -3)
+    )
+    assert (
+        is_dual(a * 2, 8, 6)
+        and is_dual(2 * a, 8, 6)
+        and is_dual(a / 2, 2, 1.5)
+        and is_dual(8 / a, 2, -8 * 3 / 16)
+    )
 
 
 def test_powers_and_functions():
     a = Dual(2.0, 3.0)
-    assert is_dual(a**3, 8, 36) and is_dual(a**0.5, math.sqrt(2), 3 / (2 * math.sqrt(2))) and is_dual(a**-1, 0.5, -0.75)
-    assert is_dual(a.exp(), math.exp(2), 3 * math.exp(2)) and is_dual(a.log(), math.log(2), 1.5)
+    assert (
+        is_dual(a**3, 8, 36)
+        and is_dual(a**0.5, math.sqrt(2), 3 / (2 * math.sqrt(2)))
+        and is_dual(a**-1, 0.5, -0.75)
+    )
+    assert is_dual(a.exp(), math.exp(2), 3 * math.exp(2)) and is_dual(
+        a.log(), math.log(2), 1.5
+    )
     assert is_dual(a.sin(), math.sin(2), 3 * math.cos(2))
 
 

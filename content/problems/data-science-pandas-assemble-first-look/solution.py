@@ -2,7 +2,8 @@ import pandas as pd
 
 
 def suspicions(df: pd.DataFrame) -> dict[str, list[str]]:
-    """What looks wrong in each column of a table: constants, numbers as text, spellings, codes for missing."""
+    """What looks wrong in each column of a table: constants, numbers as text,
+    spellings, codes for missing."""
     found = {}
     for name in df.columns:
         values = df[name].dropna()

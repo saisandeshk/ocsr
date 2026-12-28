@@ -13,11 +13,15 @@ def test_nine_in_ten_are_a_0():
 
 def test_the_majority_is_that_of_the_training():
     # In the test, the other class is more frequent.
-    assert np.isclose(baselines(np.array([1, 1, 0]), np.array([0, 0, 0, 1]))["majority"], 0.25)
+    assert np.isclose(
+        baselines(np.array([1, 1, 0]), np.array([0, 0, 0, 1]))["majority"], 0.25
+    )
 
 
 def test_of_equally_frequent_classes_the_smallest():
-    assert baselines(np.array([5, 2, 5, 2]), np.array([2, 2, 5]))["majority"] == pytest.approx(2 / 3)
+    assert baselines(np.array([5, 2, 5, 2]), np.array([2, 2, 5]))[
+        "majority"
+    ] == pytest.approx(2 / 3)
 
 
 def test_the_shares_can_differ_in_the_test():
@@ -34,7 +38,10 @@ def test_a_class_that_never_came_up():
 
 def test_the_average_agrees_with_drawing():
     rng = np.random.default_rng(0)
-    train, test = rng.choice(3, size=60, p=[0.5, 0.3, 0.2]), rng.choice(3, size=4000, p=[0.4, 0.4, 0.2])
+    train, test = (
+        rng.choice(3, size=60, p=[0.5, 0.3, 0.2]),
+        rng.choice(3, size=4000, p=[0.4, 0.4, 0.2]),
+    )
     drawn = rng.choice(train, size=test.size * 20).reshape(20, -1)
     assert abs(baselines(train, test)["dice"] - np.mean(drawn == test)) < 0.01
 
@@ -59,4 +66,6 @@ def test_an_empty_set_is_an_error():
 
 
 def test_the_results_are_floats():
-    assert all(type(v) is float for v in baselines(np.array([0, 1, 1]), np.array([1])).values())
+    assert all(
+        type(v) is float for v in baselines(np.array([0, 1, 1]), np.array([1])).values()
+    )

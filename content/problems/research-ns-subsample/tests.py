@@ -16,7 +16,9 @@ def test_rare_words_always_stay():
 
 def test_the_length_of_the_text_plays_no_part():
     counts = np.array([700, 200, 100])
-    np.testing.assert_allclose(keep_probability(counts * 1000, 1e-2), keep_probability(counts, 1e-2))
+    np.testing.assert_allclose(
+        keep_probability(counts * 1000, 1e-2), keep_probability(counts, 1e-2)
+    )
 
 
 def test_words_that_never_occur_cause_no_warning():
@@ -46,7 +48,9 @@ def test_the_share_afterwards_is_what_a_long_text_shows():
     left = thin_out(text, keep_probability(counts, 0.005), np.random.default_rng(1))
     share = share_afterwards(counts, 0.005)
     np.testing.assert_allclose(share.sum(), 1)
-    np.testing.assert_allclose(np.bincount(left, minlength=4) / len(left), share, atol=0.01)
+    np.testing.assert_allclose(
+        np.bincount(left, minlength=4) / len(left), share, atol=0.01
+    )
 
 
 def test_a_hundred_times_as_common_becomes_ten_times():

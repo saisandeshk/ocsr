@@ -7,7 +7,13 @@ fold_batchnorm, fold_network = _module.fold_batchnorm, _module.fold_network
 
 
 def _norm(rng, n):
-    return "batchnorm", rng.normal(size=n), rng.normal(size=n), rng.normal(size=n), rng.uniform(0.01, 4, size=n)
+    return (
+        "batchnorm",
+        rng.normal(size=n),
+        rng.normal(size=n),
+        rng.normal(size=n),
+        rng.uniform(0.01, 4, size=n),
+    )
 
 
 def _run(layers, x):
@@ -24,7 +30,8 @@ def _run(layers, x):
 
 
 def test_folding_by_hand():
-    # With eps = 0 the factors are 2/2 = 1 and 6/3 = 2, and b' = [1 * (1 - 3) + 10, 2 * (4 - 1) + 20].
+    # With eps = 0 the factors are 2/2 = 1 and 6/3 = 2,
+    # and b' = [1 * (1 - 3) + 10, 2 * (4 - 1) + 20].
     W, b = fold_batchnorm(
         np.array([[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]]),
         np.array([1.0, 4.0]),
@@ -42,12 +49,16 @@ def test_one_layer_does_the_work_of_two():
     W, b, norm = rng.normal(size=(4, 4)), rng.normal(size=4), _norm(rng, 4)
     x = rng.normal(size=(6, 4))
     folded = fold_batchnorm(W, b, *norm[1:])
-    assert np.allclose(_run([("linear", *folded)], x), _run([("linear", W, b), norm], x))
+    assert np.allclose(
+        _run([("linear", *folded)], x), _run([("linear", W, b), norm], x)
+    )
 
 
 def test_eps_counts_for_channels_that_hardly_move():
     ones = np.ones(2)
-    W, _ = fold_batchnorm(np.ones((2, 1)), 0 * ones, ones, 0 * ones, 0 * ones, np.array([0.0, 1.0]))
+    W, _ = fold_batchnorm(
+        np.ones((2, 1)), 0 * ones, ones, 0 * ones, 0 * ones, np.array([0.0, 1.0])
+    )
     assert np.allclose(W, [[1 / np.sqrt(1e-5)], [1 / np.sqrt(1 + 1e-5)]])
 
 
@@ -79,23 +90,41 @@ def test_a_network_gives_the_same_outputs():
 
 def test_a_norm_that_follows_something_else_stays():
     rng = np.random.default_rng(3)
-    layers = [_norm(rng, 3), ("relu",), _norm(rng, 3), ("linear", rng.normal(size=(3, 3)), rng.normal(size=3))]
+    layers = [
+        _norm(rng, 3),
+        ("relu",),
+        _norm(rng, 3),
+        ("linear", rng.normal(size=(3, 3)), rng.normal(size=3)),
+    ]
     folded, x = fold_network(layers), rng.normal(size=(4, 3))
-    assert [layer[0] for layer in folded] == ["batchnorm", "relu", "batchnorm", "linear"]
+    assert [layer[0] for layer in folded] == [
+        "batchnorm",
+        "relu",
+        "batchnorm",
+        "linear",
+    ]
     assert np.allclose(_run(folded, x), _run(layers, x))
 
 
 def test_two_norms_in_a_row_are_both_folded():
     rng = np.random.default_rng(4)
-    layers = [("linear", rng.normal(size=(3, 2)), rng.normal(size=3)), _norm(rng, 3), _norm(rng, 3)]
+    layers = [
+        ("linear", rng.normal(size=(3, 2)), rng.normal(size=3)),
+        _norm(rng, 3),
+        _norm(rng, 3),
+    ]
     folded, x = fold_network(layers), rng.normal(size=(4, 2))
     assert len(folded) == 1 and np.allclose(_run(folded, x), _run(layers, x))
 
 
 def test_a_convolution_keeps_its_kind():
     rng = np.random.default_rng(5)
-    folded = fold_network([("conv", rng.normal(size=(3, 1, 2, 2)), np.zeros(3)), _norm(rng, 3), ("relu",)])
-    assert [layer[0] for layer in folded] == ["conv", "relu"] and folded[0][1].shape == (3, 1, 2, 2)
+    folded = fold_network(
+        [("conv", rng.normal(size=(3, 1, 2, 2)), np.zeros(3)), _norm(rng, 3), ("relu",)]
+    )
+    assert [layer[0] for layer in folded] == ["conv", "relu"] and folded[0][
+        1
+    ].shape == (3, 1, 2, 2)
 
 
 def test_an_empty_network():

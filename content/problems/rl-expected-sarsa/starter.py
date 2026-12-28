@@ -11,12 +11,26 @@ earn = load_solution("rl-sarsa-control").earn
 
 
 def worth(row: np.ndarray, eps: float) -> float:
-    """What a state brings on average, if one errs with the probability eps. row: the action values, (A,)."""
+    """What a state brings on average, if one errs with the probability eps.
+
+    row: the action values, (A,).
+    """
     ...
 
 
 def expected_sarsa(
-    play: Callable, start: int, S: int, A: int, games: int, lr: float, gamma: float, eps: float, rng: np.random.Generator
+    play: Callable,
+    start: int,
+    S: int,
+    A: int,
+    games: int,
+    lr: float,
+    gamma: float,
+    eps: float,
+    rng: np.random.Generator,
 ) -> np.ndarray:
-    """The table (S, A) after so many games. play(s, a, rng) returns the next state, the reward and whether it ended."""
+    """The table (S, A) after so many games.
+
+    play(s, a, rng) returns the next state, the reward and whether it ended.
+    """
     ...

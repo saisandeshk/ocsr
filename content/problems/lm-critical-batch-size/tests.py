@@ -53,5 +53,7 @@ def test_the_result_is_a_plain_float():
 
 def test_the_steps_for_small_and_large_batches():
     assert steps_needed(100, 100, 500) == 1000
-    assert math.isclose(steps_needed(1, 1000, 10) / steps_needed(2, 1000, 10), 2, rel_tol=2e-3)
+    assert math.isclose(
+        steps_needed(1, 1000, 10) / steps_needed(2, 1000, 10), 2, rel_tol=2e-3
+    )
     assert math.isclose(steps_needed(1e9, 1000, 10), 10, rel_tol=1e-5)

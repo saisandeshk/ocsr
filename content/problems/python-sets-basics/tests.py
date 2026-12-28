@@ -10,7 +10,10 @@ NAMES = [a + b for a in "qwertzuiop" for b in "asdfghjkl"]
 
 
 def test_three_classes_from_a_to_z():
-    assert class_ids(["dog", "cat", "dog", "bird"]) == {"bird": 0, "cat": 1, "dog": 2} and class_ids([]) == {}
+    assert (
+        class_ids(["dog", "cat", "dog", "bird"]) == {"bird": 0, "cat": 1, "dog": 2}
+        and class_ids([]) == {}
+    )
 
 
 def test_ninety_classes_are_in_order():
@@ -21,7 +24,9 @@ def test_ninety_classes_are_in_order():
 def test_the_order_of_the_input_changes_no_number():
     rng, words = random.Random(0), NAMES * 2 + NAMES[:30]
     mixed = rng.sample(words, len(words))
-    assert class_ids(words) == class_ids(mixed) and vocabulary(words, 50) == vocabulary(mixed, 50)
+    assert class_ids(words) == class_ids(mixed) and vocabulary(words, 50) == vocabulary(
+        mixed, 50
+    )
 
 
 def test_capital_letters_come_first():
@@ -29,7 +34,10 @@ def test_capital_letters_come_first():
 
 
 def test_unique_items_in_the_order_of_appearance():
-    assert unique(["dog", "cat", "dog", "bird", "cat"]) == ["dog", "cat", "bird"] and unique([]) == []
+    assert (
+        unique(["dog", "cat", "dog", "bird", "cat"]) == ["dog", "cat", "bird"]
+        and unique([]) == []
+    )
     assert unique(NAMES + NAMES[::-1]) == NAMES
 
 
@@ -53,4 +61,7 @@ def test_equally_frequent_words_go_from_a_to_z():
 
 
 def test_a_vocabulary_larger_than_the_text():
-    assert vocabulary(["b", "a", "b"], 10) == {"b": 0, "a": 1} and vocabulary(["b"], 0) == {}
+    assert (
+        vocabulary(["b", "a", "b"], 10) == {"b": 0, "a": 1}
+        and vocabulary(["b"], 0) == {}
+    )

@@ -2,7 +2,8 @@ import numpy as np
 
 
 def forward(x: np.ndarray, step: dict) -> tuple[np.ndarray, np.ndarray]:
-    """One step of the flow for points x, (N, D): the result, (N, D), and the logarithm of the stretching, (N,)."""
+    """One step of the flow for points x, (N, D): the result, (N, D),
+    and the logarithm of the stretching, (N,)."""
     ...
 
 
@@ -12,7 +13,10 @@ def inverse(y: np.ndarray, step: dict) -> np.ndarray:
 
 
 def log_density(x: np.ndarray, steps: list[dict]) -> np.ndarray:
-    """ln p(x) for each point of x, (N, D), if the steps turn data into plain noise. Returns (N,)."""
+    """ln p(x) for each point of x, (N, D), if the steps turn data into plain noise.
+
+    Returns (N,).
+    """
     ...
 
 
@@ -20,7 +24,8 @@ def log_density(x: np.ndarray, steps: list[dict]) -> np.ndarray:
 
 
 def random_step(D: int, seed: int) -> dict:
-    """A step for points with D values, with random weights and a small network of one layer."""
+    """A step for points with D values, with random weights and a small
+    network of one layer."""
     rng = np.random.default_rng(seed)
     in_s, in_t = rng.normal(size=(2, D // 2, D // 2))
     return {

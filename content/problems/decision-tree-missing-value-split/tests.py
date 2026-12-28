@@ -15,7 +15,11 @@ nan = np.nan
 
 
 def gini(y):
-    return 1 - sum((np.sum(y == k) / len(y)) ** 2 for k in set(y.tolist())) if len(y) else 0.0
+    return (
+        1 - sum((np.sum(y == k) / len(y)) ** 2 for k in set(y.tolist()))
+        if len(y)
+        else 0.0
+    )
 
 
 def test_without_gaps_it_is_an_ordinary_split():
@@ -25,13 +29,25 @@ def test_without_gaps_it_is_an_ordinary_split():
 
 def test_the_gaps_go_where_their_labels_are():
     x = np.array([1.0, 2.0, nan, 7.0, 9.0, nan])
-    assert split_with_gaps(x, np.array([0, 0, 1, 1, 1, 1])) == (4.5, False, pytest.approx(4 / 9))
-    assert split_with_gaps(x, np.array([0, 0, 0, 1, 1, 0])) == (4.5, True, pytest.approx(4 / 9))
+    assert split_with_gaps(x, np.array([0, 0, 1, 1, 1, 1])) == (
+        4.5,
+        False,
+        pytest.approx(4 / 9),
+    )
+    assert split_with_gaps(x, np.array([0, 0, 0, 1, 1, 0])) == (
+        4.5,
+        True,
+        pytest.approx(4 / 9),
+    )
 
 
 def test_the_gap_itself_is_the_question():
     x = np.array([3.0, nan, 1.0, nan, 2.0])
-    assert split_with_gaps(x, np.array([0, 1, 0, 1, 0])) == (np.inf, False, pytest.approx(0.48))
+    assert split_with_gaps(x, np.array([0, 1, 0, 1, 0])) == (
+        np.inf,
+        False,
+        pytest.approx(0.48),
+    )
 
 
 def test_one_known_value_against_the_gaps():
@@ -59,7 +75,12 @@ def test_no_question_is_better():
         for t in (*np.arange(-0.5, 8), np.inf):
             for side in (True, False):
                 left = np.array([side if v != v else v <= t for v in x])
-                most = max(most, gini(y) - left.mean() * gini(y[left]) - (~left).mean() * gini(y[~left]))
+                most = max(
+                    most,
+                    gini(y)
+                    - left.mean() * gini(y[left])
+                    - (~left).mean() * gini(y[~left]),
+                )
         assert split_with_gaps(x, y)[2] == pytest.approx(most)
 
 

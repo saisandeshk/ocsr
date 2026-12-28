@@ -12,13 +12,17 @@ paired, apart = mod.paired_t_statistic, mod.apart_t_statistic
 def test_a_case_by_hand():
     # Differences 1, 2, 3: mean 2, s = 1. Variances of a and b: 1 and 0.
     a, b = np.array([1.0, 2.0, 3.0]), np.array([0.0, 0.0, 0.0])
-    assert math.isclose(paired(a, b), 2 * math.sqrt(3)) and math.isclose(apart(a, b), 2 * math.sqrt(3))
+    assert math.isclose(paired(a, b), 2 * math.sqrt(3)) and math.isclose(
+        apart(a, b), 2 * math.sqrt(3)
+    )
 
 
 def test_only_the_differences_count_in_pairs():
     folds = np.array([0.1, 5.0, -3.0, 2.0])
     lead = np.array([0.2, 0.1, 0.3, 0.2])
-    assert math.isclose(paired(folds + lead, folds), paired(lead, np.zeros(4)), rel_tol=1e-9)
+    assert math.isclose(
+        paired(folds + lead, folds), paired(lead, np.zeros(4)), rel_tol=1e-9
+    )
 
 
 def test_folds_that_differ_hide_the_lead_without_pairs():
@@ -29,7 +33,9 @@ def test_folds_that_differ_hide_the_lead_without_pairs():
 
 def test_the_other_way_round_changes_the_sign():
     a, b = np.array([0.7, 0.8, 0.6]), np.array([0.6, 0.9, 0.4])
-    assert math.isclose(paired(a, b), -paired(b, a)) and math.isclose(apart(a, b), -apart(b, a))
+    assert math.isclose(paired(a, b), -paired(b, a)) and math.isclose(
+        apart(a, b), -apart(b, a)
+    )
 
 
 def test_the_formulas_on_random_scores():

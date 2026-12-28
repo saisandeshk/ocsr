@@ -58,16 +58,23 @@ def test_a_slot_is_taken_until_the_computation_ends():
 
 
 def test_more_slots_than_layers_change_nothing():
-    assert forward_seconds([1.0, 2.0], [2.0, 1.0], 99) == forward_seconds([1.0, 2.0], [2.0, 1.0], 2)
+    assert forward_seconds([1.0, 2.0], [2.0, 1.0], 99) == forward_seconds(
+        [1.0, 2.0], [2.0, 1.0], 2
+    )
 
 
 def test_random_passes_against_a_clock():
     rng = random.Random(0)
     for _ in range(300):
         n = rng.randint(1, 8)
-        compute, fetch = [rng.randint(0, 6) for _ in range(n)], [rng.randint(0, 6) for _ in range(n)]
+        compute, fetch = (
+            [rng.randint(0, 6) for _ in range(n)],
+            [rng.randint(0, 6) for _ in range(n)],
+        )
         slots = rng.randint(1, 5)
-        assert forward_seconds(compute, fetch, slots) == pytest.approx(by_ticks(compute, fetch, slots))
+        assert forward_seconds(compute, fetch, slots) == pytest.approx(
+            by_ticks(compute, fetch, slots)
+        )
 
 
 def test_the_fewest_slots_for_the_best_time():

@@ -5,11 +5,18 @@ import random
 from _load import load_solution
 
 mod = load_solution(__file__)
-expected_cost, best_order, chance_of_success = mod.expected_cost, mod.best_order, mod.chance_of_success
+expected_cost, best_order, chance_of_success = (
+    mod.expected_cost,
+    mod.best_order,
+    mod.chance_of_success,
+)
 
 
 def test_the_second_try_is_paid_only_if_the_first_fails():
-    assert expected_cost([("a", 10, 0.75), ("b", 100, 0.5)]) == 35 and expected_cost([]) == 0
+    assert (
+        expected_cost([("a", 10, 0.75), ("b", 100, 0.5)]) == 35
+        and expected_cost([]) == 0
+    )
 
 
 def test_a_sure_option_ends_the_list():
@@ -36,14 +43,19 @@ def test_cost_per_success_decides():
 def test_no_other_order_is_cheaper():
     rng = random.Random(1)
     for _ in range(80):
-        options = [(str(i), rng.uniform(1, 20), rng.choice([rng.random(), 0.0, 1.0, 0.5])) for i in range(5)]
+        options = [
+            (str(i), rng.uniform(1, 20), rng.choice([rng.random(), 0.0, 1.0, 0.5]))
+            for i in range(5)
+        ]
         best = min(expected_cost(list(p)) for p in itertools.permutations(options))
         got = best_order(options)
         assert sorted(got) == sorted(options) and math.isclose(expected_cost(got), best)
 
 
 def test_what_never_works_comes_last():
-    assert [n for n, *_ in best_order([("never", 0.01, 0.0), ("rarely", 99, 0.01)])] == ["rarely", "never"]
+    assert [
+        n for n, *_ in best_order([("never", 0.01, 0.0), ("rarely", 99, 0.01)])
+    ] == ["rarely", "never"]
 
 
 def test_equal_options_keep_their_order():
@@ -52,5 +64,10 @@ def test_equal_options_keep_their_order():
 
 
 def test_the_chance_that_one_of_them_works():
-    assert math.isclose(chance_of_success([("a", 1, 0.5), ("b", 1, 0.5), ("c", 1, 0.2)]), 0.8)
-    assert chance_of_success([]) == 0 and chance_of_success([("a", 1, 1.0), ("b", 1, 0.1)]) == 1
+    assert math.isclose(
+        chance_of_success([("a", 1, 0.5), ("b", 1, 0.5), ("c", 1, 0.2)]), 0.8
+    )
+    assert (
+        chance_of_success([]) == 0
+        and chance_of_success([("a", 1, 1.0), ("b", 1, 0.1)]) == 1
+    )

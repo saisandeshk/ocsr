@@ -8,7 +8,8 @@ def hippo(N: int) -> tuple[np.ndarray, np.ndarray]:
 
 
 def remember(signal: np.ndarray, N: int) -> np.ndarray:
-    """The state of N numbers after all values of the signal have come in, one after the other."""
+    """The state of N numbers after all values of the signal have come in,
+    one after the other."""
     A, B = hippo(N)
     state, one = np.zeros(N), np.eye(N)
     for k, value in enumerate(signal, start=1):

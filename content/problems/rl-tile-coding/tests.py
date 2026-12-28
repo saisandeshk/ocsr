@@ -12,17 +12,27 @@ LOW, HIGH = np.array([0.0]), np.array([1.0])
 def test_one_grid_on_a_line():
     for x, want in ((0.0, 0), (0.2, 0), (0.25, 1), (0.6, 2), (0.9, 3)):
         tiles = active_tiles(np.array([x]), LOW, HIGH, 4, 1)
-        assert tiles.shape == (1,) and np.issubdtype(tiles.dtype, np.integer) and tiles[0] == want
+        assert (
+            tiles.shape == (1,)
+            and np.issubdtype(tiles.dtype, np.integer)
+            and tiles[0] == want
+        )
 
 
 def test_the_grids_are_shifted_one_after_the_other():
-    # z = 4 * 0.4 = 1.6. With the shifts 0, 1/4, 2/4, 3/4: 1.6, 1.85, 2.1, 2.35. A grid has five tiles.
-    np.testing.assert_array_equal(active_tiles(np.array([0.4]), LOW, HIGH, 4, 4), [1, 5 + 1, 10 + 2, 15 + 2])
+    # z = 4 * 0.4 = 1.6. With the shifts 0, 1/4, 2/4, 3/4: 1.6, 1.85, 2.1, 2.35.
+    # A grid has five tiles.
+    np.testing.assert_array_equal(
+        active_tiles(np.array([0.4]), LOW, HIGH, 4, 4), [1, 5 + 1, 10 + 2, 15 + 2]
+    )
 
 
 def test_two_numbers_with_other_ranges():
-    # z = 3 * (-1 + 4) / 6 = 1.5 and 3 * (25 - 10) / 20 = 2.25. With the shift 1/2: 2.0 and 2.75. A grid has 4 x 4 tiles.
-    tiles = active_tiles(np.array([-1.0, 25.0]), np.array([-4.0, 10.0]), np.array([2.0, 30.0]), 3, 2)
+    # z = 3 * (-1 + 4) / 6 = 1.5 and 3 * (25 - 10) / 20 = 2.25.
+    # With the shift 1/2: 2.0 and 2.75. A grid has 4 x 4 tiles.
+    tiles = active_tiles(
+        np.array([-1.0, 25.0]), np.array([-4.0, 10.0]), np.array([2.0, 30.0]), 3, 2
+    )
     np.testing.assert_array_equal(tiles, [1 * 4 + 2, 16 + 2 * 4 + 2])
 
 
@@ -44,7 +54,9 @@ def test_the_ends_and_what_lies_outside():
     top = active_tiles(np.array([1.0]), LOW, HIGH, 4, 4)
     np.testing.assert_array_equal(top, [4, 9, 14, 19])
     np.testing.assert_array_equal(active_tiles(np.array([7.0]), LOW, HIGH, 4, 4), top)
-    np.testing.assert_array_equal(active_tiles(np.array([-7.0]), LOW, HIGH, 4, 4), [0, 5, 10, 15])
+    np.testing.assert_array_equal(
+        active_tiles(np.array([-7.0]), LOW, HIGH, 4, 4), [0, 5, 10, 15]
+    )
 
 
 def test_one_update_by_hand():
@@ -78,8 +90,15 @@ def test_a_curve_is_learned_more_finely_than_one_grid_can():
     for T in (1, 8):
         w = np.zeros(T * 6)
         for x in xs:
-            update(w, active_tiles(np.array([x]), LOW, HIGH, 5, T), float(np.sin(2 * np.pi * x)), 0.1)
-        guess = np.array([w[active_tiles(np.array([x]), LOW, HIGH, 5, T)].sum() for x in check])
+            update(
+                w,
+                active_tiles(np.array([x]), LOW, HIGH, 5, T),
+                float(np.sin(2 * np.pi * x)),
+                0.1,
+            )
+        guess = np.array(
+            [w[active_tiles(np.array([x]), LOW, HIGH, 5, T)].sum() for x in check]
+        )
         off.append(np.sqrt(np.mean((guess - np.sin(2 * np.pi * check)) ** 2)))
     assert off[1] < off[0] / 2
 

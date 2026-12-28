@@ -2,9 +2,11 @@ from collections import Counter
 
 
 def vocabulary_for(words: list[str], coverage: float) -> list[str]:
-    """The shortest list of words that covers at least the share coverage of all places in words.
+    """The shortest list of words that covers at least the share coverage of all
+    places in words.
 
-    The most frequent word comes first. Equally frequent ones come in alphabetical order.
+    The most frequent word comes first.
+    Equally frequent ones come in alphabetical order.
     """
     counts = Counter(words)
     vocabulary, covered = [], 0

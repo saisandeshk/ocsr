@@ -10,8 +10,13 @@ def cubic_sparsity(step: int, steps: int, target: float) -> float:
     ...
 
 
-def prune_gradually(X: np.ndarray, y: np.ndarray, target: float, steps: int) -> np.ndarray:
-    """The weights, (D,), after so many rounds of pruning and learning again. X: (N, D), y: (N,)."""
+def prune_gradually(
+    X: np.ndarray, y: np.ndarray, target: float, steps: int
+) -> np.ndarray:
+    """The weights, (D,), after so many rounds of pruning and learning again.
+
+    X: (N, D), y: (N,).
+    """
     ...
 
 
@@ -19,7 +24,8 @@ def prune_gradually(X: np.ndarray, y: np.ndarray, target: float, steps: int) -> 
 
 
 def fit(X: np.ndarray, y: np.ndarray, keep: np.ndarray) -> np.ndarray:
-    """Learns again: the best weights, (D,), of which only those in `keep`, (D,) of bool, may differ from 0."""
+    """Learns again: the best weights, (D,), of which only those in `keep`, (D,)
+    of bool, may differ from 0."""
     weight = np.zeros(X.shape[1])
     weight[keep] = np.linalg.lstsq(X[:, keep], y, rcond=None)[0]
     return weight

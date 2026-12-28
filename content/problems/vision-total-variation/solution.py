@@ -7,7 +7,8 @@ def total_variation(x: np.ndarray) -> float:
 
 
 def tv_gradient(x: np.ndarray, eps: float = 0.01) -> np.ndarray:
-    """The gradient, (H, W), of the sum of sqrt(d^2 + eps^2) over all differences d between neighbors."""
+    """The gradient, (H, W), of the sum of sqrt(d^2 + eps^2) over all differences d
+    between neighbors."""
     grad = np.zeros(x.shape)
     down, right = np.diff(x, axis=0), np.diff(x, axis=1)
     down, right = (d / np.sqrt(d**2 + eps**2) for d in (down, right))

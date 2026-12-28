@@ -21,7 +21,9 @@ class Script:
 def test_the_rates_grow_by_the_same_factor():
     script = Script([1.0] * 5)
     _, tried = range_test(script, 1e-4, 1.0, 5)
-    assert np.allclose(tried, [1e-4, 1e-3, 1e-2, 1e-1, 1]) and np.allclose(script.rates, tried)
+    assert np.allclose(tried, [1e-4, 1e-3, 1e-2, 1e-1, 1]) and np.allclose(
+        script.rates, tried
+    )
 
 
 def test_a_tenth_of_the_lowest_point_is_taken():
@@ -30,7 +32,8 @@ def test_a_tenth_of_the_lowest_point_is_taken():
 
 
 def test_the_loss_is_smoothed_first():
-    # Smoothed with 0.5: 8, 5, 4.5, 4.75, 5.4. The lowest raw loss comes one step earlier.
+    # Smoothed with 0.5: 8, 5, 4.5, 4.75, 5.4.
+    # The lowest raw loss comes one step earlier.
     best, _ = range_test(Script([8, 2, 4, 5, 6]), 1.0, 16.0, 5, smooth=0.5)
     assert math.isclose(best, 0.4)
 
@@ -38,7 +41,11 @@ def test_the_loss_is_smoothed_first():
 def test_an_explosion_ends_the_test():
     script = Script([10, 5, 2, 9, 1])
     best, tried = range_test(script, 1.0, 16.0, 5, smooth=0.0)
-    assert len(script.rates) == 4 and np.allclose(tried, [1, 2, 4]) and math.isclose(best, 0.4)
+    assert (
+        len(script.rates) == 4
+        and np.allclose(tried, [1, 2, 4])
+        and math.isclose(best, 0.4)
+    )
 
 
 def test_four_times_the_lowest_is_still_allowed():
@@ -50,7 +57,11 @@ def test_a_loss_that_is_not_a_number_ends_the_test():
     for bad in (math.nan, math.inf):
         script = Script([3, 2, 1, bad, 0])
         best, tried = range_test(script, 1.0, 16.0, 5)
-        assert len(tried) == 3 and len(script.rates) == 4 and math.isclose(best, tried[-1] / 10)
+        assert (
+            len(tried) == 3
+            and len(script.rates) == 4
+            and math.isclose(best, tried[-1] / 10)
+        )
 
 
 def test_of_two_lowest_points_the_smaller_rate_counts():

@@ -3,7 +3,11 @@ import pytest
 from _load import load_solution
 
 _module = load_solution(__file__)
-gemm_intensity, attainable, layer_times = _module.gemm_intensity, _module.attainable, _module.layer_times
+gemm_intensity, attainable, layer_times = (
+    _module.gemm_intensity,
+    _module.attainable,
+    _module.layer_times,
+)
 
 PEAK, BANDWIDTH = 100e12, 2e12
 
@@ -25,7 +29,9 @@ def test_one_vector_uses_each_number_once():
 
 
 def test_half_the_bytes_double_the_intensity():
-    assert gemm_intensity(30, 40, 50, 1) == pytest.approx(4 * gemm_intensity(30, 40, 50, 4))
+    assert gemm_intensity(30, 40, 50, 1) == pytest.approx(
+        4 * gemm_intensity(30, 40, 50, 4)
+    )
 
 
 def test_the_roof_rises_and_is_then_flat():
@@ -36,13 +42,18 @@ def test_the_roof_rises_and_is_then_flat():
 
 def test_two_layers_with_different_limits():
     got = layer_times([("matmul", 1e12, 1e9), ("norm", 1e9, 1e9)], PEAK, BANDWIDTH)
-    assert [(name, limit) for name, limit, _ in got] == [("matmul", "compute"), ("norm", "memory")]
+    assert [(name, limit) for name, limit, _ in got] == [
+        ("matmul", "compute"),
+        ("norm", "memory"),
+    ]
     assert [seconds for _, _, seconds in got] == pytest.approx([0.01, 0.0005])
 
 
 def test_both_happen_at_the_same_time():
     # 0.3 s of arithmetic and 0.2 s of memory are 0.3 s, not 0.5.
-    assert layer_times([("x", 30.0, 2.0)], 100.0, 10.0) == [("x", "compute", pytest.approx(0.3))]
+    assert layer_times([("x", 30.0, 2.0)], 100.0, 10.0) == [
+        ("x", "compute", pytest.approx(0.3))
+    ]
 
 
 def test_a_tie_counts_as_compute():
@@ -52,12 +63,16 @@ def test_a_tie_counts_as_compute():
 def test_the_time_fits_the_roof():
     for flops, size in ((1e12, 1e9), (1e9, 1e9), (5e11, 1e10)):
         ((_, _, seconds),) = layer_times([("x", flops, size)], PEAK, BANDWIDTH)
-        assert flops / seconds == pytest.approx(attainable(flops / size, PEAK, BANDWIDTH))
+        assert flops / seconds == pytest.approx(
+            attainable(flops / size, PEAK, BANDWIDTH)
+        )
 
 
 def test_a_faster_chip_does_not_help_against_slow_memory():
     layers = [("norm", 1e9, 1e9)]
-    assert layer_times(layers, 10 * PEAK, BANDWIDTH) == layer_times(layers, PEAK, BANDWIDTH)
+    assert layer_times(layers, 10 * PEAK, BANDWIDTH) == layer_times(
+        layers, PEAK, BANDWIDTH
+    )
 
 
 def test_layers_without_data_and_no_layers():

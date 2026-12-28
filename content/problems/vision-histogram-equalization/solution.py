@@ -2,7 +2,8 @@ import numpy as np
 
 
 def equalize_histogram(img: np.ndarray) -> np.ndarray:
-    """The gray picture, (H, W) of uint8, with its brightness spread over the whole scale."""
+    """The gray picture, (H, W) of uint8, with its brightness spread over
+    the whole scale."""
     c = np.cumsum(np.bincount(img.ravel(), minlength=256))
     c_0 = c[img.min()]
     if c_0 == img.size:

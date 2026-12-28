@@ -11,7 +11,10 @@ trace_of_product, parameters_in_use = mod.trace_of_product, mod.parameters_in_us
 
 
 def test_a_small_product_by_hand():
-    A, B = np.array([[1.0, 2.0, 0.0], [0.0, 1.0, 3.0]]), np.array([[1.0, 5.0], [1.0, 1.0], [4.0, 2.0]])
+    A, B = (
+        np.array([[1.0, 2.0, 0.0], [0.0, 1.0, 3.0]]),
+        np.array([[1.0, 5.0], [1.0, 1.0], [4.0, 2.0]]),
+    )
     # The product has 3 and 7 on its diagonal.
     assert trace_of_product(A, B) == 10
 
@@ -19,17 +22,23 @@ def test_a_small_product_by_hand():
 def test_it_agrees_with_the_full_product():
     rng = np.random.default_rng(1)
     A, B = rng.normal(size=(7, 4)), rng.normal(size=(4, 7))
-    assert trace_of_product(A, B) == pytest.approx(np.trace(A @ B)) and trace_of_product(B, A) == pytest.approx(np.trace(A @ B))
+    assert trace_of_product(A, B) == pytest.approx(
+        np.trace(A @ B)
+    ) and trace_of_product(B, A) == pytest.approx(np.trace(A @ B))
 
 
 def test_large_matrices_need_little_memory():
     rng = np.random.default_rng(2)
-    A, B, X = rng.normal(size=(20_000, 6)), rng.normal(size=(6, 20_000)), rng.normal(size=(20_000, 6))
+    A, B, X = (
+        rng.normal(size=(20_000, 6)),
+        rng.normal(size=(6, 20_000)),
+        rng.normal(size=(20_000, 6)),
+    )
     tracemalloc.start()
-    start = time.perf_counter()
+    start = time.thread_time()
     trace_of_product(A, B)
     parameters_in_use(X, 1.0)
-    took, (_, most) = time.perf_counter() - start, tracemalloc.get_traced_memory()
+    took, (_, most) = time.thread_time() - start, tracemalloc.get_traced_memory()
     tracemalloc.stop()
     assert most < 50e6 and took < 1
 

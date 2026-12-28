@@ -3,7 +3,12 @@ import numpy as np
 from _load import load_solution
 
 mod = load_solution(__file__)
-refine, stable_colors, told_apart, graph = mod.refine, mod.stable_colors, mod.told_apart, mod.graph
+refine, stable_colors, told_apart, graph = (
+    mod.refine,
+    mod.stable_colors,
+    mod.told_apart,
+    mod.graph,
+)
 
 
 def some_graph(N, seed, share=0.3):
@@ -18,7 +23,8 @@ def groups(colors):
 
 def test_the_first_round_counts_neighbors():
     A = graph(5, [(0, 1), (0, 2), (0, 3)])
-    # Signatures: (0, 000) for node 0, (0, 0) for 1 to 3, (0, nothing) for 4. In order: nothing, 0, 000.
+    # Signatures: (0, 000) for node 0, (0, 0) for 1 to 3, (0, nothing) for 4.
+    # In order: nothing, 0, 000.
     assert refine(A, np.zeros(5, dtype=int)).tolist() == [2, 1, 1, 1, 0]
 
 
@@ -30,7 +36,8 @@ def test_the_own_color_is_part_of_the_signature():
 
 def test_it_matters_how_often_a_color_appears():
     A = graph(7, [(0, 1), (0, 2), (0, 3), (4, 1), (4, 2), (4, 5)])
-    # Node 0 has neighbors of the colors 1, 1, 2 and node 4 of the colors 1, 1, 3, then of 1, 1, 2 and 1, 2, 2.
+    # Node 0 has neighbors of the colors 1, 1, 2 and node 4 of the colors 1, 1, 3,
+    # then of 1, 1, 2 and 1, 2, 2.
     new = refine(A, np.array([0, 1, 1, 2, 0, 2, 9]))
     assert new[0] == new[4]
     new = refine(A, np.array([0, 1, 2, 2, 0, 1, 9]))
@@ -64,8 +71,11 @@ def test_other_names_for_the_nodes_are_no_difference():
 
 def test_graphs_that_the_colors_tell_apart():
     chain, star = graph(4, [(0, 1), (1, 2), (2, 3)]), graph(4, [(0, 1), (0, 2), (0, 3)])
-    assert told_apart(chain, star) and told_apart(chain, graph(5, [(0, 1), (1, 2), (2, 3)]))
-    # The same numbers of neighbors, 1, 1, 1, 2, 2, 3, but in one tree the 2s are next to each other.
+    assert told_apart(chain, star) and told_apart(
+        chain, graph(5, [(0, 1), (1, 2), (2, 3)])
+    )
+    # The same numbers of neighbors, 1, 1, 1, 2, 2, 3,
+    # but in one tree the 2s are next to each other.
     one = graph(6, [(0, 1), (0, 2), (0, 3), (3, 4), (4, 5)])
     other = graph(6, [(0, 1), (0, 2), (0, 3), (2, 4), (3, 5)])
     assert told_apart(one, other)
@@ -80,5 +90,8 @@ def test_two_graphs_are_colored_together():
 
 def test_graphs_that_the_colors_confuse():
     ring = lambda *nodes: list(zip(nodes, nodes[1:] + nodes[:1]))
-    six, triangles = graph(6, ring(0, 1, 2, 3, 4, 5)), graph(6, ring(0, 1, 2) + ring(3, 4, 5))
+    six, triangles = (
+        graph(6, ring(0, 1, 2, 3, 4, 5)),
+        graph(6, ring(0, 1, 2) + ring(3, 4, 5)),
+    )
     assert told_apart(six, triangles) is False

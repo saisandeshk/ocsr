@@ -5,4 +5,6 @@ def rows_to_records(header: list[str], rows: list[list[str]]) -> list[dict[str, 
 
 def record_to_text(title: str, record: dict[str, str]) -> str:
     """One line that can be understood alone: the title, and each name with its cell."""
-    return f"{title}. " + ", ".join(f"{name}: {cell}" for name, cell in record.items() if cell != "")
+    return f"{title}. " + ", ".join(
+        f"{name}: {cell}" for name, cell in record.items() if cell != ""
+    )

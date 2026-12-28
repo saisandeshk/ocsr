@@ -13,7 +13,9 @@ def lengths(pairs):
 
 
 def test_the_share_leaves_equal_lengths_out():
-    assert longer_wins(make((3, 1), (1, 3), (5, 2), (4, 4), (9, 8))) == pytest.approx(3 / 4)
+    assert longer_wins(make((3, 1), (1, 3), (5, 2), (4, 4), (9, 8))) == pytest.approx(
+        3 / 4
+    )
 
 
 def test_without_different_lengths_there_is_no_share():
@@ -49,7 +51,11 @@ def test_afterwards_length_says_nothing_at_any_distance():
     kept = balanced(pairs, 8)
     assert longer_wins(pairs) > 0.6 and longer_wins(kept) == 0.5
     for group in range(8):
-        near = [p for p in kept if group * 8 < abs(len(p["chosen"]) - len(p["rejected"])) <= (group + 1) * 8]
+        near = [
+            p
+            for p in kept
+            if group * 8 < abs(len(p["chosen"]) - len(p["rejected"])) <= (group + 1) * 8
+        ]
         assert longer_wins(near) in (0.5, None)
 
 

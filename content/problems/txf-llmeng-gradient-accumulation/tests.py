@@ -19,7 +19,9 @@ def test_one_bite_is_one_step():
 
 def test_the_mean_is_taken_over_the_tokens():
     # 10 + 2 by 1 + 3 tokens is 3. The mean of the means would be 5.33.
-    w, _ = train(np.zeros(1), [(np.array([10.0]), 1), (np.array([2.0]), 3)], 2, 1.0, FREE)
+    w, _ = train(
+        np.zeros(1), [(np.array([10.0]), 1), (np.array([2.0]), 3)], 2, 1.0, FREE
+    )
     assert np.allclose(w, [-3])
 
 
@@ -32,7 +34,8 @@ def test_the_bites_do_not_change_the_step():
 
 
 def test_the_limit_is_for_the_whole_step():
-    # Two bites that point in opposite directions: together they are short, so nothing is clipped.
+    # Two bites that point in opposite directions: together they are short,
+    # so nothing is clipped.
     bites = [(np.array([100.0, 1.0]), 1), (np.array([-100.0, 1.0]), 1)]
     assert np.allclose(train(np.zeros(2), bites, 2, 1.0, 5.0)[0], [0, -1])
 

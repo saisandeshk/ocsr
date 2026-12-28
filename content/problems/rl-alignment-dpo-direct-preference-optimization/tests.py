@@ -9,11 +9,15 @@ PAIRS = [(0, 3), (5, 1), (0, 2)]
 
 def loss(w, beta, pairs=PAIRS):
     change = log_policy(w, FEATURES) - log_policy(W_REF, FEATURES)
-    return np.mean([np.log1p(np.exp(-beta * (change[c] - change[r]))) for c, r in pairs])
+    return np.mean(
+        [np.log1p(np.exp(-beta * (change[c] - change[r]))) for c, r in pairs]
+    )
 
 
 def test_the_log_probabilities_belong_to_a_softmax():
-    p = np.exp(log_policy(np.array([1.0, 0.0]), np.array([[0.0, 5.0], [np.log(3), 1.0]])))
+    p = np.exp(
+        log_policy(np.array([1.0, 0.0]), np.array([[0.0, 5.0], [np.log(3), 1.0]]))
+    )
     np.testing.assert_allclose(p, [0.25, 0.75])
 
 
@@ -29,8 +33,12 @@ def test_at_the_start_each_pair_pulls_with_half_of_beta():
 
 def test_the_gradient_agrees_with_small_steps_of_the_loss():
     for beta in (0.1, 1.0, 5.0):
-        want = [(loss(W + d, beta) - loss(W - d, beta)) / 2e-6 for d in 1e-6 * np.eye(4)]
-        np.testing.assert_allclose(dpo_gradient(W, W_REF, FEATURES, PAIRS, beta), want, atol=1e-6)
+        want = [
+            (loss(W + d, beta) - loss(W - d, beta)) / 2e-6 for d in 1e-6 * np.eye(4)
+        ]
+        np.testing.assert_allclose(
+            dpo_gradient(W, W_REF, FEATURES, PAIRS, beta), want, atol=1e-6
+        )
 
 
 def test_a_pair_that_is_won_clearly_pulls_no_more():
@@ -56,7 +64,10 @@ def test_with_shared_features_a_third_answer_can_take_over():
     features = np.array([[3.0, 0.2, 0.0], [3.0, 0.0, 0.0], [0.0, 1.0, 1.0]])
     start = np.array([1.0, 0.0, 0.0])
     after = train(start, features, [(0, 1)], beta=1.0, lr=5.0, steps=2000)
-    before, now = np.exp(log_policy(start, features)), np.exp(log_policy(after, features))
+    before, now = (
+        np.exp(log_policy(start, features)),
+        np.exp(log_policy(after, features)),
+    )
     assert now[0] < before[0]
     assert now[2] > 0.9
 

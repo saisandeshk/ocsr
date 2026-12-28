@@ -8,12 +8,19 @@ steps_to_goal, swing, shaped = mod.steps_to_goal, mod.swing, mod.shaped
 
 
 def test_full_power_to_the_right_is_not_enough():
-    assert steps_to_goal(lambda x, v: 1, 3000) is None and steps_to_goal(lambda x, v: 0, 100) is None
+    assert (
+        steps_to_goal(lambda x, v: 1, 3000) is None
+        and steps_to_goal(lambda x, v: 0, 100) is None
+    )
 
 
 def test_the_swing_gets_there():
     n = steps_to_goal(swing, 1000)
-    assert n == 124 and steps_to_goal(swing, 124) == 124 and steps_to_goal(swing, 123) is None
+    assert (
+        n == 124
+        and steps_to_goal(swing, 124) == 124
+        and steps_to_goal(swing, 123) is None
+    )
 
 
 def test_the_swing_pushes_along():
@@ -27,7 +34,11 @@ def test_the_policy_is_asked_once_before_each_step():
         seen.append((x, v))
         return swing(x, v)
 
-    assert len(seen) == 0 and steps_to_goal(policy, 1000) == len(seen) and seen[0] == (-0.5, 0.0)
+    assert (
+        len(seen) == 0
+        and steps_to_goal(policy, 1000) == len(seen)
+        and seen[0] == (-0.5, 0.0)
+    )
     x, v = -0.5, 0.0
     for place in seen:
         assert place == (x, v)
@@ -44,7 +55,9 @@ def test_only_the_first_and_the_last_potential_remain():
     rng = np.random.default_rng(1)
     r, phi, gamma = rng.normal(size=30), rng.normal(size=31), 0.97
     w = gamma ** np.arange(30)
-    assert shaped(r, phi, gamma) @ w == pytest.approx(r @ w + gamma**30 * phi[-1] - phi[0])
+    assert shaped(r, phi, gamma) @ w == pytest.approx(
+        r @ w + gamma**30 * phi[-1] - phi[0]
+    )
 
 
 def test_a_circle_brings_nothing():

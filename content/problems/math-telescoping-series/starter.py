@@ -3,7 +3,8 @@ from fractions import Fraction
 
 
 def telescoped(b: Callable[[int], Fraction], lag: int, n: int) -> Fraction:
-    """The sum of b(k) - b(k + lag) for k = 1, ..., n, with at most 2 * lag calls of b."""
+    """The sum of b(k) - b(k + lag) for k = 1, ..., n,
+    with at most 2 * lag calls of b."""
     ...
 
 

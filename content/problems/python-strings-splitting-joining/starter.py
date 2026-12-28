@@ -1,5 +1,8 @@
 def without_ending(name: str, *endings: str) -> str:
-    """The name without the longest of the endings that it has. A name that is only the ending stays."""
+    """The name without the longest of the endings that it has.
+
+    A name that is only the ending stays.
+    """
     ...
 
 
@@ -9,5 +12,8 @@ def file_line(line: str) -> tuple[int, str, str]:
 
 
 def read_settings(text: str) -> dict[str, str]:
-    """The keys and values of lines "key = value". Empty lines and comments with # are left out."""
+    """The keys and values of lines "key = value".
+
+    Empty lines and comments with # are left out.
+    """
     ...

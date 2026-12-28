@@ -24,7 +24,9 @@ def test_it_does_not_matter_which_model_comes_first():
 
 
 def test_cases_on_which_both_agree_do_not_count():
-    assert mcnemar_statistic(*answers(9, 2, both=0, neither=0)) == mcnemar_statistic(*answers(9, 2, 500, 80))
+    assert mcnemar_statistic(*answers(9, 2, both=0, neither=0)) == mcnemar_statistic(
+        *answers(9, 2, 500, 80)
+    )
 
 
 def test_an_even_division_gives_0():
@@ -43,7 +45,9 @@ def test_two_models_that_never_differ():
 
 def test_both_wrong_in_different_ways_is_no_difference():
     truth = np.array([0, 0, 0, 0])
-    assert mcnemar_statistic(truth, np.array([1, 1, 2, 0]), np.array([2, 2, 1, 0])) == 0.0
+    assert (
+        mcnemar_statistic(truth, np.array([1, 1, 2, 0]), np.array([2, 2, 1, 0])) == 0.0
+    )
 
 
 def test_the_same_lead_weighs_less_among_many_differences():
@@ -54,7 +58,10 @@ def test_the_same_lead_weighs_less_among_many_differences():
 def test_equal_models_are_rarely_above_the_limit():
     rng = np.random.default_rng(1)
     truth = np.ones(400, dtype=int)
-    a, b = (rng.random((2000, 400)) < 0.8).astype(int), (rng.random((2000, 400)) < 0.8).astype(int)
+    a, b = (
+        (rng.random((2000, 400)) < 0.8).astype(int),
+        (rng.random((2000, 400)) < 0.8).astype(int),
+    )
     above = np.mean([mcnemar_statistic(truth, x, y) > 3.84 for x, y in zip(a, b)])
     assert 0.02 < above < 0.06
 

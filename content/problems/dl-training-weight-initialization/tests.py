@@ -3,12 +3,19 @@ import numpy as np
 from _load import load_solution
 
 _module = load_solution(__file__)
-xavier_normal_std, xavier_uniform_bound = _module.xavier_normal_std, _module.xavier_uniform_bound
-kaiming_normal_std, kaiming_uniform_bound = _module.kaiming_normal_std, _module.kaiming_uniform_bound
+xavier_normal_std, xavier_uniform_bound = (
+    _module.xavier_normal_std,
+    _module.xavier_uniform_bound,
+)
+kaiming_normal_std, kaiming_uniform_bound = (
+    _module.kaiming_normal_std,
+    _module.kaiming_uniform_bound,
+)
 
 
 def test_xavier_by_hand():
-    # 2 / (3 + 5) = 1/4, whose root is 1/2. For the uniform draw a^2 / 3 = 2 / (2 + 4), so a = 1.
+    # 2 / (3 + 5) = 1/4, whose root is 1/2.
+    # For the uniform draw a^2 / 3 = 2 / (2 + 4), so a = 1.
     assert np.isclose(xavier_normal_std(3, 5), 0.5)
     assert np.isclose(xavier_uniform_bound(2, 4), 1)
 
@@ -46,9 +53,16 @@ def test_twenty_layers_with_relu_keep_the_size():
         a = kaiming_uniform_bound(x.shape[1])
         y = x @ rng.uniform(-a, a, (x.shape[1], fan_out))
         x = np.maximum(y, 0)
-    assert 1 / 3 < (y**2).mean() / before / 2 < 3  # 2: no ReLU has halved the first input
+    assert (
+        1 / 3 < (y**2).mean() / before / 2 < 3
+    )  # 2: no ReLU has halved the first input
 
 
 def test_the_results_are_single_numbers():
-    for got in (xavier_normal_std(3, 5), xavier_uniform_bound(3, 5), kaiming_normal_std(3), kaiming_uniform_bound(3)):
+    for got in (
+        xavier_normal_std(3, 5),
+        xavier_uniform_bound(3, 5),
+        kaiming_normal_std(3),
+        kaiming_uniform_bound(3),
+    ):
         assert np.ndim(got) == 0

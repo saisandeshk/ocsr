@@ -9,7 +9,10 @@ ei, search = mod.expected_improvement, mod.search
 
 
 def test_at_the_best_score_only_the_scatter_counts():
-    assert np.allclose(ei(np.array([3.0, 3.0]), np.array([1.0, 2.0]), 3.0), np.array([1, 2]) / math.sqrt(2 * math.pi))
+    assert np.allclose(
+        ei(np.array([3.0, 3.0]), np.array([1.0, 2.0]), 3.0),
+        np.array([1, 2]) / math.sqrt(2 * math.pi),
+    )
 
 
 def test_a_known_score_needs_no_formula():
@@ -38,7 +41,11 @@ def test_a_higher_mean_and_more_doubt_both_help():
 
 def test_the_search_begins_with_what_was_given():
     order = search(lambda x: -((x - 0.3) ** 2), np.linspace(0, 1, 21), [20, 0], 4)
-    assert order[:2] == [20, 0] and len(order) == 6 and all(isinstance(i, int) for i in order)
+    assert (
+        order[:2] == [20, 0]
+        and len(order) == 6
+        and all(isinstance(i, int) for i in order)
+    )
 
 
 def test_no_candidate_is_run_twice():

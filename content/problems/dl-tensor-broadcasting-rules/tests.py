@@ -62,4 +62,6 @@ def test_it_agrees_with_numpy_on_all_small_shapes():
 
 
 def test_the_rule_is_written_out():
-    assert "numpy" not in Path(_module.__file__).read_text(), "write the rule yourself, without NumPy"
+    assert "numpy" not in Path(_module.__file__).read_text(), (
+        "write the rule yourself, without NumPy"
+    )

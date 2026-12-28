@@ -9,11 +9,17 @@ def test_without_examples_only_the_query():
 
 
 def test_one_example_and_the_query():
-    assert build_few_shot_prompt([("dog", "chien")], "cat", sep=" | ") == "dog => chien | cat =>"
+    assert (
+        build_few_shot_prompt([("dog", "chien")], "cat", sep=" | ")
+        == "dog => chien | cat =>"
+    )
 
 
 def test_the_examples_keep_their_order():
-    assert build_few_shot_prompt([("b", "2"), ("a", "1"), ("c", "3")], "d", sep=";") == "b => 2;a => 1;c => 3;d =>"
+    assert (
+        build_few_shot_prompt([("b", "2"), ("a", "1"), ("c", "3")], "d", sep=";")
+        == "b => 2;a => 1;c => 3;d =>"
+    )
 
 
 def test_a_blank_line_is_the_usual_separator():
@@ -32,7 +38,8 @@ def test_an_answer_without_a_separator_is_whole():
 
 
 def test_the_pattern_answers_its_own_examples():
-    # Cut the prompt after the second arrow. What follows is what a model has to write there.
+    # Cut the prompt after the second arrow.
+    # What follows is what a model has to write there.
     examples = [("2 + 2", "4"), ("3 + 5", "8"), ("1 + 6", "7")]
     prompt = build_few_shot_prompt(examples, "4 + 5")
     start = build_few_shot_prompt(examples[:1], "3 + 5")

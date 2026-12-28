@@ -3,11 +3,24 @@ from collections.abc import Callable
 import numpy as np
 
 FP16_OPS = {"matmul", "linear", "conv2d", "relu"}
-FP32_OPS = {"softmax", "log_softmax", "layer_norm", "batch_norm", "cross_entropy", "sum", "mean", "exp", "log"}
+FP32_OPS = {
+    "softmax",
+    "log_softmax",
+    "layer_norm",
+    "batch_norm",
+    "cross_entropy",
+    "sum",
+    "mean",
+    "exp",
+    "log",
+}
 
 
 def should_run_in_fp16(op_name: str) -> bool:
-    """Whether this operation runs with 16 bits. A ValueError for one that is in neither set."""
+    """Whether this operation runs with 16 bits.
+
+    A ValueError for one that is in neither set.
+    """
     ...
 
 

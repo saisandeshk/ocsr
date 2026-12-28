@@ -17,5 +17,8 @@ def adamw_step(
     eps: float = 1e-8,
     weight_decay: float = 0.01,
 ) -> tuple[list[np.ndarray], list[np.ndarray], list[np.ndarray]]:
-    """Step t of AdamW (1 for the first), for every array. Returns (new_params, new_m_list, new_v_list)."""
+    """Step t of AdamW (1 for the first), for every array.
+
+    Returns (new_params, new_m_list, new_v_list).
+    """
     ...

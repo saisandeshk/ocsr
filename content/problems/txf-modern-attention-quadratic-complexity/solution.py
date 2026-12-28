@@ -7,7 +7,8 @@ def attention_compute_cost(seq_len: int, d_model: int) -> int:
 
 
 def ffn_compute_cost(seq_len: int, d_model: int, d_ff: int) -> int:
-    """The operations for the first product of the feed-forward layer: (T, d) times (d, d_ff)."""
+    """The operations for the first product of the feed-forward layer: (T, d)
+    times (d, d_ff)."""
     return 2 * seq_len * d_model * d_ff
 
 

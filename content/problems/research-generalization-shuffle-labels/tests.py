@@ -23,7 +23,9 @@ def test_labels_that_were_not_replaced_are_the_old_ones():
 
 
 def test_the_new_labels_are_spread_evenly():
-    noisy, replaced = corrupt(np.zeros(20_000, dtype=int), 0.5, 4, np.random.default_rng(3))
+    noisy, replaced = corrupt(
+        np.zeros(20_000, dtype=int), 0.5, 4, np.random.default_rng(3)
+    )
     shares = np.bincount(noisy[replaced], minlength=4) / replaced.sum()
     assert np.allclose(shares, 0.25, atol=0.02), "the old class can be drawn as well"
 
@@ -39,7 +41,11 @@ def test_whether_a_label_is_replaced_does_not_depend_on_it():
 
 
 def test_the_expected_agreement_is_what_one_sees():
-    assert math.isclose(expected(0.3, 10), 0.73) and expected(0, 7) == 1 and math.isclose(expected(1, 7), 1 / 7)
+    assert (
+        math.isclose(expected(0.3, 10), 0.73)
+        and expected(0, 7) == 1
+        and math.isclose(expected(1, 7), 1 / 7)
+    )
     for share in (0.2, 0.7):
         noisy, _ = corrupt(Y, share, 5, np.random.default_rng(6))
         assert abs((noisy == Y).mean() - expected(share, 5)) < 0.015

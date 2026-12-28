@@ -25,14 +25,22 @@ def test_ipo_is_a_mean_over_the_pairs():
     pc, pr, rc, rr = np.random.default_rng(0).normal(size=(4, 6))
     got = ipo_loss(pc, pr, rc, rr, 0.4)
     assert isinstance(got, float)
-    assert np.isclose(got, np.mean([(a - c - b + d - 1.25) ** 2 for a, b, c, d in zip(pc, pr, rc, rr)]))
+    assert np.isclose(
+        got,
+        np.mean([(a - c - b + d - 1.25) ** 2 for a, b, c, d in zip(pc, pr, rc, rr)]),
+    )
 
 
 def test_contradicting_votes_meet_at_their_mean():
-    # 7 of 10 votes for the first answer. The best distance is 0.7 / (2 tau) - 0.3 / (2 tau).
+    # 7 of 10 votes for the first answer.
+    # The best distance is 0.7 / (2 tau) - 0.3 / (2 tau).
     h = np.linspace(-6, 6, 1201)
     zero, tau = _of(0)[0], 0.1
-    cost = [0.7 * ipo_loss(np.array([x]), zero, zero, zero, tau) + 0.3 * ipo_loss(zero, np.array([x]), zero, zero, tau) for x in h]
+    cost = [
+        0.7 * ipo_loss(np.array([x]), zero, zero, zero, tau)
+        + 0.3 * ipo_loss(zero, np.array([x]), zero, zero, tau)
+        for x in h
+    ]
     assert np.isclose(h[np.argmin(cost)], 0.4 / (2 * tau))
 
 
@@ -51,7 +59,9 @@ def test_the_length_does_not_count_for_simpo():
 def test_the_margin_is_not_scaled_by_beta():
     even = _of(-3, -3), np.array([3]), np.array([3])
     for beta in (1.0, 10.0):
-        assert np.isclose(simpo_loss(*even[0], *even[1:], beta, 0.5), np.log(1 + np.exp(0.5)))
+        assert np.isclose(
+            simpo_loss(*even[0], *even[1:], beta, 0.5), np.log(1 + np.exp(0.5))
+        )
 
 
 def test_large_differences_and_unchanged_inputs():
@@ -60,4 +70,8 @@ def test_large_differences_and_unchanged_inputs():
     with np.errstate(over="raise", invalid="raise", divide="raise"):
         assert np.isclose(simpo_loss(pc, pr, lengths, lengths, 1.0, 0.0), 8999 / 2)
     ipo_loss(pc, pr, pc, pr, 0.5)
-    assert pc.tolist() == [-1, -9000] and pr.tolist() == [-9000, -1] and lengths.tolist() == [1, 1]
+    assert (
+        pc.tolist() == [-1, -9000]
+        and pr.tolist() == [-9000, -1]
+        and lengths.tolist() == [1, 1]
+    )

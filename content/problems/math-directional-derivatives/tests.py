@@ -47,21 +47,32 @@ def test_both_headings_have_the_right_slope():
 def test_level_ways_stand_at_a_right_angle_to_the_steepest_one():
     east = lambda x: 2 * x[0]
     left, right = headings(east, np.zeros(2), 0)
-    assert np.allclose(left, [0, 1], atol=1e-6) and np.allclose(right, [0, -1], atol=1e-6)
+    assert np.allclose(left, [0, 1], atol=1e-6) and np.allclose(
+        right, [0, -1], atol=1e-6
+    )
 
 
 def test_left_comes_first():
-    # Steepest to the north: left of it is the west. Then steepest to the west: left of it is the south.
+    # Steepest to the north: left of it is the west.
+    # Then steepest to the west: left of it is the south.
     left, right = headings(lambda x: x[1], np.zeros(2), 0.6)
-    assert np.allclose(left, [-0.8, 0.6], atol=1e-6) and np.allclose(right, [0.8, 0.6], atol=1e-6)
+    assert np.allclose(left, [-0.8, 0.6], atol=1e-6) and np.allclose(
+        right, [0.8, 0.6], atol=1e-6
+    )
     left, _ = headings(lambda x: -x[0], np.zeros(2), 0.6)
     assert np.allclose(left, [-0.6, -0.8], atol=1e-6)
 
 
 def test_a_hill_that_is_not_steep_enough():
     f = lambda x: 0.3 * x[0] + 0.4 * x[1]
-    assert headings(f, np.zeros(2), 0.51) is None and headings(f, np.zeros(2), -0.51) is None
-    assert headings(f, np.zeros(2), 0.49) is not None and headings(f, np.zeros(2), -0.49) is not None
+    assert (
+        headings(f, np.zeros(2), 0.51) is None
+        and headings(f, np.zeros(2), -0.51) is None
+    )
+    assert (
+        headings(f, np.zeros(2), 0.49) is not None
+        and headings(f, np.zeros(2), -0.49) is not None
+    )
 
 
 def test_nothing_is_changed():

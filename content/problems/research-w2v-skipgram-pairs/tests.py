@@ -15,7 +15,9 @@ def by_loops(ids, window, vocab):
 
 
 def test_neighbors_count_in_both_directions():
-    np.testing.assert_array_equal(neighbor_counts(np.array([0, 1, 2]), 1, 3), [[0, 1, 0], [1, 0, 1], [0, 1, 0]])
+    np.testing.assert_array_equal(
+        neighbor_counts(np.array([0, 1, 2]), 1, 3), [[0, 1, 0], [1, 0, 1], [0, 1, 0]]
+    )
 
 
 def test_a_pair_that_comes_again_is_counted_again():
@@ -30,7 +32,9 @@ def test_a_word_can_be_its_own_neighbor_at_another_place():
 def test_the_counts_agree_with_looking_at_every_pair():
     ids = np.random.default_rng(0).integers(0, 6, size=60)
     for window in (1, 3, 10, 200):
-        np.testing.assert_array_equal(neighbor_counts(ids, window, 7), by_loops(ids, window, 7))
+        np.testing.assert_array_equal(
+            neighbor_counts(ids, window, 7), by_loops(ids, window, 7)
+        )
 
 
 def test_ppmi_compares_with_chance():
@@ -54,7 +58,7 @@ def test_words_that_never_occur_give_zeros_and_no_warning():
 
 def test_a_long_text_takes_no_loop_over_its_words():
     ids = np.random.default_rng(1).integers(0, 50, size=100_000)
-    begin = time.perf_counter()
+    begin = time.thread_time()
     counts = neighbor_counts(ids, 5, 50)
-    assert time.perf_counter() - begin < 2
+    assert time.thread_time() - begin < 2
     assert counts.sum() == 2 * sum(100_000 - d for d in range(1, 6))

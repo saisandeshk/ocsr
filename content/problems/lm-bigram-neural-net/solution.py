@@ -7,7 +7,8 @@ def log_softmax(scores: np.ndarray) -> np.ndarray:
 
 
 def bigram_net_loss(W: np.ndarray, xs: np.ndarray, ys: np.ndarray) -> float:
-    """The mean of -log p(ys | xs), where row x of W holds the scores for what comes after x."""
+    """The mean of -log p(ys | xs), where row x of W holds the scores
+    for what comes after x."""
     return float(-log_softmax(W[xs])[np.arange(len(xs)), ys].mean())
 
 
@@ -16,11 +17,15 @@ def bigram_net_gradient(W: np.ndarray, xs: np.ndarray, ys: np.ndarray) -> np.nda
     share = np.exp(log_softmax(W[xs]))
     share[np.arange(len(xs)), ys] -= 1
     grad = np.zeros(W.shape)
-    np.add.at(grad, xs, share / len(xs))  # a row that was used often gets all of its shares
+    np.add.at(
+        grad, xs, share / len(xs)
+    )  # a row that was used often gets all of its shares
     return grad
 
 
-def train_bigram_net(xs: np.ndarray, ys: np.ndarray, V: int, steps: int, lr: float) -> np.ndarray:
+def train_bigram_net(
+    xs: np.ndarray, ys: np.ndarray, V: int, steps: int, lr: float
+) -> np.ndarray:
     """W after so many steps of gradient descent from zeros."""
     W = np.zeros((V, V))
     for _ in range(steps):

@@ -10,7 +10,9 @@ hessian = _module.hessian
 def waves(x):
     """The gradient of sin(x0) * x1^2 + exp(x1 * x2)."""
     e = np.exp(x[1] * x[2])
-    return np.array([np.cos(x[0]) * x[1] ** 2, 2 * np.sin(x[0]) * x[1] + x[2] * e, x[1] * e])
+    return np.array(
+        [np.cos(x[0]) * x[1] ** 2, 2 * np.sin(x[0]) * x[1] + x[2] * e, x[1] * e]
+    )
 
 
 def waves_hessian(x):
@@ -31,14 +33,18 @@ POINT = np.array([0.7, -0.4, 1.1])
 def test_one_input_is_the_second_derivative():
     # x^3 has the slope 3x^2 and the second derivative 6x.
     grad = lambda x: 3 * x**2
-    assert np.allclose(hessian_times(grad, np.array([2.0]), np.array([1.0])), [12], atol=1e-5)
+    assert np.allclose(
+        hessian_times(grad, np.array([2.0]), np.array([1.0])), [12], atol=1e-5
+    )
     assert np.allclose(hessian(grad, np.array([2.0])), [[12]], atol=1e-5)
 
 
 def test_the_product_agrees_with_the_matrix_on_paper():
     for v in np.random.default_rng(0).normal(size=(10, 3)):
         got = hessian_times(waves, POINT, v)
-        assert got.shape == (3,) and np.allclose(got, waves_hessian(POINT) @ v, atol=1e-5)
+        assert got.shape == (3,) and np.allclose(
+            got, waves_hessian(POINT) @ v, atol=1e-5
+        )
 
 
 def test_the_whole_matrix():
@@ -66,10 +72,13 @@ def test_the_matrix_is_exactly_symmetric():
 
 
 def test_a_step_to_both_sides():
-    # For the gradient x^3 and a large step, the result is 3x^2 + eps^2. To one side it would be 3x^2 + 3x eps + eps^2.
+    # For the gradient x^3 and a large step, the result is 3x^2 + eps^2.
+    # To one side it would be 3x^2 + 3x eps + eps^2.
     got = hessian_times(lambda x: x**3, np.array([1.0]), np.array([1.0]), eps=0.1)
     assert np.allclose(got, [3.01])
-    assert np.allclose(hessian(lambda x: x**3, np.array([1.0, 2.0]), eps=0.1), [[3.01, 0], [0, 12.01]])
+    assert np.allclose(
+        hessian(lambda x: x**3, np.array([1.0, 2.0]), eps=0.1), [[3.01, 0], [0, 12.01]]
+    )
 
 
 def test_a_bowl_has_the_same_curvature_everywhere():

@@ -12,7 +12,8 @@ def some(N=24, D=3, seed=0):
 
 
 def test_one_batch_is_one_step():
-    # At w = 0, the gradient is the mean of 2 * x * (0 - y) = -(2 * 1 * 3 + 2 * 2 * 1) / 2 = -5.
+    # At w = 0,
+    # the gradient is the mean of 2 * x * (0 - y) = -(2 * 1 * 3 + 2 * 2 * 1) / 2 = -5.
     X, y = np.array([[1.0], [2.0]]), np.array([3.0, 1.0])
     assert np.allclose(small_steps(np.zeros(1), X, y, 1, 0.1), [0.5])
 
@@ -55,7 +56,9 @@ def test_a_large_batch_can_throw_the_weights_away():
     w, X, y = some(N=400, seed=2)
     best = np.linalg.lstsq(X, y, rcond=None)[0]
     a, b = small_steps(w, X, y, 40, 0.05), one_large_step(w, X, y, 40, 0.05)
-    assert np.linalg.norm(a - best) < np.linalg.norm(w - best) < np.linalg.norm(b - best)
+    assert (
+        np.linalg.norm(a - best) < np.linalg.norm(w - best) < np.linalg.norm(b - best)
+    )
 
 
 def test_nothing_that_was_passed_in_is_changed():

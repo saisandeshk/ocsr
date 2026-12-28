@@ -8,7 +8,9 @@ finish, learn = mod.finish, mod.learn
 
 
 def table(n):
-    return np.array([[0.0 if 1 <= a <= s else -np.inf for a in range(4)] for s in range(n + 1)])
+    return np.array(
+        [[0.0 if 1 <= a <= s else -np.inf for a in range(4)] for s in range(n + 1)]
+    )
 
 
 def simulate(n, games, rng):
@@ -16,7 +18,9 @@ def simulate(n, games, rng):
     seen = {}
 
     def best(s):
-        return max(range(1, min(3, s) + 1), key=lambda a: np.mean(seen.get((s, a), [0.0])))
+        return max(
+            range(1, min(3, s) + 1), key=lambda a: np.mean(seen.get((s, a), [0.0]))
+        )
 
     for _ in range(games):
         s = int(rng.integers(1, n + 1))
@@ -52,7 +56,11 @@ def test_equal_moves_go_to_the_smallest_and_the_table_stays():
 
 def test_a_single_match_is_always_lost():
     Q = learn(1, 5, np.random.default_rng(0))
-    assert Q.shape == (2, 4) and Q[1, 1] == -1.0 and np.isinf(np.delete(Q.ravel(), 5)).all()
+    assert (
+        Q.shape == (2, 4)
+        and Q[1, 1] == -1.0
+        and np.isinf(np.delete(Q.ravel(), 5)).all()
+    )
 
 
 def test_the_table_holds_the_mean_of_every_move_of_every_game():
@@ -81,6 +89,8 @@ def test_it_finds_the_trick_with_the_fours():
 
 
 def test_the_seed_decides_everything():
-    one, two, other = (learn(10, 200, np.random.default_rng(seed)) for seed in (5, 5, 6))
+    one, two, other = (
+        learn(10, 200, np.random.default_rng(seed)) for seed in (5, 5, 6)
+    )
     np.testing.assert_array_equal(one, two)
     assert not np.array_equal(one, other)

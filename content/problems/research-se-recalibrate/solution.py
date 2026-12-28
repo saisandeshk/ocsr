@@ -7,7 +7,10 @@ def squeeze(x: np.ndarray) -> np.ndarray:
 
 
 def excite(s: np.ndarray, W1: np.ndarray, W2: np.ndarray) -> np.ndarray:
-    """A volume between 0 and 1 for each map, (C,), from their means s, (C,). W1: (C / r, C), W2: (C, C / r)."""
+    """A volume between 0 and 1 for each map, (C,), from their means s, (C,).
+
+    W1: (C / r, C), W2: (C, C / r).
+    """
     inside = W2 @ np.maximum(W1 @ s, 0)
     return np.exp(-np.logaddexp(0, -inside))
 

@@ -18,19 +18,30 @@ def _random(N=6, K=4, inputs=5, outputs=3, r=2, seed=0):
 
 def test_one_adapter_by_hand():
     # The frozen layer gives 3. The side path: 1 - 2 = -1, times 4, times 1/2.
-    got = lora_forward(np.array([[1.0, 2]]), np.array([[1.0, 1]]), np.array([[1.0, -1]]), np.array([[4.0]]), 0.5)
+    got = lora_forward(
+        np.array([[1.0, 2]]),
+        np.array([[1.0, 1]]),
+        np.array([[1.0, -1]]),
+        np.array([[4.0]]),
+        0.5,
+    )
     assert np.allclose(got, [[1]])
 
 
 def test_one_adapter_as_one_matrix():
     x, W, As, Bs, _ = _random(seed=1)
-    assert np.allclose(lora_forward(x, W, As[0], Bs[0], 0.7), x @ (W + 0.7 * Bs[0] @ As[0]).T)
+    assert np.allclose(
+        lora_forward(x, W, As[0], Bs[0], 0.7), x @ (W + 0.7 * Bs[0] @ As[0]).T
+    )
 
 
 def test_every_row_gets_its_own_adapter():
     x, W, As, Bs, scales = _random(seed=2)
     which = np.array([2, 0, 3, 3, 1, 2])
-    want = [lora_forward(x[i : i + 1], W, As[k], Bs[k], scales[k])[0] for i, k in enumerate(which)]
+    want = [
+        lora_forward(x[i : i + 1], W, As[k], Bs[k], scales[k])[0]
+        for i, k in enumerate(which)
+    ]
     got = lora_forward_many(x, W, As, Bs, scales, which)
     assert got.shape == (6, 3)
     assert np.allclose(got, want)
@@ -49,12 +60,17 @@ def test_no_row_depends_on_its_neighbors():
     which = np.array([0, 1, 2, 3, 0, -1])
     together = lora_forward_many(x, W, As, Bs, scales, which)
     order = np.array([5, 3, 1, 0, 2, 4])
-    assert np.allclose(lora_forward_many(x[order], W, As, Bs, scales, which[order]), together[order])
+    assert np.allclose(
+        lora_forward_many(x[order], W, As, Bs, scales, which[order]), together[order]
+    )
 
 
 def test_there_is_no_loop():
     tree = ast.parse(Path(_module.__file__).read_text())
-    assert not any(isinstance(node, (ast.For, ast.While, ast.comprehension)) for node in ast.walk(tree))
+    assert not any(
+        isinstance(node, (ast.For, ast.While, ast.comprehension))
+        for node in ast.walk(tree)
+    )
 
 
 def test_the_arrays_stay_as_they_were():

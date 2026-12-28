@@ -2,7 +2,10 @@ import numpy as np
 
 
 def by_steps(a: np.ndarray, b: np.ndarray, c: np.ndarray, x: np.ndarray) -> np.ndarray:
-    """The outputs of a layer with a state of N numbers, one after the other, (T,). a, b, c: (N,). x: (T,)."""
+    """The outputs of a layer with a state of N numbers, one after the other, (T,).
+
+    a, b, c: (N,). x: (T,).
+    """
     ...
 
 

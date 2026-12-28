@@ -26,13 +26,20 @@ def test_one_vector_by_hand():
 def test_the_heads_come_first_and_the_tokens_in_order():
     vectors = np.random.default_rng(0).normal(size=(5, 3, 8))
     got = filled(vectors, length=9).read()
-    assert got.shape == (3, 5, 8) and np.allclose(got, vectors.transpose(1, 0, 2), atol=0.02)
+    assert got.shape == (3, 5, 8) and np.allclose(
+        got, vectors.transpose(1, 0, 2), atol=0.02
+    )
 
 
 def test_no_number_is_off_by_more_than_half_a_step():
-    vectors = np.random.default_rng(1).normal(size=(20, 2, 32)) * np.geomspace(1e-3, 1e3, 20)[:, None, None]
+    vectors = (
+        np.random.default_rng(1).normal(size=(20, 2, 32))
+        * np.geomspace(1e-3, 1e3, 20)[:, None, None]
+    )
     step = np.abs(vectors).max(axis=2, keepdims=True) / 127
-    assert np.all(np.abs(filled(vectors).read().transpose(1, 0, 2) - vectors) <= step * 0.501)
+    assert np.all(
+        np.abs(filled(vectors).read().transpose(1, 0, 2) - vectors) <= step * 0.501
+    )
 
 
 def test_a_huge_vector_does_not_harm_the_others():

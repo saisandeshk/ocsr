@@ -24,13 +24,19 @@ def test_a_single_text_has_two():
 
 
 def test_the_filler_is_marked_and_as_short_as_possible():
-    tokens, segments, mask = bert_batch([([1], [2]), ([3, 4, 5], [6, 7]), ([8], None)], 100, 101, 102, -9)
+    tokens, segments, mask = bert_batch(
+        [([1], [2]), ([3, 4, 5], [6, 7]), ([8], None)], 100, 101, 102, -9
+    )
     assert tokens.tolist() == [
         [101, 1, 102, 2, 102, -9, -9, -9],
         [101, 3, 4, 5, 102, 6, 7, 102],
         [101, 8, 102, -9, -9, -9, -9, -9],
     ]
-    assert segments.tolist() == [[0, 0, 0, 1, 1, 0, 0, 0], [0, 0, 0, 0, 0, 1, 1, 1], [0] * 8]
+    assert segments.tolist() == [
+        [0, 0, 0, 1, 1, 0, 0, 0],
+        [0, 0, 0, 0, 0, 1, 1, 1],
+        [0] * 8,
+    ]
     assert mask.tolist() == [[1] * 5 + [0] * 3, [1] * 8, [1] * 3 + [0] * 5]
     assert all(np.issubdtype(x.dtype, np.integer) for x in (tokens, segments, mask))
 
@@ -50,7 +56,11 @@ def test_of_equal_texts_the_second_loses_first():
 
 def test_the_three_vectors_are_added():
     rng = np.random.default_rng(0)
-    tok, seg, pos = rng.normal(size=(9, 4)), rng.normal(size=(2, 4)), rng.normal(size=(7, 4))
+    tok, seg, pos = (
+        rng.normal(size=(9, 4)),
+        rng.normal(size=(2, 4)),
+        rng.normal(size=(7, 4)),
+    )
     ids, parts = np.array([[8, 3, 3], [0, 1, 2]]), np.array([[0, 0, 1], [1, 1, 0]])
     got = bert_input_embedding(ids, parts, tok, seg, pos)
     assert got.shape == (2, 3, 4)
@@ -61,7 +71,15 @@ def test_the_three_vectors_are_added():
 
 
 def test_the_lists_and_tables_stay_as_they_are():
-    a, b, tables = [1, 2, 3, 4, 5], [6, 7, 8, 9], (np.ones((5, 2)), np.ones((2, 2)), np.ones((5, 2)))
+    a, b, tables = (
+        [1, 2, 3, 4, 5],
+        [6, 7, 8, 9],
+        (np.ones((5, 2)), np.ones((2, 2)), np.ones((5, 2))),
+    )
     bert_batch([(a, b)], 6, **MARKS)
     bert_input_embedding(np.array([0, 1]), np.array([0, 1]), *tables)
-    assert a == [1, 2, 3, 4, 5] and b == [6, 7, 8, 9] and all((t == 1).all() for t in tables)
+    assert (
+        a == [1, 2, 3, 4, 5]
+        and b == [6, 7, 8, 9]
+        and all((t == 1).all() for t in tables)
+    )

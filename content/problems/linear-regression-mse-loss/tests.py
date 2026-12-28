@@ -20,7 +20,11 @@ def test_the_sum_and_all_of_them():
 
 
 def test_too_much_counts_like_too_little():
-    assert mse_loss(np.array([5.0]), np.array([3.0])) == mse_loss(np.array([1.0]), np.array([3.0])) == 4.0
+    assert (
+        mse_loss(np.array([5.0]), np.array([3.0]))
+        == mse_loss(np.array([1.0]), np.array([3.0]))
+        == 4.0
+    )
 
 
 def test_a_table_is_averaged_over_all_its_numbers():
@@ -50,7 +54,9 @@ def test_an_unknown_reduction_is_an_error():
 
 
 def test_the_mean_and_the_sum_are_floats():
-    assert type(mse_loss(P, Y)) is float and type(mse_loss(P, Y, reduction="sum")) is float
+    assert (
+        type(mse_loss(P, Y)) is float and type(mse_loss(P, Y, reduction="sum")) is float
+    )
 
 
 def test_the_arrays_are_left_as_they_were():

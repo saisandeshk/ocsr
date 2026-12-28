@@ -8,15 +8,24 @@ remove_direction = _module.remove_direction
 
 
 def test_the_difference_of_the_means_by_hand():
-    pos, neg = np.array([[1.0, 5.0], [5.0, 5.0]]), np.array([[0.0, 0.0], [0.0, 2.0], [0.0, 1.0]])
+    pos, neg = (
+        np.array([[1.0, 5.0], [5.0, 5.0]]),
+        np.array([[0.0, 0.0], [0.0, 2.0], [0.0, 1.0]]),
+    )
     assert np.allclose(steering_vector(pos, neg, normalize=False), [3, 4])
     assert np.allclose(steering_vector(pos, neg), [0.6, 0.8])
 
 
 def test_what_both_groups_share_cancels():
     rng = np.random.default_rng(0)
-    pos, neg, shared = rng.normal(size=(6, 4)), rng.normal(size=(9, 4)), 100 * rng.normal(size=4)
-    assert np.allclose(steering_vector(pos + shared, neg + shared), steering_vector(pos, neg))
+    pos, neg, shared = (
+        rng.normal(size=(6, 4)),
+        rng.normal(size=(9, 4)),
+        100 * rng.normal(size=4),
+    )
+    assert np.allclose(
+        steering_vector(pos + shared, neg + shared), steering_vector(pos, neg)
+    )
 
 
 def test_the_direction_points_to_the_property():
@@ -34,7 +43,9 @@ def test_steering_at_some_positions():
     resid = np.arange(8).reshape(4, 2)
     got = apply_steering(resid, np.array([0.5, -1.0]), 2.0, positions=[1, 3])
     assert np.allclose(got, [[0, 1], [3, 1], [4, 5], [7, 5]])
-    assert np.allclose(apply_steering(resid, np.array([0.5, -1.0]), 2.0, positions=[]), resid)
+    assert np.allclose(
+        apply_steering(resid, np.array([0.5, -1.0]), 2.0, positions=[]), resid
+    )
 
 
 def test_steering_at_all_positions():
@@ -46,12 +57,17 @@ def test_steering_at_all_positions():
 
 def test_a_direction_of_length_one_makes_alpha_a_distance():
     rng = np.random.default_rng(2)
-    resid, v = rng.normal(size=(5, 3)), steering_vector(rng.normal(size=(4, 3)), rng.normal(size=(6, 3)))
+    resid, v = (
+        rng.normal(size=(5, 3)),
+        steering_vector(rng.normal(size=(4, 3)), rng.normal(size=(6, 3))),
+    )
     assert np.allclose(apply_steering(resid, v, 3.0) @ v - resid @ v, 3)
 
 
 def test_removing_by_hand():
-    got = remove_direction(np.array([[3.0, 1.0], [2.0, 2.0], [-5.0, 0.0]]), np.array([1.0, 1.0]))
+    got = remove_direction(
+        np.array([[3.0, 1.0], [2.0, 2.0], [-5.0, 0.0]]), np.array([1.0, 1.0])
+    )
     assert np.allclose(got, [[1, -1], [0, 0], [-2.5, 2.5]])
 
 
@@ -69,7 +85,9 @@ def test_the_length_of_the_direction_does_not_matter_for_removing():
     rng = np.random.default_rng(4)
     resid, v = rng.normal(size=(3, 5)), rng.normal(size=5)
     want = remove_direction(resid, v)
-    assert np.allclose(remove_direction(resid, 40 * v), want) and np.allclose(remove_direction(resid, -v), want)
+    assert np.allclose(remove_direction(resid, 40 * v), want) and np.allclose(
+        remove_direction(resid, -v), want
+    )
 
 
 def test_removing_twice_is_removing_once():

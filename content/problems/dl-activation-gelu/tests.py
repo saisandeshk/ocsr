@@ -7,7 +7,8 @@ from _load import load_solution
 _module = load_solution(__file__)
 gelu_forward, gelu_backward = _module.gelu_forward, _module.gelu_backward
 
-# From the tables of the normal distribution: a normal number is below 1 with probability 0.8413447461, below 2 with
+# From the tables of the normal distribution:
+# a normal number is below 1 with probability 0.8413447461, below 2 with
 # 0.9772498681. The bell curve is 0.2419707245 at 1 and 0.0539909665 at 2.
 P1, P2, B1, B2 = 0.8413447461, 0.9772498681, 0.2419707245, 0.0539909665
 
@@ -25,12 +26,18 @@ def test_slopes_from_the_normal_distribution():
 
 def test_the_exact_form_and_not_the_one_with_tanh():
     # The two differ by about 0.0002 at 0.5.
-    assert np.allclose(gelu_forward(np.array([0.5])), 0.25 * (1 + math.erf(0.5 / math.sqrt(2))), atol=1e-6)
+    assert np.allclose(
+        gelu_forward(np.array([0.5])),
+        0.25 * (1 + math.erf(0.5 / math.sqrt(2))),
+        atol=1e-6,
+    )
 
 
 def test_the_gradient_that_comes_in_is_multiplied():
     x = np.array([1.0, 1.0, 0.0])
-    assert np.allclose(gelu_backward(np.array([2.0, -1.0, 4.0]), x), [2 * (P1 + B1), -(P1 + B1), 2])
+    assert np.allclose(
+        gelu_backward(np.array([2.0, -1.0, 4.0]), x), [2 * (P1 + B1), -(P1 + B1), 2]
+    )
 
 
 def test_the_gradient_is_the_measured_slope():

@@ -7,7 +7,9 @@ _module = load_solution(__file__)
 exit_points, accuracy_and_cost = _module.exit_points, _module.accuracy_and_cost
 cheapest_threshold = _module.cheapest_threshold
 
-CONFIDENCES = np.array([[0.9, 0.9, 0.9, 0.9], [0.5, 0.7, 0.6, 0.9], [0.2, 0.3, 0.4, 0.5]])
+CONFIDENCES = np.array(
+    [[0.9, 0.9, 0.9, 0.9], [0.5, 0.7, 0.6, 0.9], [0.2, 0.3, 0.4, 0.5]]
+)
 
 
 def _random(N=500, seed=0):
@@ -37,14 +39,24 @@ def test_a_network_with_a_single_exit():
 
 
 def test_accuracy_and_cost_by_hand():
-    correct = np.array([[True, False, False], [False, False, True], [True, True, False], [False, True, True]])
+    correct = np.array(
+        [
+            [True, False, False],
+            [False, False, True],
+            [True, True, False],
+            [False, True, True],
+        ]
+    )
     got = accuracy_and_cost(np.array([0, 2, 2, 1]), correct, np.array([1.0, 4.0, 10.0]))
     # Right, right, wrong, right. The costs are 1, 10, 10 and 4.
-    assert np.allclose(got, [3 / 4, 25 / 4]) and all(type(part) is float for part in got)
+    assert np.allclose(got, [3 / 4, 25 / 4]) and all(
+        type(part) is float for part in got
+    )
 
 
 def test_the_cheapest_that_is_good_enough():
-    # Threshold 0.5: exits 0 and 0, half right, cost 1. 0.7: exits 0 and 1, all right, cost 2. 0.95: cost 3.
+    # Threshold 0.5: exits 0 and 0, half right, cost 1.
+    # 0.7: exits 0 and 1, all right, cost 2. 0.95: cost 3.
     confidences = np.array([[0.9, 0.9], [0.6, 0.8]])
     correct = np.array([[True, True], [False, True]])
     costs = np.array([1.0, 3.0])
@@ -56,7 +68,10 @@ def test_the_cheapest_that_is_good_enough():
 def test_equal_costs_go_to_the_first():
     confidences, correct = np.array([[0.9, 0.9]]), np.array([[True, True]])
     for order in ([0.3, 0.2, 0.4], [0.4, 0.2, 0.3]):
-        assert cheapest_threshold(confidences, correct, np.array([1.0, 2.0]), order, 1.0) == order[0]
+        assert (
+            cheapest_threshold(confidences, correct, np.array([1.0, 2.0]), order, 1.0)
+            == order[0]
+        )
 
 
 def test_random_texts_against_plain_loops():
@@ -85,4 +100,6 @@ def test_nothing_that_is_passed_in_changes():
     confidences, correct, costs = _random(N=20, seed=2)
     copies = confidences.copy(), correct.copy(), costs.copy()
     cheapest_threshold(confidences, correct, costs, [0.5, 0.9], 0.0)
-    assert all(np.array_equal(a, b) for a, b in zip((confidences, correct, costs), copies))
+    assert all(
+        np.array_equal(a, b) for a, b in zip((confidences, correct, costs), copies)
+    )

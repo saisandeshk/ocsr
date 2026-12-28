@@ -11,11 +11,21 @@ lora_forward, lora_backward = _module.lora_forward, _module.lora_backward
 def _random(N=5, inputs=4, outputs=3, rank=2, seed=0):
     """x, W, b, A, B."""
     rng = np.random.default_rng(seed)
-    return [rng.normal(size=s) for s in ((N, inputs), (outputs, inputs), outputs, (rank, inputs), (outputs, rank))]
+    return [
+        rng.normal(size=s)
+        for s in (
+            (N, inputs),
+            (outputs, inputs),
+            outputs,
+            (rank, inputs),
+            (outputs, rank),
+        )
+    ]
 
 
 def test_an_output_by_hand():
-    # The frozen part gives 1 + 2 + 10 = 13. The side path: 3 * 1 - 2 = 1, times 5, times 6 / 1.
+    # The frozen part gives 1 + 2 + 10 = 13.
+    # The side path: 3 * 1 - 2 = 1, times 5, times 6 / 1.
     x, W, b = np.array([[1.0, 2]]), np.array([[1.0, 1]]), np.array([10.0])
     y, _ = lora_forward(x, W, b, np.array([[3.0, -1]]), np.array([[5.0]]), 6, 1)
     assert np.allclose(y, [[43]])
@@ -60,11 +70,14 @@ def test_the_large_product_is_never_built():
     lora_backward(y, cache, B, 2, 2)
     peak = tracemalloc.get_traced_memory()[1]
     tracemalloc.stop()
-    assert peak < W.nbytes / 10, "an array about as large as the frozen matrix was built"
+    assert peak < W.nbytes / 10, (
+        "an array about as large as the frozen matrix was built"
+    )
 
 
 def test_training_the_two_matrices_reaches_the_target():
-    # The target layer differs from the frozen one by a matrix of rank 1, so rank 1 is enough.
+    # The target layer differs from the frozen one by a matrix of rank 1,
+    # so rank 1 is enough.
     rng = np.random.default_rng(5)
     x, W, b = rng.normal(size=(50, 4)), rng.normal(size=(3, 4)), np.zeros(3)
     target = x @ (W + np.outer([1.0, -1, 0.5], [0.5, 0, 1, -1])).T

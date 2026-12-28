@@ -40,7 +40,10 @@ def test_the_limits_of_the_quartiles_by_hand():
 def test_a_value_at_the_limit_is_not_marked():
     # The mean is 0 and the standard deviation 1.
     x = np.array([-1.0, 1.0, -1.0, 1.0])
-    assert not detect_outliers_zscore(x, threshold=1.0).any() and detect_outliers_zscore(x, threshold=0.99).all()
+    assert (
+        not detect_outliers_zscore(x, threshold=1.0).any()
+        and detect_outliers_zscore(x, threshold=0.99).all()
+    )
 
 
 def test_low_values_count_as_well():

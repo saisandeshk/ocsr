@@ -6,7 +6,9 @@ make_lm_windows = load_solution(__file__).make_lm_windows
 
 
 def test_two_windows_by_hand():
-    X, Y = make_lm_windows(np.array([10, 11, 12, 13, 14, 15, 16]), block_size=3, stride=3)
+    X, Y = make_lm_windows(
+        np.array([10, 11, 12, 13, 14, 15, 16]), block_size=3, stride=3
+    )
     assert np.array_equal(X, [[10, 11, 12], [13, 14, 15]])
     assert np.array_equal(Y, [[11, 12, 13], [14, 15, 16]])
 

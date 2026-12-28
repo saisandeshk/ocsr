@@ -3,7 +3,8 @@ from matplotlib.axes import Axes
 
 
 def growth_chart(ax: Axes, days: np.ndarray, series: dict[str, np.ndarray]) -> None:
-    """One line for each entry of `series`, on a logarithmic y axis, with labels and a legend."""
+    """One line for each entry of `series`, on a logarithmic y axis,
+    with labels and a legend."""
     for name, values in series.items():
         ax.plot(days, values, label=name)
     ax.set_yscale("log")
@@ -13,6 +14,7 @@ def growth_chart(ax: Axes, days: np.ndarray, series: dict[str, np.ndarray]) -> N
 
 
 def doubling_time(days: np.ndarray, values: np.ndarray) -> float:
-    """In how many days the values, (T,), double, from a straight line through their logarithms."""
+    """In how many days the values, (T,), double,
+    from a straight line through their logarithms."""
     slope, _ = np.polyfit(days, np.log(values), 1)
     return float(np.log(2) / slope)

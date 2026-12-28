@@ -2,7 +2,8 @@ import re
 
 
 def parse(reference: str) -> dict[str, str | None]:
-    """The registry, name, tag and digest of an image, with what was left out filled in."""
+    """The registry, name, tag and digest of an image,
+    with what was left out filled in."""
     rest, at, digest = reference.partition("@")
     if at and not re.fullmatch(r"sha256:[0-9a-f]{64}", digest):
         raise ValueError(f"no valid digest in {reference!r}")

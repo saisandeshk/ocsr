@@ -30,14 +30,21 @@ def test_a_fast_stage_behind_a_slow_one():
 def test_equal_stages_follow_the_formula():
     for p in (1, 2, 4, 9):
         for m in (1, 3, 8, 40):
-            assert finish_times([0.5] * p, m)[-1, -1] == pytest.approx(0.5 * (m + p - 1))
-            assert bubble([0.5] * p, m) == pytest.approx((p - 1) / (m + p - 1), abs=1e-12)
+            assert finish_times([0.5] * p, m)[-1, -1] == pytest.approx(
+                0.5 * (m + p - 1)
+            )
+            assert bubble([0.5] * p, m) == pytest.approx(
+                (p - 1) / (m + p - 1), abs=1e-12
+            )
 
 
 def test_uneven_stages_go_at_the_pace_of_the_slowest():
     rng = np.random.default_rng(0)
     for _ in range(30):
-        t, m = rng.uniform(0.1, 3, size=rng.integers(1, 8)).tolist(), int(rng.integers(1, 15))
+        t, m = (
+            rng.uniform(0.1, 3, size=rng.integers(1, 8)).tolist(),
+            int(rng.integers(1, 15)),
+        )
         assert finish_times(t, m)[-1, -1] == pytest.approx(sum(t) + (m - 1) * max(t))
 
 

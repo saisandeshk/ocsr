@@ -20,7 +20,8 @@ def test_the_first_member_is_the_best_model():
 
 
 def test_errors_that_cancel():
-    # Alone, model 0 is off by 1 and model 2 by 1.5. Together they are off by 0.25, and 0 with 1 by 1.05.
+    # Alone, model 0 is off by 1 and model 2 by 1.5.
+    # Together they are off by 0.25, and 0 with 1 by 1.05.
     predictions = np.array([[6.0, 4.0], [6.1, 3.9], [3.5, 6.5]])
     assert pick_team(predictions, np.array([5.0, 5.0]), 2).tolist() == [0.5, 0, 0.5]
 
@@ -38,7 +39,9 @@ def test_random_models_against_plain_lists():
         y = rng.normal(size=20) + 3
         predictions = y + rng.normal(size=(8, 20)) * rng.uniform(0.5, 2, size=(8, 1))
         got = pick_team(predictions, y, rounds)
-        assert got.shape == (8,) and np.allclose(got, _by_lists(list(predictions), y, rounds))
+        assert got.shape == (8,) and np.allclose(
+            got, _by_lists(list(predictions), y, rounds)
+        )
 
 
 def test_the_shares_add_up_to_one():

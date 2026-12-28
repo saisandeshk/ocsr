@@ -36,13 +36,25 @@ def test_each_probability_agrees_with_a_product():
     X, y = mails(0)
     shares, p = bernoulli_fit(X, y, alpha=0.5)
     got = bernoulli_posteriors(X, shares, p)
-    want = np.array([[shares[k] * np.prod([q if v else 1 - q for v, q in zip(x, p[k])]) for k in range(3)] for x in X])
-    assert got.shape == (60, 3) and np.allclose(got, want / want.sum(axis=1, keepdims=True))
+    want = np.array(
+        [
+            [
+                shares[k] * np.prod([q if v else 1 - q for v, q in zip(x, p[k])])
+                for k in range(3)
+            ]
+            for x in X
+        ]
+    )
+    assert got.shape == (60, 3) and np.allclose(
+        got, want / want.sum(axis=1, keepdims=True)
+    )
 
 
 def test_a_rare_class_needs_more_evidence():
     p = np.array([[0.1], [0.9]])
-    assert np.allclose(bernoulli_posteriors(np.array([[1]]), np.array([0.9, 0.1]), p), [[0.5, 0.5]])
+    assert np.allclose(
+        bernoulli_posteriors(np.array([[1]]), np.array([0.9, 0.1]), p), [[0.5, 0.5]]
+    )
 
 
 def test_thousands_of_words_do_not_end_in_zero():
@@ -56,15 +68,24 @@ def test_thousands_of_words_do_not_end_in_zero():
 
 
 def test_a_repeated_column_makes_it_too_sure():
-    sure = [bernoulli_posteriors(np.ones((1, n)), np.full(2, 0.5), np.repeat([[0.4], [0.6]], n, axis=1))[0, 1] for n in (1, 10)]
-    assert sure == pytest.approx([0.6, 0.6**10 / (0.6**10 + 0.4**10)]) and sure[1] > 0.98
+    sure = [
+        bernoulli_posteriors(
+            np.ones((1, n)), np.full(2, 0.5), np.repeat([[0.4], [0.6]], n, axis=1)
+        )[0, 1]
+        for n in (1, 10)
+    ]
+    assert (
+        sure == pytest.approx([0.6, 0.6**10 / (0.6**10 + 0.4**10)]) and sure[1] > 0.98
+    )
 
 
 def test_it_agrees_with_scikit_learn():
     naive_bayes = pytest.importorskip("sklearn.naive_bayes")
     X, y = mails(2, N=80, D=12)
     model = naive_bayes.BernoulliNB(alpha=0.7).fit(X, y)
-    assert np.allclose(bernoulli_posteriors(X, *bernoulli_fit(X, y, 0.7)), model.predict_proba(X))
+    assert np.allclose(
+        bernoulli_posteriors(X, *bernoulli_fit(X, y, 0.7)), model.predict_proba(X)
+    )
 
 
 def test_the_mails_stay_as_they_are():

@@ -16,7 +16,11 @@ def some(*shapes, seed=0):
 def test_each_gpu_gets_columns_beside_each_other():
     W = np.array([[1, 2, 3, 4], [5, 6, 7, 8], [9, 10, 11, 12]])
     a, b = column_shard(W, 2)
-    assert a.tolist() == [[1, 2], [5, 6], [9, 10]] and b.tolist() == [[3, 4], [7, 8], [11, 12]]
+    assert a.tolist() == [[1, 2], [5, 6], [9, 10]] and b.tolist() == [
+        [3, 4],
+        [7, 8],
+        [11, 12],
+    ]
 
 
 def test_one_gpu_keeps_the_whole_matrix():
@@ -35,7 +39,9 @@ def test_the_parts_side_by_side_are_the_product():
 
 def test_the_gradient_of_each_shard_by_hand():
     X, shards = np.array([[1.0, 2.0], [3.0, 4.0]]), [np.zeros((2, 1)), np.zeros((2, 1))]
-    grads, _ = column_backward(X, shards, [np.array([[1.0], [0.0]]), np.array([[0.0], [10.0]])])
+    grads, _ = column_backward(
+        X, shards, [np.array([[1.0], [0.0]]), np.array([[0.0], [10.0]])]
+    )
     assert [g.tolist() for g in grads] == [[[1.0], [2.0]], [[30.0], [40.0]]]
 
 
@@ -46,7 +52,8 @@ def test_the_gradient_of_the_input_is_summed_over_the_gpus():
 
 
 def test_the_gradients_agree_with_differences_of_the_loss():
-    # The loss is the sum of Y times fixed numbers, so these numbers are its gradient for Y.
+    # The loss is the sum of Y times fixed numbers,
+    # so these numbers are its gradient for Y.
     X, W, G = some((2, 3), (3, 4), (2, 4), seed=1)
     grads, X_grad = column_backward(X, column_shard(W, 2), np.split(G, 2, axis=1))
     loss, h = lambda X, W: np.sum(X @ W * G), 1e-6
@@ -54,7 +61,11 @@ def test_the_gradients_agree_with_differences_of_the_loss():
         for i in np.ndindex(given.shape):
             step = np.zeros(given.shape)
             step[i] = h
-            up = loss(X + step, W) - loss(X - step, W) if given is X else loss(X, W + step) - loss(X, W - step)
+            up = (
+                loss(X + step, W) - loss(X - step, W)
+                if given is X
+                else loss(X, W + step) - loss(X, W - step)
+            )
             assert np.isclose(got[i], up / (2 * h), atol=1e-6)
 
 

@@ -21,7 +21,9 @@ def test_after_a_period_it_begins_again():
 def test_neighbors_across_midnight_are_neighbors():
     p = on_circle(np.arange(24.0), 24)
     d = np.linalg.norm(p - np.roll(p, 1, axis=0), axis=1)
-    assert d == pytest.approx(np.full(24, d[0])) and np.linalg.norm(p, axis=1) == pytest.approx(np.ones(24))
+    assert d == pytest.approx(np.full(24, d[0])) and np.linalg.norm(
+        p, axis=1
+    ) == pytest.approx(np.ones(24))
 
 
 def test_a_perfect_line_is_explained():
@@ -31,7 +33,9 @@ def test_a_perfect_line_is_explained():
 
 def test_a_column_that_says_nothing_explains_nothing():
     x, y = np.array([-1.0, 0, 1, 0]), np.array([0.0, 1, 0, -1])
-    assert explained(x[:, None], y) == pytest.approx(0) and explained(np.full((4, 1), 7.0), y) == pytest.approx(0)
+    assert explained(x[:, None], y) == pytest.approx(0) and explained(
+        np.full((4, 1), 7.0), y
+    ) == pytest.approx(0)
 
 
 def test_it_agrees_with_the_squared_correlation():

@@ -43,9 +43,14 @@ def test_a_question_that_is_too_much_like_an_earlier_one_goes():
 
 
 def test_what_was_not_kept_does_not_stand_in_the_way():
-    candidates = [{"question": "a b c", "answers": [1, 2]}, {"question": "a b c", "answers": [5, 5]}]
+    candidates = [
+        {"question": "a b c", "answers": [1, 2]},
+        {"question": "a b c", "answers": [5, 5]},
+    ]
     assert select(candidates, 2, limit=0.3) == [{"question": "a b c", "answer": 5}]
 
 
 def test_an_answer_of_zero_is_kept():
-    assert select([{"question": "a", "answers": [0, 0]}], 2, 0.5) == [{"question": "a", "answer": 0}]
+    assert select([{"question": "a", "answers": [0, 0]}], 2, 0.5) == [
+        {"question": "a", "answer": 0}
+    ]

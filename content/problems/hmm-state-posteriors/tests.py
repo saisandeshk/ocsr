@@ -13,7 +13,11 @@ import numpy as np
 
 def model(seed, K=3, M=4):
     rng = np.random.default_rng(seed)
-    return rng.dirichlet(np.ones(K)), rng.dirichlet(np.ones(K), size=K), rng.dirichlet(np.ones(M), size=K)
+    return (
+        rng.dirichlet(np.ones(K)),
+        rng.dirichlet(np.ones(K), size=K),
+        rng.dirichlet(np.ones(M), size=K),
+    )
 
 
 def by_all_paths(pi, A, B, symbols):
@@ -50,7 +54,10 @@ def test_backward_is_the_probability_of_the_future():
 def by_future(state, A, B, symbols):
     if not len(symbols):
         return 1.0
-    return sum(A[state, j] * B[j, symbols[0]] * by_future(j, A, B, symbols[1:]) for j in range(len(A)))
+    return sum(
+        A[state, j] * B[j, symbols[0]] * by_future(j, A, B, symbols[1:])
+        for j in range(len(A))
+    )
 
 
 def test_the_posteriors_agree_with_all_paths():
@@ -81,7 +88,9 @@ def test_ten_thousand_steps_do_not_end_in_nan():
     got = posteriors(pi, A, B, symbols)
     assert np.isfinite(got).all() and np.allclose(got.sum(axis=1), 1)
     # The middle does not depend on what is 200 steps away.
-    assert np.allclose(got[5000], posteriors(np.full(3, 1 / 3), A, B, symbols[4800:5200])[200])
+    assert np.allclose(
+        got[5000], posteriors(np.full(3, 1 / 3), A, B, symbols[4800:5200])[200]
+    )
 
 
 def test_the_tables_stay_as_they_are():

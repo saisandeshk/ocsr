@@ -12,23 +12,32 @@ def take(pages, count):
 
 
 def stream(n, seed, epochs):
-    return np.concatenate([np.random.default_rng([seed, e]).permutation(n) for e in range(epochs)])
+    return np.concatenate(
+        [np.random.default_rng([seed, e]).permutation(n) for e in range(epochs)]
+    )
 
 
 def test_an_epoch_goes_through_every_row_once():
     got = take(Pages(12, 3, seed=1), 4)
-    assert sorted(got.tolist()) == list(range(12)) and np.array_equal(got, stream(12, 1, 1))
+    assert sorted(got.tolist()) == list(range(12)) and np.array_equal(
+        got, stream(12, 1, 1)
+    )
 
 
 def test_each_epoch_has_an_order_of_its_own():
     got = take(Pages(8, 4, seed=2), 6).reshape(3, 8)
-    assert np.array_equal(got.ravel(), stream(8, 2, 3)) and len({tuple(row) for row in got.tolist()}) > 1
+    assert (
+        np.array_equal(got.ravel(), stream(8, 2, 3))
+        and len({tuple(row) for row in got.tolist()}) > 1
+    )
 
 
 def test_a_batch_can_reach_into_the_next_epoch():
     pages = Pages(10, 4, seed=0)
     batches = [next(pages) for _ in range(10)]
-    assert all(b.shape == (4,) for b in batches) and np.array_equal(np.concatenate(batches), stream(10, 0, 4))
+    assert all(b.shape == (4,) for b in batches) and np.array_equal(
+        np.concatenate(batches), stream(10, 0, 4)
+    )
 
 
 def test_a_batch_can_be_larger_than_an_epoch():
@@ -49,7 +58,9 @@ def test_the_state_is_two_whole_numbers():
     pages = Pages(10, 4, seed=0)
     take(pages, 3)
     state = pages.state()
-    assert state == {"epoch": 1, "done": 2} and all(type(v) is int for v in state.values())
+    assert state == {"epoch": 1, "done": 2} and all(
+        type(v) is int for v in state.values()
+    )
 
 
 def test_a_state_does_not_move_with_the_pages():

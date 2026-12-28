@@ -10,7 +10,8 @@ def learn_words(column: Sequence[str], least: int = 1) -> list[str]:
 
 
 def encode(column: Sequence[str], words: list[str]) -> np.ndarray:
-    """A table with a 1 in the column of each word, and a row of zeros for an unknown one. Returns (N, len(words))."""
+    """A table with a 1 in the column of each word,
+    and a row of zeros for an unknown one. Returns (N, len(words))."""
     place = {word: i for i, word in enumerate(words)}
     table = np.zeros((len(column), len(words)))
     for row, word in enumerate(column):

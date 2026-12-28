@@ -1,8 +1,17 @@
-def finish_time(compute: list[float], sizes: list[float], bucket: float, latency: float, bandwidth: float) -> float:
-    """When the backward pass is over and the last bucket has arrived, in seconds from the start.
+def finish_time(
+    compute: list[float],
+    sizes: list[float],
+    bucket: float,
+    latency: float,
+    bandwidth: float,
+) -> float:
+    """When the backward pass is over and the last bucket has arrived,
+    in seconds from the start.
 
-    compute: the seconds of each layer, in the order of the backward pass. sizes: the bytes of its gradient.
-    bucket: how many bytes are collected before they are sent. bandwidth: bytes per second.
+    compute: the seconds of each layer, in the order of the backward pass.
+    sizes: the bytes of its gradient.
+    bucket: how many bytes are collected before they are sent.
+    bandwidth: bytes per second.
     """
     now = free = 0.0  # when the layers so far are done, and when the network is
     held = 0.0
@@ -16,7 +25,17 @@ def finish_time(compute: list[float], sizes: list[float], bucket: float, latency
 
 
 def best_bucket(
-    compute: list[float], sizes: list[float], buckets: list[float], latency: float, bandwidth: float
+    compute: list[float],
+    sizes: list[float],
+    buckets: list[float],
+    latency: float,
+    bandwidth: float,
 ) -> float:
-    """The size of a bucket with which the step ends first. Of equally good ones, the smallest."""
-    return min(sorted(buckets), key=lambda b: finish_time(compute, sizes, b, latency, bandwidth))
+    """The size of a bucket with which the step ends first.
+
+    Of equally good ones, the smallest.
+    """
+    return min(
+        sorted(buckets),
+        key=lambda b: finish_time(compute, sizes, b, latency, bandwidth),
+    )

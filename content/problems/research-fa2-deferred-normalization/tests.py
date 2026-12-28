@@ -41,13 +41,21 @@ def test_the_state_after_one_tile_by_hand():
 def test_a_larger_score_comes_later():
     Q, K, V = np.array([[1.0]]), np.array([[0.0], [2.0]]), np.array([[1.0], [0.0]])
     m, l, o = walk(Q, K, V, [1])
-    assert np.allclose(m, [2.0]) and np.allclose(l, [1 + np.exp(-2)]) and np.allclose(o, [[np.exp(-2)]])
+    assert (
+        np.allclose(m, [2.0])
+        and np.allclose(l, [1 + np.exp(-2)])
+        and np.allclose(o, [[np.exp(-2)]])
+    )
 
 
 def test_a_larger_score_came_earlier():
     Q, K, V = np.array([[1.0]]), np.array([[2.0], [0.0]]), np.array([[0.0], [1.0]])
     m, l, o = walk(Q, K, V, [1])
-    assert np.allclose(m, [2.0]) and np.allclose(l, [1 + np.exp(-2)]) and np.allclose(o, [[np.exp(-2)]])
+    assert (
+        np.allclose(m, [2.0])
+        and np.allclose(l, [1 + np.exp(-2)])
+        and np.allclose(o, [[np.exp(-2)]])
+    )
 
 
 def test_the_end_is_ordinary_attention():
@@ -59,7 +67,11 @@ def test_the_end_is_ordinary_attention():
 
 def test_each_query_has_a_measure_of_its_own():
     # The first query likes the first tile, the second one the second tile.
-    Q, K, V = np.array([[3.0], [-3.0]]), np.array([[2.0], [-2.0]]), np.array([[1.0, 0.0], [0.0, 1.0]])
+    Q, K, V = (
+        np.array([[3.0], [-3.0]]),
+        np.array([[2.0], [-2.0]]),
+        np.array([[1.0, 0.0], [0.0, 1.0]]),
+    )
     assert np.allclose(finish(walk(Q, K, V, [1])), attention(Q, K, V))
 
 

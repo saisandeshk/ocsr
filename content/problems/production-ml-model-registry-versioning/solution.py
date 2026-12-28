@@ -24,7 +24,10 @@ class Registry:
             self._row.append(version)
 
     def rollback(self) -> int:
-        """Makes the version live that was live before, and returns its number. RuntimeError if there is none."""
+        """Makes the version live that was live before, and returns its number.
+
+        RuntimeError if there is none.
+        """
         if len(self._row) < 2:
             raise RuntimeError("no version was live before this one")
         self._row.pop()

@@ -13,7 +13,11 @@ import pytest
 
 def model(seed, K=3, M=4):
     rng = np.random.default_rng(seed)
-    return rng.dirichlet(np.ones(K)), rng.dirichlet(np.ones(K), size=K), rng.dirichlet(np.ones(M), size=K)
+    return (
+        rng.dirichlet(np.ones(K)),
+        rng.dirichlet(np.ones(K), size=K),
+        rng.dirichlet(np.ones(M), size=K),
+    )
 
 
 def paths(pi, A, B, symbols):
@@ -28,21 +32,34 @@ def paths(pi, A, B, symbols):
 def test_a_single_symbol():
     pi, A, B = np.array([0.25, 0.75]), np.eye(2), np.array([[0.8, 0.2], [0.4, 0.6]])
     states, total = forward(pi, A, B, np.array([0]))
-    assert np.allclose(states, [[0.4, 0.6]]) and total == pytest.approx(np.log(0.5)) and type(total) is float
+    assert (
+        np.allclose(states, [[0.4, 0.6]])
+        and total == pytest.approx(np.log(0.5))
+        and type(total) is float
+    )
 
 
 def test_the_first_state_does_not_change_before_the_first_symbol():
-    # The states always swap. The first symbol shows state 0, so step 2 is surely state 1.
-    pi, A, B = np.array([0.5, 0.5]), np.array([[0.0, 1.0], [1.0, 0.0]]), np.array([[1.0, 0.0], [0.5, 0.5]])
+    # The states always swap. The first symbol shows state 0,
+    # so step 2 is surely state 1.
+    pi, A, B = (
+        np.array([0.5, 0.5]),
+        np.array([[0.0, 1.0], [1.0, 0.0]]),
+        np.array([[1.0, 0.0], [0.5, 0.5]]),
+    )
     states, total = forward(pi, A, B, np.array([1, 0]))
-    assert np.allclose(states, [[0, 1], [1, 0]]) and total == pytest.approx(np.log(0.25))
+    assert np.allclose(states, [[0, 1], [1, 0]]) and total == pytest.approx(
+        np.log(0.25)
+    )
 
 
 def test_the_likelihood_is_the_sum_over_all_paths():
     for seed in range(4):
         pi, A, B = model(seed)
         symbols = np.random.default_rng(seed).integers(0, 4, size=5)
-        assert forward(pi, A, B, symbols)[1] == pytest.approx(np.log(sum(p for _, p in paths(pi, A, B, symbols))))
+        assert forward(pi, A, B, symbols)[1] == pytest.approx(
+            np.log(sum(p for _, p in paths(pi, A, B, symbols)))
+        )
 
 
 def test_each_row_knows_the_symbols_up_to_its_step():
@@ -59,13 +76,22 @@ def test_each_row_knows_the_symbols_up_to_its_step():
 
 def test_the_table_goes_from_the_row_to_the_column():
     # From state 0 one always goes to 1, and there one stays.
-    pi, A, B = np.array([1.0, 0.0]), np.array([[0.0, 1.0], [0.0, 1.0]]), np.full((2, 2), 0.5)
-    assert np.allclose(forward(pi, A, B, np.array([0, 0, 1]))[0], [[1, 0], [0, 1], [0, 1]])
+    pi, A, B = (
+        np.array([1.0, 0.0]),
+        np.array([[0.0, 1.0], [0.0, 1.0]]),
+        np.full((2, 2), 0.5),
+    )
+    assert np.allclose(
+        forward(pi, A, B, np.array([0, 0, 1]))[0], [[1, 0], [0, 1], [0, 1]]
+    )
 
 
 def test_all_sequences_of_three_add_up_to_one():
     pi, A, B = model(6, K=2, M=3)
-    total = sum(np.exp(forward(pi, A, B, np.array(s))[1]) for s in itertools.product(range(3), repeat=3))
+    total = sum(
+        np.exp(forward(pi, A, B, np.array(s))[1])
+        for s in itertools.product(range(3), repeat=3)
+    )
     assert total == pytest.approx(1)
 
 

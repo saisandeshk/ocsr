@@ -2,7 +2,10 @@ import json
 
 
 def parse_tool_call(text: str) -> tuple[str, dict]:
-    """The name and the arguments of the first tool call in the text of a model. ValueError if there is none."""
+    """The name and the arguments of the first tool call in the text of a model.
+
+    ValueError if there is none.
+    """
     read = json.JSONDecoder().raw_decode
     at = text.find("{")
     while at >= 0:
@@ -21,4 +24,8 @@ def _call(read, text: str, at: int) -> tuple[str, dict] | None:
             arguments = json.loads(arguments)
     except ValueError:
         return None
-    return (name, arguments) if isinstance(name, str) and isinstance(arguments, dict) else None
+    return (
+        (name, arguments)
+        if isinstance(name, str) and isinstance(arguments, dict)
+        else None
+    )

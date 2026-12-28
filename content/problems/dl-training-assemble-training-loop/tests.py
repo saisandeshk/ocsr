@@ -14,7 +14,9 @@ def test_the_loss_and_its_gradient_by_hand():
 
 
 def test_the_mean_runs_over_all_elements():
-    loss, grad = mse_loss_and_grad(np.array([[1.0, 2.0, 3.0], [0.0, 0.0, 0.0]]), np.zeros((2, 3)))
+    loss, grad = mse_loss_and_grad(
+        np.array([[1.0, 2.0, 3.0], [0.0, 0.0, 0.0]]), np.zeros((2, 3))
+    )
     assert np.isclose(loss, 14 / 6)
     assert np.allclose(grad, np.array([[2, 4, 6], [0, 0, 0]]) / 6)
 
@@ -52,7 +54,8 @@ def test_the_second_batch_uses_the_new_weights():
 
 
 def test_every_example_counts_the_same_in_the_loss():
-    # With lr = 0 nothing moves. Three examples have the loss 1, and one has 25: the mean is 7, not 13.
+    # With lr = 0 nothing moves.
+    # Three examples have the loss 1, and one has 25: the mean is 7, not 13.
     big = (np.zeros((3, 1)), np.ones((3, 1)))
     small = (np.zeros((1, 1)), np.full((1, 1), 5.0))
     _, _, loss = train_one_epoch([big, small], np.zeros((1, 1)), np.zeros(1), lr=0.0)
@@ -62,7 +65,10 @@ def test_every_example_counts_the_same_in_the_loss():
 
 def test_it_finds_the_weights_behind_the_data():
     rng = np.random.default_rng(1)
-    true_weight, true_bias = np.array([[2.0, -1.0, 0.5], [0.0, 3.0, 1.0]]), np.array([1.0, -2.0])
+    true_weight, true_bias = (
+        np.array([[2.0, -1.0, 0.5], [0.0, 3.0, 1.0]]),
+        np.array([1.0, -2.0]),
+    )
     x = rng.normal(size=(50, 3))
     y = x @ true_weight.T + true_bias
     batches = [(x[i : i + 8], y[i : i + 8]) for i in range(0, 50, 8)]

@@ -24,14 +24,17 @@ def test_large_scores_do_not_overflow():
 
 
 def test_each_row_keeps_to_its_own_largest_score():
-    # With the largest score of the whole table, the second row would become 0 divided by 0.
+    # With the largest score of the whole table,
+    # the second row would become 0 divided by 0.
     got = softmax(np.array([[2000.0, 2000.0], [0.0, np.log(3.0)]]))
     assert np.allclose(got, [[0.5, 0.5], [0.25, 0.75]])
 
 
 def test_two_classes_are_a_sigmoid():
     z = np.linspace(-6, 6, 13)
-    assert np.allclose(softmax(np.column_stack([np.zeros(13), z]))[:, 1], 1 / (1 + np.exp(-z)))
+    assert np.allclose(
+        softmax(np.column_stack([np.zeros(13), z]))[:, 1], 1 / (1 + np.exp(-z))
+    )
 
 
 def test_the_loss_looks_at_the_right_class():
@@ -50,7 +53,9 @@ def test_who_knows_nothing_pays_ln_k():
 
 def test_a_probability_of_0_costs_much_but_not_everything():
     with np.errstate(all="raise"):
-        assert np.isclose(cce_loss(np.array([[1.0, 0.0]]), np.array([1])), -np.log(1e-12))
+        assert np.isclose(
+            cce_loss(np.array([[1.0, 0.0]]), np.array([1])), -np.log(1e-12)
+        )
 
 
 def test_the_loss_is_a_float_and_nothing_is_changed():

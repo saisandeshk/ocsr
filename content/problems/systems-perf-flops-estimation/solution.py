@@ -9,7 +9,8 @@ class Counted(np.ndarray):
     work = 0
 
     def __array_ufunc__(self, ufunc, method, *inputs, **kwargs):
-        """Is called by NumPy instead of ufunc.method(*inputs, **kwargs), and returns the result."""
+        """Is called by NumPy instead of ufunc.method(*inputs, **kwargs),
+        and returns the result."""
         plain = [np.asarray(x) if isinstance(x, Counted) else x for x in inputs]
         if "out" in kwargs:
             kwargs["out"] = tuple(np.asarray(x) for x in kwargs["out"])
@@ -27,4 +28,6 @@ def count(f: Callable, *arrays: np.ndarray) -> tuple:
     """The result of f(*arrays), and the number of operations that it took."""
     Counted.work = 0
     result = f(*(np.array(a).view(Counted) for a in arrays))
-    return np.asarray(result) if isinstance(result, Counted) else result, int(Counted.work)
+    return np.asarray(result) if isinstance(result, Counted) else result, int(
+        Counted.work
+    )

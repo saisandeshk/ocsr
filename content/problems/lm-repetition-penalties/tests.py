@@ -17,15 +17,21 @@ def test_a_positive_score_is_divided_and_a_negative_one_multiplied():
 
 
 def test_the_repetition_penalty_counts_once():
-    assert np.allclose(apply_penalties(Z, [0, 0, 0, 1, 1], rep=2.0), [1.0, -2.0, 0.5, 3.0])
+    assert np.allclose(
+        apply_penalties(Z, [0, 0, 0, 1, 1], rep=2.0), [1.0, -2.0, 0.5, 3.0]
+    )
 
 
 def test_the_frequency_penalty_counts_each_time():
-    assert np.allclose(apply_penalties(Z, [3, 0, 3, 3], freq=0.5), [1.5, -1.0, 0.5, 1.5])
+    assert np.allclose(
+        apply_penalties(Z, [3, 0, 3, 3], freq=0.5), [1.5, -1.0, 0.5, 1.5]
+    )
 
 
 def test_the_presence_penalty_counts_once():
-    assert np.allclose(apply_penalties(Z, [3, 3, 3, 1], pres=0.75), [2.0, -1.75, 0.5, 2.25])
+    assert np.allclose(
+        apply_penalties(Z, [3, 3, 3, 1], pres=0.75), [2.0, -1.75, 0.5, 2.25]
+    )
 
 
 def test_the_factor_comes_before_what_is_taken_off():
@@ -64,7 +70,9 @@ def test_the_odds_fall_by_e_to_the_penalty():
 
 def test_whole_numbers_are_taken_too():
     whole = np.array([3, -3, 1])
-    assert np.allclose(apply_penalties(whole, [0, 1], rep=2.0, pres=0.5), [1.0, -6.5, 1.0])
+    assert np.allclose(
+        apply_penalties(whole, [0, 1], rep=2.0, pres=0.5), [1.0, -6.5, 1.0]
+    )
 
 
 def test_the_scores_are_left_as_they_were():

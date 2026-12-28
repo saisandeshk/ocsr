@@ -10,7 +10,8 @@ class Store:
     def __init__(self):
         """An empty store."""
         self.values: dict[Hashable, object] = {}
-        self.before: list[tuple] = []  # (key, its value before the change), for all changes since the outermost start
+        # (key, its value before the change), for all changes since the outermost start
+        self.before: list[tuple] = []
         self.depth = 0
 
     def read(self, key: Hashable) -> object:
@@ -31,7 +32,8 @@ class Store:
 
     @contextmanager
     def transaction(self) -> Iterator[None]:
-        """`with store.transaction():` keeps all changes of the block, or none if an error leaves it."""
+        """`with store.transaction():` keeps all changes of the block,
+        or none if an error leaves it."""
         start = len(self.before)
         self.depth += 1
         try:

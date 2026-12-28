@@ -2,7 +2,8 @@ import hashlib
 
 
 def arm(visitor: str, experiment: str, traffic: float) -> str | None:
-    """"control" or "treatment" for a visitor who is part of the experiment, or else None."""
+    """"control" or "treatment" for a visitor who is part
+    of the experiment, or else None."""
     ...
 
 

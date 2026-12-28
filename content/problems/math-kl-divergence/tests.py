@@ -34,7 +34,10 @@ def test_never_negative_and_zero_for_the_same():
     rng = np.random.default_rng(1)
     for p in rng.dirichlet(np.ones(7), size=100):
         nearly = p * (1 + 1e-15 * rng.normal(size=7))
-        assert 0 <= kl_divergence(p, p.copy()) < 1e-12 and 0 <= kl_divergence(p, nearly) < 1e-12
+        assert (
+            0 <= kl_divergence(p, p.copy()) < 1e-12
+            and 0 <= kl_divergence(p, nearly) < 1e-12
+        )
 
 
 def test_what_one_side_calls_impossible():

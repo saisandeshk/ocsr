@@ -10,22 +10,39 @@ hop, run_hops = _module.hop, _module.run_hops
 
 def test_one_look_by_hand():
     # Scores ln 3 and 0: three quarters and one quarter.
-    u, p = hop(np.array([1.0, 0.0]), np.array([[math.log(3), 5.0], [0.0, 7.0]]), np.array([[4.0, 0.0], [0.0, 8.0]]))
+    u, p = hop(
+        np.array([1.0, 0.0]),
+        np.array([[math.log(3), 5.0], [0.0, 7.0]]),
+        np.array([[4.0, 0.0], [0.0, 8.0]]),
+    )
     assert np.allclose(p, [0.75, 0.25]) and np.allclose(u, [4, 2])
 
 
 def test_more_sentences_than_numbers_in_the_state():
     rng = np.random.default_rng(0)
-    u, keys, values = rng.normal(size=3), rng.normal(size=(7, 3)), rng.normal(size=(7, 3))
+    u, keys, values = (
+        rng.normal(size=3),
+        rng.normal(size=(7, 3)),
+        rng.normal(size=(7, 3)),
+    )
     e = [math.exp(sum(k * x for k, x in zip(row, u))) for row in keys]
-    want = [u[d] + sum(e[i] / sum(e) * values[i, d] for i in range(7)) for d in range(3)]
+    want = [
+        u[d] + sum(e[i] / sum(e) * values[i, d] for i in range(7)) for d in range(3)
+    ]
     got, p = hop(u, keys, values)
-    assert np.allclose(got, want) and np.allclose(p, np.array(e) / sum(e)) and p.shape == (7,)
+    assert (
+        np.allclose(got, want)
+        and np.allclose(p, np.array(e) / sum(e))
+        and p.shape == (7,)
+    )
 
 
 def test_each_hop_asks_with_the_state_of_the_last_one():
     rng = np.random.default_rng(1)
-    u, memory = rng.normal(size=4), [(rng.normal(size=(5, 4)), rng.normal(size=(5, 4))) for _ in range(3)]
+    u, memory = (
+        rng.normal(size=4),
+        [(rng.normal(size=(5, 4)), rng.normal(size=(5, 4))) for _ in range(3)],
+    )
     want, rows = u, []
     for keys, values in memory:
         want, p = hop(want, keys, values)
@@ -52,7 +69,9 @@ def test_the_question_is_kept():
 
 def test_large_scores_do_not_overflow():
     with np.errstate(over="raise", invalid="raise"):
-        u, p = hop(np.array([1000.0]), np.array([[2.0], [1.0]]), np.array([[5.0], [7.0]]))
+        u, p = hop(
+            np.array([1000.0]), np.array([[2.0], [1.0]]), np.array([[5.0], [7.0]])
+        )
     assert np.allclose(p, [1, 0]) and np.allclose(u, 1005)
 
 

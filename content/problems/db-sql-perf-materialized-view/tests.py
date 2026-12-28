@@ -20,16 +20,26 @@ def test_the_totals_are_stored_in_a_table(sql):
 
 
 def test_a_new_sale_adds_itself(sql):
-    assert after(sql, "INSERT INTO sales VALUES (20, 'Center', 50)") == [("Center", 3, 1800), ("Harbor", 3, 2000)]
+    assert after(sql, "INSERT INTO sales VALUES (20, 'Center', 50)") == [
+        ("Center", 3, 1800),
+        ("Harbor", 3, 2000),
+    ]
 
 
 def test_a_new_shop_gets_a_row(sql):
-    got = after(sql, "INSERT INTO sales VALUES (20, 'Airport', 70)", "INSERT INTO sales VALUES (21, 'Airport', 30)")
+    got = after(
+        sql,
+        "INSERT INTO sales VALUES (20, 'Airport', 70)",
+        "INSERT INTO sales VALUES (21, 'Airport', 30)",
+    )
     assert got == [("Airport", 2, 100), ("Center", 2, 1750), ("Harbor", 3, 2000)]
 
 
 def test_many_rows_in_one_statement_all_count(sql):
-    got = after(sql, "INSERT INTO sales VALUES (20, 'Center', 1), (21, 'Harbor', 2), (22, 'Center', 3), (23, 'Kiosk', 4)")
+    got = after(
+        sql,
+        "INSERT INTO sales VALUES (20, 'Center', 1), (21, 'Harbor', 2), (22, 'Center', 3), (23, 'Kiosk', 4)",
+    )
     assert got == [("Center", 4, 1754), ("Harbor", 4, 2002), ("Kiosk", 1, 4)]
 
 

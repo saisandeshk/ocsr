@@ -13,7 +13,9 @@ def simplify(expr: Expr) -> Expr:
         return a + b if op == "+" else a - b if op == "-" else a * b
     if op == "-" and a == b or op == "*" and (a == 0 or b == 0):
         return 0
-    same = 1 if op == "*" else 0  # what may stand on one side without changing the other
+    same = (
+        1 if op == "*" else 0
+    )  # what may stand on one side without changing the other
     if b == same:
         return a
     if a == same and op != "-":

@@ -13,13 +13,21 @@ def replay(program, result, *inputs):
 
 
 def test_two_steps_are_written_down():
-    assert trace(lambda a, b: (a + b) * a, 2, 3) == ([("v0", "add", "x0", "x1"), ("v1", "mul", "v0", "x0")], "v1")
+    assert trace(lambda a, b: (a + b) * a, 2, 3) == (
+        [("v0", "add", "x0", "x1"), ("v1", "mul", "v0", "x0")],
+        "v1",
+    )
 
 
 def test_plain_numbers_stand_on_either_side():
     program, result = trace(lambda x: 3 * x + 5, 2)
-    assert program == [("v0", "mul", 3, "x0"), ("v1", "add", "v0", 5)] and result == "v1"
-    assert trace(lambda x: 1 + x * 4, 2)[0] == [("v0", "mul", "x0", 4), ("v1", "add", 1, "v0")]
+    assert (
+        program == [("v0", "mul", 3, "x0"), ("v1", "add", "v0", 5)] and result == "v1"
+    )
+    assert trace(lambda x: 1 + x * 4, 2)[0] == [
+        ("v0", "mul", "x0", 4),
+        ("v1", "add", 1, "v0"),
+    ]
 
 
 def test_the_values_are_computed_on_the_way():
@@ -42,7 +50,11 @@ def test_a_comparison_is_a_plain_answer_and_leaves_no_line():
         return a + b
 
     program, _ = trace(f, 2, 3)
-    assert answers == [False, True, True] and all(type(x) is bool for x in answers) and len(program) == 1
+    assert (
+        answers == [False, True, True]
+        and all(type(x) is bool for x in answers)
+        and len(program) == 1
+    )
 
 
 def test_a_loop_is_written_down_round_by_round():
@@ -57,7 +69,10 @@ def test_a_loop_is_written_down_round_by_round():
 
 
 def test_an_input_or_a_constant_can_be_the_result():
-    assert trace(lambda a, b: b, 1, 2) == ([], "x1") and trace(lambda a: 42, 1) == ([], 42)
+    assert trace(lambda a, b: b, 1, 2) == ([], "x1") and trace(lambda a: 42, 1) == (
+        [],
+        42,
+    )
 
 
 def test_every_recording_begins_with_an_empty_program():
@@ -75,4 +90,7 @@ def test_the_other_branch_is_found():
 
 
 def test_a_function_without_branches_never_differs():
-    assert differs(lambda a, b: a * a + b * 3, (1, 1), [(i, 7 + -i) for i in range(6)]) == []
+    assert (
+        differs(lambda a, b: a * a + b * 3, (1, 1), [(i, 7 + -i) for i in range(6)])
+        == []
+    )

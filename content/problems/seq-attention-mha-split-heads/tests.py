@@ -7,13 +7,22 @@ import pytest
 from _load import load_solution
 
 _module = load_solution(__file__)
-split_heads, multi_head_attention_per_head = _module.split_heads, _module.multi_head_attention_per_head
-attention = load_solution("seq-attention-scaled-dot-product").scaled_dot_product_attention
+split_heads, multi_head_attention_per_head = (
+    _module.split_heads,
+    _module.multi_head_attention_per_head,
+)
+attention = load_solution(
+    "seq-attention-scaled-dot-product"
+).scaled_dot_product_attention
 
 
 def _random(seed=0):
     rng = np.random.default_rng(seed)
-    return rng.normal(size=(2, 3, 12)), rng.normal(size=(2, 5, 12)), rng.normal(size=(2, 5, 12))
+    return (
+        rng.normal(size=(2, 3, 12)),
+        rng.normal(size=(2, 5, 12)),
+        rng.normal(size=(2, 5, 12)),
+    )
 
 
 def test_one_position_is_cut_into_neighbors():
@@ -76,7 +85,9 @@ def test_a_mask_can_differ_between_texts():
 
 def test_there_is_no_loop_over_the_heads():
     tree = ast.parse(inspect.getsource(split_heads))
-    assert not any(isinstance(n, (ast.For, ast.While, ast.ListComp)) for n in ast.walk(tree)), "cut all at once"
+    assert not any(
+        isinstance(n, (ast.For, ast.While, ast.ListComp)) for n in ast.walk(tree)
+    ), "cut all at once"
 
 
 def test_the_array_stays_as_it_was():

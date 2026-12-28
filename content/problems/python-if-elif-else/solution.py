@@ -17,4 +17,7 @@ def cliff_tax(income: float, brackets: Brackets) -> float:
 def tax(income: float, brackets: Brackets) -> float:
     """The tax if each rate holds only for what lies in its bracket."""
     ends = [above for above, _ in brackets[1:]] + [float("inf")]
-    return sum(rate * max(min(income, end) - above, 0) for (above, rate), end in zip(brackets, ends))
+    return sum(
+        rate * max(min(income, end) - above, 0)
+        for (above, rate), end in zip(brackets, ends)
+    )

@@ -15,7 +15,8 @@ def _data(N=200, d=5, seed=0):
 
 
 def test_the_first_step_by_hand():
-    # All predictions are 1/2, so the errors are -1/2, 1/2, -1/2 and b gets a third of 1/2.
+    # All predictions are 1/2, so the errors are -1/2,
+    # 1/2, -1/2 and b gets a third of 1/2.
     X, y = np.array([[2.0, 0.0], [0.0, 1.0], [4.0, 1.0]]), np.array([1, 0, 1])
     w, b = train_linear_probe(X, y, steps=1, lr=3.0, l2=0.7)
     assert np.allclose(w, [3, 0]) and np.isclose(b, 0.5)
@@ -23,7 +24,8 @@ def test_the_first_step_by_hand():
 
 
 def test_the_second_step_by_hand():
-    # After one step w = 1/2 and b = 0. The scores are 1/2 and -1/2, so p - y = -+sigmoid(-1/2).
+    # After one step w = 1/2 and b = 0.
+    # The scores are 1/2 and -1/2, so p - y = -+sigmoid(-1/2).
     X, y = np.array([[1.0], [-1.0]]), np.array([1, 0])
     w, b = train_linear_probe(X, y, steps=2, lr=1.0, l2=0.1)
     assert np.allclose(w, 0.5 + 1 / (1 + np.exp(0.5)) - 0.1 * 0.5) and np.isclose(b, 0)
@@ -67,7 +69,8 @@ def test_a_score_of_zero_means_zero():
 
 
 def test_random_marks_are_learned_by_heart_and_worth_nothing():
-    # 40 examples with 60 numbers each: the training score is perfect, the honest one is near a coin.
+    # 40 examples with 60 numbers each: the training score is perfect,
+    # the honest one is near a coin.
     rng = np.random.default_rng(3)
     X, y = rng.normal(size=(440, 60)), rng.integers(0, 2, size=440)
     w, b = train_linear_probe(X[:40], y[:40], steps=300, lr=0.5, l2=0.0)
@@ -78,7 +81,9 @@ def test_random_marks_are_learned_by_heart_and_worth_nothing():
 def test_the_layer_that_knows_it():
     X, y = _data(N=300, seed=4)
     noise = np.random.default_rng(5).normal(size=X.shape)
-    got = probe_layers(np.stack([noise, X + noise, X]), y, 200, steps=300, lr=1.0, l2=0.0)
+    got = probe_layers(
+        np.stack([noise, X + noise, X]), y, 200, steps=300, lr=1.0, l2=0.0
+    )
     assert got.shape == (3,)
     assert got[0] < 0.65 < got[1] < 0.9 < got[2]
 

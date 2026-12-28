@@ -6,11 +6,14 @@ learn_weights = load_solution("rl-linear-approx").learn_weights
 
 
 def frequencies(order: int, dims: int) -> np.ndarray:
-    """All combinations of dims whole numbers from 0 to order, (K, dims), the last column changing fastest."""
+    """All combinations of dims whole numbers from 0 to order, (K, dims),
+    the last column changing fastest."""
     ...
 
 
-def wave_features(states: np.ndarray, low: np.ndarray, high: np.ndarray, order: int) -> np.ndarray:
+def wave_features(
+    states: np.ndarray, low: np.ndarray, high: np.ndarray, order: int
+) -> np.ndarray:
     """The cosine waves of all states, (N, K). states: (N, D), low and high: (D,)."""
     ...
 
@@ -18,8 +21,13 @@ def wave_features(states: np.ndarray, low: np.ndarray, high: np.ndarray, order: 
 # Ready to use:
 
 
-def strolls(games: int, rng: np.random.Generator) -> list[tuple[int, float, int | None]]:
-    """The steps (s, r, t) of walks over the places 0 to 49, with jumps of 1 to 5. Each step costs 0.01."""
+def strolls(
+    games: int, rng: np.random.Generator
+) -> list[tuple[int, float, int | None]]:
+    """The steps (s, r, t) of walks over the places 0 to 49, with jumps of 1 to 5.
+
+    Each step costs 0.01.
+    """
     steps = []
     for _ in range(games):
         s = int(rng.integers(50))

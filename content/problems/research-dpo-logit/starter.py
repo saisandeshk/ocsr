@@ -7,5 +7,6 @@ def longer_wins(pairs: list[dict]) -> float | None:
 
 
 def balanced(pairs: list[dict], width: int) -> list[dict]:
-    """The pairs that stay if longer and shorter answers have to win equally often at every difference in length."""
+    """The pairs that stay if longer and shorter answers have to win equally often
+    at every difference in length."""
     ...

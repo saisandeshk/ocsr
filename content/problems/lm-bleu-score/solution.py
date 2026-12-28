@@ -3,7 +3,8 @@ from collections import Counter
 
 
 def matches(candidate: list[str], reference: list[str], n: int) -> tuple[int, int]:
-    """How many pieces of n words of the candidate stand in the reference too, and how many it has."""
+    """How many pieces of n words of the candidate stand in the reference too,
+    and how many it has."""
     ours, theirs = pieces(candidate, n), pieces(reference, n)
     return (ours & theirs).total(), ours.total()
 
@@ -12,7 +13,9 @@ def pieces(words: list[str], n: int) -> Counter:
     return Counter(tuple(words[i : i + n]) for i in range(len(words) - n + 1))
 
 
-def bleu(candidates: list[list[str]], references: list[list[str]], max_n: int = 4) -> float:
+def bleu(
+    candidates: list[list[str]], references: list[list[str]], max_n: int = 4
+) -> float:
     """The BLEU score of a collection of sentences, each with one reference."""
     logs = 0.0
     for n in range(1, max_n + 1):

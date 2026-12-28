@@ -8,13 +8,19 @@ dilated_conv2d, receptive_field = mod.dilated_conv2d, mod.receptive_field
 
 def test_the_pixels_lie_apart():
     image = np.arange(9.0).reshape(3, 3)
-    assert np.allclose(dilated_conv2d(image, np.array([[1.0, 10.0], [100.0, 1000.0]]), 2), [[0 + 20 + 600 + 8000]])
+    assert np.allclose(
+        dilated_conv2d(image, np.array([[1.0, 10.0], [100.0, 1000.0]]), 2),
+        [[0 + 20 + 600 + 8000]],
+    )
 
 
 def test_without_gaps_it_is_the_ordinary_convolution():
     rng = np.random.default_rng(0)
     image, kernel = rng.normal(size=(6, 7)), rng.normal(size=(3, 2))
-    want = [[(image[i : i + 3, j : j + 2] * kernel).sum() for j in range(6)] for i in range(4)]
+    want = [
+        [(image[i : i + 3, j : j + 2] * kernel).sum() for j in range(6)]
+        for i in range(4)
+    ]
     assert np.allclose(dilated_conv2d(image, kernel), want)
 
 
@@ -25,7 +31,9 @@ def test_a_filter_full_of_zeros_between_does_the_same():
         wide = np.zeros((2 * r + 1, 3 * r + 1))
         wide[::r, ::r] = kernel
         got = dilated_conv2d(image, kernel, r)
-        assert got.shape == (12 - 2 * r, 11 - 3 * r) and np.allclose(got, dilated_conv2d(image, wide, 1))
+        assert got.shape == (12 - 2 * r, 11 - 3 * r) and np.allclose(
+            got, dilated_conv2d(image, wide, 1)
+        )
 
 
 def test_the_size_of_the_view():

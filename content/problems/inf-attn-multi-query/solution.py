@@ -16,7 +16,8 @@ def multi_query_attention(
 ) -> np.ndarray:
     """Attention in which all heads look into the same keys and values.
 
-    X: (T, D). W_Q: (D, H * d). W_K, W_V: (D, d). W_O: (H * d, D). mask: (T, T), 0 where a query may not look.
+    X: (T, D). W_Q: (D, H * d). W_K, W_V: (D, d). W_O: (H * d, D).
+    mask: (T, T), 0 where a query may not look.
     Returns (T, D).
     """
     T, d = len(X), W_K.shape[1]

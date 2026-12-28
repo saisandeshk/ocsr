@@ -38,7 +38,9 @@ def test_shapes_that_do_not_fit():
 def test_whole_numbers_stay_whole():
     got = matmul_from_scratch(np.array([[2, 0], [1, 1]]), np.array([[1, 5], [0, 3]]))
     assert np.issubdtype(got.dtype, np.integer)
-    mixed = matmul_from_scratch(np.array([[2, 0], [1, 1]]), np.array([[0.5, 1], [0, 1]]))
+    mixed = matmul_from_scratch(
+        np.array([[2, 0], [1, 1]]), np.array([[0.5, 1], [0, 1]])
+    )
     assert np.allclose(mixed, [[1, 2], [0.5, 2]])
 
 

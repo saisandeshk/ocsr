@@ -3,7 +3,11 @@ from math import isclose, sqrt
 from _load import load_solution
 
 _module = load_solution(__file__)
-warmup, cosine, both = _module.linear_warmup_lr, _module.cosine_decay_lr, _module.warmup_cosine_lr
+warmup, cosine, both = (
+    _module.linear_warmup_lr,
+    _module.cosine_decay_lr,
+    _module.warmup_cosine_lr,
+)
 
 
 def test_the_way_up_is_a_straight_line():
@@ -22,7 +26,8 @@ def test_the_wave_has_its_ends_and_its_middle_in_the_right_places():
 
 
 def test_a_quarter_of_the_way_down():
-    # cos(45 degrees) is half the root of 2: slower at first than a straight line, which would be at 0.75.
+    # cos(45 degrees) is half the root of 2: slower at first than a straight line,
+    # which would be at 0.75.
     assert isclose(cosine(1, 4, 1.0), 0.5 + sqrt(2) / 4)
 
 
@@ -48,4 +53,6 @@ def test_it_only_rises_before_the_top_and_only_falls_after_it():
 
 
 def test_without_a_warmup_the_decay_begins_at_once():
-    assert [both(s, 0, 8, 2.0, 0.5) for s in range(9)] == [cosine(s, 8, 2.0, 0.5) for s in range(9)]
+    assert [both(s, 0, 8, 2.0, 0.5) for s in range(9)] == [
+        cosine(s, 8, 2.0, 0.5) for s in range(9)
+    ]

@@ -61,4 +61,8 @@ def test_a_column_of_chance_explains_nothing():
 def test_nothing_that_was_passed_in_is_changed():
     c, y, fold = CITY.copy(), Y.copy(), np.array([0, 0, 0, 1, 1, 1])
     encode_training(c, y, fold, 1.0)
-    assert np.array_equal(c, CITY) and np.array_equal(y, Y) and fold.tolist() == [0, 0, 0, 1, 1, 1]
+    assert (
+        np.array_equal(c, CITY)
+        and np.array_equal(y, Y)
+        and fold.tolist() == [0, 0, 0, 1, 1, 1]
+    )

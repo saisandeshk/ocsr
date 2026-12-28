@@ -42,7 +42,10 @@ def test_the_search_for_a_long_line_ends_at_the_first():
 
 
 def test_the_first_line_with_a_word():
-    assert first_with(LINES, "error") == "error: no such file" and first_with(LINES, "disk") == "error: disk full"
+    assert (
+        first_with(LINES, "error") == "error: no such file"
+        and first_with(LINES, "disk") == "error: disk full"
+    )
 
 
 def test_no_line_has_the_word():

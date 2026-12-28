@@ -17,13 +17,18 @@ def test_the_piece_has_the_proportions_of_the_image():
 
 
 def test_what_sticks_out_is_cut_off():
-    assert cutmix_box(8, 8, 0.75, 0, 0) == (0, 2, 0, 2) and cutmix_box(8, 8, 0.75, 7, 4) == (5, 8, 2, 6)
+    assert cutmix_box(8, 8, 0.75, 0, 0) == (0, 2, 0, 2) and cutmix_box(
+        8, 8, 0.75, 7, 4
+    ) == (5, 8, 2, 6)
 
 
 def test_the_two_ends_of_lambda():
     y1, y2, x1, x2 = cutmix_box(8, 8, 1.0, 3, 3)
     assert y1 == y2 and x1 == x2 and adjusted_lambda((y1, y2, x1, x2), 8, 8) == 1.0
-    assert cutmix_box(8, 8, 0.0, 4, 4) == (0, 8, 0, 8) and adjusted_lambda((0, 8, 0, 8), 8, 8) == 0.0
+    assert (
+        cutmix_box(8, 8, 0.0, 4, 4) == (0, 8, 0, 8)
+        and adjusted_lambda((0, 8, 0, 8), 8, 8) == 0.0
+    )
 
 
 def test_the_numbers_are_plain_whole_numbers():
@@ -41,14 +46,20 @@ def test_only_the_piece_comes_from_the_other_image():
 def test_a_color_image():
     a, b = np.zeros((4, 4, 3)), np.ones((4, 4, 3))
     got = cutmix(a, b, (0, 2, 0, 1))
-    assert got.sum() == 6 and got[1, 0].tolist() == [1, 1, 1] and got[0, 1].tolist() == [0, 0, 0]
+    assert (
+        got.sum() == 6
+        and got[1, 0].tolist() == [1, 1, 1]
+        and got[0, 1].tolist() == [0, 0, 0]
+    )
 
 
 def test_the_label_says_what_is_really_there():
     rng = np.random.default_rng(0)
     a, b = np.zeros((13, 17)), np.ones((13, 17))
     for _ in range(200):
-        box = cutmix_box(13, 17, rng.random(), int(rng.integers(13)), int(rng.integers(17)))
+        box = cutmix_box(
+            13, 17, rng.random(), int(rng.integers(13)), int(rng.integers(17))
+        )
         assert np.isclose(adjusted_lambda(box, 13, 17), 1 - cutmix(a, b, box).mean())
 
 

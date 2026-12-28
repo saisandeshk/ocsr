@@ -6,7 +6,8 @@ memory_through_step = load_solution(__file__).memory_through_step
 
 
 def test_one_unit_on_one_gpu():
-    # 160 bytes of state, 20 of weights, 7 of activations, and in the backward pass 20 of gradients.
+    # 160 bytes of state, 20 of weights, 7 of activations,
+    # and in the backward pass 20 of gradients.
     assert memory_through_step([10], [7], 1) == [187, 207]
 
 
@@ -21,7 +22,9 @@ def test_a_shard_is_rounded_up_for_each_unit():
 
 def test_activations_pile_up_and_go_away_again():
     got = memory_through_step([1, 1, 1], [100, 20, 3], 1)
-    assert got == [48 + 2 + a for a in (100, 120, 123)] + [48 + 4 + a for a in (123, 120, 100)]
+    assert got == [48 + 2 + a for a in (100, 120, 123)] + [
+        48 + 4 + a for a in (123, 120, 100)
+    ]
 
 
 def test_units_of_different_sizes():
@@ -40,7 +43,10 @@ def test_a_ledger_of_what_comes_and_goes():
     rng = random.Random(0)
     for _ in range(100):
         n, world = rng.randint(1, 7), rng.randint(1, 9)
-        units, acts = [rng.randint(1, 50) for _ in range(n)], [rng.randint(0, 99) for _ in range(n)]
+        units, acts = (
+            [rng.randint(1, 50) for _ in range(n)],
+            [rng.randint(0, 99) for _ in range(n)],
+        )
         held, seen = sum(16 * -(-u // world) for u in units), []
         for u, a in zip(units, acts):
             held += 2 * u + a

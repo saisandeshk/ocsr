@@ -12,7 +12,8 @@ def _case(*batch, d=3, h=5, seed=0):
 
 
 def test_one_word_by_hand():
-    # The gates are SiLU of log 3 and of -log 3: 3/4 and 1/4 of the input. The values are 4 and 8.
+    # The gates are SiLU of log 3 and of -log 3: 3/4 and 1/4 of the input.
+    # The values are 4 and 8.
     x = np.array([[1.0]])
     gate, up = np.array([[np.log(3)], [-np.log(3)]]), np.array([[4.0], [8.0]])
     got = swiglu_ffn(x, gate, up, np.array([[1.0, 1.0]]))
@@ -24,7 +25,8 @@ def test_the_length_of_the_vectors_stays():
 
 
 def test_only_the_gate_goes_through_the_silu():
-    # SiLU(a) - SiLU(-a) is a. So turning the sign of the gate's matrix leaves a plain product.
+    # SiLU(a) - SiLU(-a) is a. So turning the sign of the gate's matrix leaves
+    # a plain product.
     x, gate, up, down = _case(4, seed=1)
     difference = swiglu_ffn(x, gate, up, down) - swiglu_ffn(x, -gate, up, down)
     assert np.allclose(difference, ((x @ gate.T) * (x @ up.T)) @ down.T)
@@ -32,8 +34,12 @@ def test_only_the_gate_goes_through_the_silu():
 
 def test_the_values_pass_in_proportion():
     x, gate, up, down = _case(4, seed=2)
-    assert np.allclose(swiglu_ffn(x, gate, 3 * up, down), 3 * swiglu_ffn(x, gate, up, down))
-    assert not np.allclose(swiglu_ffn(x, 3 * gate, up, down), 3 * swiglu_ffn(x, gate, up, down))
+    assert np.allclose(
+        swiglu_ffn(x, gate, 3 * up, down), 3 * swiglu_ffn(x, gate, up, down)
+    )
+    assert not np.allclose(
+        swiglu_ffn(x, 3 * gate, up, down), 3 * swiglu_ffn(x, gate, up, down)
+    )
 
 
 def test_every_word_is_computed_alone():

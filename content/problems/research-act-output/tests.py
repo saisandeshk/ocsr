@@ -6,7 +6,10 @@ think = load_solution(__file__).think
 
 
 def script(answers, halts, calls=None):
-    """A step that plays back given answers and halting numbers. The state counts the steps."""
+    """A step that plays back given answers and halting numbers.
+
+    The state counts the steps.
+    """
 
     def step(state):
         if calls is not None:
@@ -25,8 +28,15 @@ def test_a_sure_network_answers_at_once():
 def test_the_last_answer_gets_what_is_left():
     # Weights 0.1, 0.5 and 1 - 0.6 = 0.4, although the last number is 0.9.
     calls = []
-    answer, n, cost = think(0, script([10.0, 20.0, 30.0, 99.0], [0.1, 0.5, 0.9, 1.0], calls))
-    assert np.isclose(answer, 1 + 10 + 12) and n == 3 and type(n) is int and np.isclose(cost, 3.4)
+    answer, n, cost = think(
+        0, script([10.0, 20.0, 30.0, 99.0], [0.1, 0.5, 0.9, 1.0], calls)
+    )
+    assert (
+        np.isclose(answer, 1 + 10 + 12)
+        and n == 3
+        and type(n) is int
+        and np.isclose(cost, 3.4)
+    )
     assert calls == [0, 1, 2]
 
 
@@ -49,7 +59,12 @@ def test_the_limit_ends_what_never_wants_to_stop():
     calls = []
     answer, n, cost = think(0, script(list(range(50)), [0.1] * 50, calls), limit=4)
     # Weights 0.1, 0.1, 0.1 and 0.7 for the answers 0, 1, 2 and 3.
-    assert n == 4 and np.isclose(answer, 0.3 + 2.1) and np.isclose(cost, 4.7) and len(calls) == 4
+    assert (
+        n == 4
+        and np.isclose(answer, 0.3 + 2.1)
+        and np.isclose(cost, 4.7)
+        and len(calls) == 4
+    )
     assert think(0, script([3.0], [0.0]), limit=1) == (3.0, 1, 2.0)
 
 

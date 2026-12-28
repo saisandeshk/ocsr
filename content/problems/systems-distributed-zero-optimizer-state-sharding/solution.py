@@ -21,7 +21,8 @@ def zero_step(
 ) -> tuple[np.ndarray, list[State]]:
     """One step in which each GPU updates only its own slice of the weights.
 
-    weights: (D,). grads: (N, D), a row for each GPU. states: for each GPU its slice of m and of v. t: from 1.
+    weights: (D,). grads: (N, D), a row for each GPU.
+    states: for each GPU its slice of m and of v. t: from 1.
     Returns the new weights, (D,), and the new states.
     """
     slices, new_states = [], []

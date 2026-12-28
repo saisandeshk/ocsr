@@ -3,14 +3,24 @@ import hashlib
 from _load import load_solution
 
 _module = load_solution(__file__)
-build_audit_log, chain_hashes, first_broken = _module.build_audit_log, _module.chain_hashes, _module.first_broken
+build_audit_log, chain_hashes, first_broken = (
+    _module.build_audit_log,
+    _module.chain_hashes,
+    _module.first_broken,
+)
 
 LINES = ["[1] a: x", "[2] a: y", "[3] b: z", "[4] b: ü"]
 
 
 def test_the_form_of_a_line():
-    actions = [("10:00", "agent-1", "read report.csv"), ("10:01", "agent-2", "note: half done")]
-    assert build_audit_log(actions) == ["[10:00] agent-1: read report.csv", "[10:01] agent-2: note: half done"]
+    actions = [
+        ("10:00", "agent-1", "read report.csv"),
+        ("10:01", "agent-2", "note: half done"),
+    ]
+    assert build_audit_log(actions) == [
+        "[10:00] agent-1: read report.csv",
+        "[10:01] agent-2: note: half done",
+    ]
     assert build_audit_log([]) == []
 
 
@@ -45,7 +55,10 @@ def test_equal_lines_have_different_hashes():
 
 
 def test_a_change_reaches_all_later_hashes():
-    before, after = chain_hashes(LINES), chain_hashes([LINES[0], "[2] a: Y", *LINES[2:]])
+    before, after = (
+        chain_hashes(LINES),
+        chain_hashes([LINES[0], "[2] a: Y", *LINES[2:]]),
+    )
     assert [a == b for a, b in zip(before, after)] == [True, False, False, False]
 
 

@@ -12,14 +12,18 @@ def some_picture(seed, shape):
 
 def test_no_turn_changes_nothing():
     img = some_picture(0, (5, 8))
-    assert np.array_equal(rotate_nearest(img, 0), img) and np.array_equal(rotate_forward(img, 0), img)
+    assert np.array_equal(rotate_nearest(img, 0), img) and np.array_equal(
+        rotate_forward(img, 0), img
+    )
     assert np.array_equal(rotate_nearest(img, 360), img)
 
 
 def test_a_quarter_turn_goes_counterclockwise():
     img = np.array([[0, 0, 0], [0, 0, 7], [0, 0, 0]])
     want = np.array([[0, 7, 0], [0, 0, 0], [0, 0, 0]])
-    assert np.array_equal(rotate_nearest(img, 90), want) and np.array_equal(rotate_forward(img, 90), want)
+    assert np.array_equal(rotate_nearest(img, 90), want) and np.array_equal(
+        rotate_forward(img, 90), want
+    )
 
 
 def test_quarter_turns_agree_with_numpy():
@@ -67,5 +71,10 @@ def test_the_forward_way_puts_pixels_where_they_land():
 def test_corners_get_lost_and_the_type_stays():
     img = np.full((9, 9), 200, dtype=np.uint8)
     got = rotate_nearest(img, 45)
-    assert got.dtype == np.uint8 and got.shape == (9, 9) and got[0, 0] == 0 and got[4, 4] == 200
+    assert (
+        got.dtype == np.uint8
+        and got.shape == (9, 9)
+        and got[0, 0] == 0
+        and got[4, 4] == 200
+    )
     assert rotate_forward(img, 45).dtype == np.uint8 and np.all(img == 200)

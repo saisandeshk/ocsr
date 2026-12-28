@@ -24,7 +24,13 @@ def test_a_rare_class_is_in_every_part():
     labels[[3, 4, 5, 6, 7, 8, 9, 10]] = 1
     for seed in range(20):
         folds = stratified_folds(labels, 5, seed=seed)
-        assert sorted(np.bincount(folds[labels == 1], minlength=5).tolist()) == [1, 1, 2, 2, 2]
+        assert sorted(np.bincount(folds[labels == 1], minlength=5).tolist()) == [
+            1,
+            1,
+            2,
+            2,
+            2,
+        ]
 
 
 def test_every_class_is_spread_evenly():

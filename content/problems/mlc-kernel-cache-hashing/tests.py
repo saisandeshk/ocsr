@@ -20,7 +20,9 @@ class Compiler:
         inputs = sorted({x for _, _, *args in lines for x in args} - made)
 
         def kernel(*arrays):
-            assert len(arrays) == len(inputs), "the kernel gets the arrays that its lines read, and no others"
+            assert len(arrays) == len(inputs), (
+                "the kernel gets the arrays that its lines read, and no others"
+            )
             values = dict(zip(inputs, arrays))
             for n, op, *args in lines:
                 values[n] = OPS[op](*(values[x] for x in args))
@@ -43,8 +45,14 @@ def test_other_names_need_no_other_kernel():
     compiler = Compiler()
     kernels = Kernels(compiler)
     a, b = np.array([5.0, 7.0]), np.array([1.0, 2.0])
-    assert kernels.run([("y", "sub", "a", "b")], {"a": a, "b": b}).tolist() == [4.0, 5.0]
-    assert kernels.run([("z", "sub", "u", "v")], {"v": a, "u": b}).tolist() == [-4.0, -5.0]
+    assert kernels.run([("y", "sub", "a", "b")], {"a": a, "b": b}).tolist() == [
+        4.0,
+        5.0,
+    ]
+    assert kernels.run([("z", "sub", "u", "v")], {"v": a, "u": b}).tolist() == [
+        -4.0,
+        -5.0,
+    ]
     assert len(compiler.asked) == 1
 
 
@@ -53,7 +61,8 @@ def test_the_arrays_go_to_the_right_places():
     kernels = Kernels(compiler)
     a, b = np.array([5.0]), np.array([1.0])
     inputs = {"a": a, "b": b}
-    # The same names, read in the other order: the same kernel with the arrays the other way around.
+    # The same names, read in the other order: the same kernel with the arrays
+    # the other way around.
     assert kernels.run([("y", "sub", "a", "b")], inputs).tolist() == [4.0]
     assert kernels.run([("y", "sub", "b", "a")], inputs).tolist() == [-4.0]
     assert len(compiler.asked) == 1
@@ -63,7 +72,13 @@ def test_another_shape_or_type_is_compiled_anew():
     compiler = Compiler()
     kernels = Kernels(compiler)
     program = [("y", "add", "a", "a")]
-    for x in (np.ones(3), np.ones(4), np.ones((3, 1)), np.ones(3, dtype=np.float32), np.zeros(3)):
+    for x in (
+        np.ones(3),
+        np.ones(4),
+        np.ones((3, 1)),
+        np.ones(3, dtype=np.float32),
+        np.zeros(3),
+    ):
         assert kernels.run(program, {"a": x}).shape == x.shape
     assert len(compiler.asked) == 4
     assert compiler.asked[1][1] == (((4,), np.dtype(float)),)
@@ -76,7 +91,11 @@ def test_programs_that_differ_are_kept_apart():
     chain = [("p", "mul", "a", "b"), ("y", "add", "p", "c")]
     other = [("p", "mul", "a", "b"), ("y", "add", "c", "p")]
     square = [("p", "mul", "a", "a"), ("y", "add", "p", "c")]
-    assert [kernels.run(p, inputs).tolist() for p in (chain, other, square)] == [[16.0], [16.0], [14.0]]
+    assert [kernels.run(p, inputs).tolist() for p in (chain, other, square)] == [
+        [16.0],
+        [16.0],
+        [14.0],
+    ]
     assert len(compiler.asked) == 3
 
 

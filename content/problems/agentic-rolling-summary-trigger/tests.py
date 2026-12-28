@@ -11,7 +11,10 @@ def test_nothing_is_folded_if_it_fits():
 
 
 def test_the_smallest_number_that_is_enough():
-    assert fold([100, 100, 100, 100], 350, 50) == 1 and fold([100, 100, 100, 100], 349, 50) == 2
+    assert (
+        fold([100, 100, 100, 100], 350, 50) == 1
+        and fold([100, 100, 100, 100], 349, 50) == 2
+    )
     assert fold([10, 10, 500, 10], 100, 50) == 3
 
 
@@ -34,7 +37,8 @@ def test_without_folding_the_old_part_costs_a_tenth():
 
 
 def test_a_step_with_folding_costs_everything():
-    # 300 tokens are too many. The summary, the second and the third are left if low allows it.
+    # 300 tokens are too many. The summary, the second and the third are left
+    # if low allows it.
     total, folds = cost([100, 100, 100], high=250, low=250, summary=50)
     assert total == pytest.approx(100 + 110 + 250) and folds == 1
 
@@ -52,7 +56,10 @@ def test_a_summary_is_folded_again():
 
 def test_more_distance_costs_less():
     costs = [cost([100] * 300, 3000, low, 100) for low in (2900, 2000, 1000)]
-    assert costs[0][0] > costs[1][0] > costs[2][0] and costs[0][1] > 100 > costs[1][1] > costs[2][1]
+    assert (
+        costs[0][0] > costs[1][0] > costs[2][0]
+        and costs[0][1] > 100 > costs[1][1] > costs[2][1]
+    )
 
 
 def test_the_list_that_is_passed_in_stays():

@@ -7,5 +7,6 @@ def covariance(X: np.ndarray) -> np.ndarray:
 
 
 def risk(C: np.ndarray, w: np.ndarray) -> float:
-    """The standard deviation of a mix with the weights w, (D,), of things with the covariance C, (D, D)."""
+    """The standard deviation of a mix with the weights w, (D,),
+    of things with the covariance C, (D, D)."""
     ...

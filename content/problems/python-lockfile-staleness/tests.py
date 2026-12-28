@@ -24,7 +24,18 @@ def test_a_zero_in_the_middle_counts():
 
 
 def test_marked_versions_come_before_the_real_one():
-    row = ["1.9", "2.0a1", "2.0a2", "2.0b1", "2.0b10", "2.0rc1", "2.0", "2.0.1", "2.1a1", "2.1"]
+    row = [
+        "1.9",
+        "2.0a1",
+        "2.0a2",
+        "2.0b1",
+        "2.0b10",
+        "2.0rc1",
+        "2.0",
+        "2.0.1",
+        "2.1a1",
+        "2.1",
+    ]
     mixed = row[:]
     random.Random(0).shuffle(mixed)
     assert sorted(mixed, key=key) == row
@@ -35,13 +46,21 @@ def test_a_mark_with_and_without_zeros_is_the_same():
 
 
 def test_a_lock_that_is_new_enough_is_fine():
-    assert outdated({"a": "1.9", "b": "2.0.0"}, {"a": "1.10", "b": "2", "c": "0.1"}) == []
+    assert (
+        outdated({"a": "1.9", "b": "2.0.0"}, {"a": "1.10", "b": "2", "c": "0.1"}) == []
+    )
 
 
 def test_missing_and_old_packages_are_named_in_order():
-    got = outdated({"zlib": "1.10", "attrs": "3.0", "mypy": "1.0"}, {"zlib": "1.9.9", "mypy": "1.0"})
+    got = outdated(
+        {"zlib": "1.10", "attrs": "3.0", "mypy": "1.0"},
+        {"zlib": "1.9.9", "mypy": "1.0"},
+    )
     assert got == ["attrs", "zlib"]
 
 
 def test_a_test_version_does_not_satisfy_the_real_one():
-    assert outdated({"a": "2.0"}, {"a": "2.0rc3"}) == ["a"] and outdated({"a": "2.0rc3"}, {"a": "2.0"}) == []
+    assert (
+        outdated({"a": "2.0"}, {"a": "2.0rc3"}) == ["a"]
+        and outdated({"a": "2.0rc3"}, {"a": "2.0"}) == []
+    )

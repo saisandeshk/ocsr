@@ -19,7 +19,15 @@ def one_layer(maps, kernel):
     C, H, W = maps.shape
     big = np.zeros((C, H + 2, W + 2))
     big[:, 1:-1, 1:-1] = maps
-    return np.array([[[max(0, (big[:, i : i + 3, j : j + 3] * k).sum()) for j in range(W)] for i in range(H)] for k in kernel])
+    return np.array(
+        [
+            [
+                [max(0, (big[:, i : i + 3, j : j + 3] * k).sum()) for j in range(W)]
+                for i in range(H)
+            ]
+            for k in kernel
+        ]
+    )
 
 
 def test_the_maps_of_all_layers_are_kept():
@@ -29,11 +37,16 @@ def test_the_maps_of_all_layers_are_kept():
 
 
 def test_each_layer_reads_everything_before_it():
-    x, kernels = np.random.default_rng(2).normal(size=(2, 4, 4)), some_kernels(2, [3, 1, 2], 3)
+    x, kernels = (
+        np.random.default_rng(2).normal(size=(2, 4, 4)),
+        some_kernels(2, [3, 1, 2], 3),
+    )
     out = dense_block(x, kernels)
     seen = 2
     for kernel in kernels:
-        assert np.allclose(out[seen : seen + len(kernel)], one_layer(out[:seen], kernel))
+        assert np.allclose(
+            out[seen : seen + len(kernel)], one_layer(out[:seen], kernel)
+        )
         seen += len(kernel)
 
 
@@ -49,8 +62,13 @@ def test_a_block_without_layers_changes_nothing():
 
 
 def test_two_blocks_in_a_row_are_one_longer_block():
-    x, kernels = np.random.default_rng(7).normal(size=(1, 4, 5)), some_kernels(1, [2, 2, 3], 8)
-    assert np.allclose(dense_block(dense_block(x, kernels[:1]), kernels[1:]), dense_block(x, kernels))
+    x, kernels = (
+        np.random.default_rng(7).normal(size=(1, 4, 5)),
+        some_kernels(1, [2, 2, 3], 8),
+    )
+    assert np.allclose(
+        dense_block(dense_block(x, kernels[:1]), kernels[1:]), dense_block(x, kernels)
+    )
 
 
 def test_counting_the_weights():

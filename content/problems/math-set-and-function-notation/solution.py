@@ -1,5 +1,6 @@
 def function_faults(pairs: list[tuple], domain: set) -> tuple[set, set]:
-    """The elements of the domain that have no output, and those that have several different ones."""
+    """The elements of the domain that have no output,
+    and those that have several different ones."""
     outputs = {x: set() for x in domain}
     for x, y in pairs:
         if x in outputs:
@@ -10,7 +11,10 @@ def function_faults(pairs: list[tuple], domain: set) -> tuple[set, set]:
 
 
 def undo(table: dict) -> dict:
-    """The dict from each output back to its input. A ValueError if two inputs share an output."""
+    """The dict from each output back to its input.
+
+    A ValueError if two inputs share an output.
+    """
     back = {y: x for x, y in table.items()}
     if len(back) < len(table):
         raise ValueError("two inputs share an output")

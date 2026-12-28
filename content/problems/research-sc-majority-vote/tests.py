@@ -51,9 +51,15 @@ def test_a_tie_counts_as_lost():
 
 
 def test_the_chance_agrees_with_trying_all_cases():
-    for right, wrong in ((0.4, [0.35, 0.25]), (0.3, [0.4, 0.2, 0.1]), (0.55, [0.05, 0.4])):
+    for right, wrong in (
+        (0.4, [0.35, 0.25]),
+        (0.3, [0.4, 0.2, 0.1]),
+        (0.55, [0.05, 0.4]),
+    ):
         for n in (2, 3, 4, 6):
-            assert chance_right(right, wrong, n) == pytest.approx(by_trying_all(right, wrong, n), abs=1e-9)
+            assert chance_right(right, wrong, n) == pytest.approx(
+                by_trying_all(right, wrong, n), abs=1e-9
+            )
 
 
 def test_a_model_without_mistakes_is_always_right():

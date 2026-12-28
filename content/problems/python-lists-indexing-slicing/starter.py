@@ -7,5 +7,8 @@ def split_end(items: Sequence, k: int) -> tuple[Sequence, Sequence]:
 
 
 def page(items: Sequence, number: int, size: int) -> Sequence:
-    """Page `number`, counted from 1, with `size` items on each page. Raises an IndexError if there is no such page."""
+    """Page `number`, counted from 1, with `size` items on each page.
+
+    Raises an IndexError if there is no such page.
+    """
     ...

@@ -3,8 +3,13 @@ from collections.abc import Callable
 import numpy as np
 
 
-def one_by_one(X: np.ndarray, y: np.ndarray, rate: Callable[[int], float]) -> np.ndarray:
-    """The weights after each example, (N, D), with one step per row. X: (N, D), y: (N,), rate(n) for n = 1, 2, …"""
+def one_by_one(
+    X: np.ndarray, y: np.ndarray, rate: Callable[[int], float]
+) -> np.ndarray:
+    """The weights after each example, (N, D), with one step per row.
+
+    X: (N, D), y: (N,), rate(n) for n = 1, 2, …
+    """
     w, path = np.zeros(X.shape[1]), []
     for n, (x, target) in enumerate(zip(X, y), start=1):
         w = w - rate(n) * (x @ w - target) * x

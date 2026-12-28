@@ -9,7 +9,12 @@ apply, difference = mod.apply, mod.difference
 
 def nested(rng, depth=3):
     """A random dictionary with dictionaries in it."""
-    kinds = [lambda: rng.randrange(3), lambda: rng.choice("ab"), lambda: [rng.randrange(2)], lambda: {}]
+    kinds = [
+        lambda: rng.randrange(3),
+        lambda: rng.choice("ab"),
+        lambda: [rng.randrange(2)],
+        lambda: {},
+    ]
     if depth:
         kinds += [lambda: nested(rng, depth - 1)] * 3
     return {key: rng.choice(kinds)() for key in rng.sample("uvwxyz", rng.randrange(5))}
@@ -27,15 +32,23 @@ def test_the_other_settings_inside_stay():
 
 
 def test_none_removes_a_key():
-    assert apply({"a": 1, "b": {"c": 2, "d": 3}}, {"a": None, "b": {"c": None}, "x": None}) == {"b": {"d": 3}}
+    assert apply(
+        {"a": 1, "b": {"c": 2, "d": 3}}, {"a": None, "b": {"c": None}, "x": None}
+    ) == {"b": {"d": 3}}
 
 
 def test_values_that_count_as_false_are_values():
-    assert apply({"a": 1, "b": 2, "c": 3}, {"a": 0, "b": "", "c": False}) == {"a": 0, "b": "", "c": False}
+    assert apply({"a": 1, "b": 2, "c": 3}, {"a": 0, "b": "", "c": False}) == {
+        "a": 0,
+        "b": "",
+        "c": False,
+    }
 
 
 def test_a_dictionary_in_the_place_of_a_value():
-    assert apply({"a": 5}, {"a": {"b": 1}}) == {"a": {"b": 1}} and apply({"a": {"b": 1}}, {"a": 5}) == {"a": 5}
+    assert apply({"a": 5}, {"a": {"b": 1}}) == {"a": {"b": 1}} and apply(
+        {"a": {"b": 1}}, {"a": 5}
+    ) == {"a": 5}
     assert apply({}, {"a": {"b": None, "c": {"d": None}}}) == {"a": {"c": {}}}
 
 
@@ -48,7 +61,9 @@ def test_the_difference_holds_only_what_has_changed():
     before = {"a": 1, "b": {"c": 2, "d": 3}, "e": {"f": 4}}
     after = {"a": 1, "b": {"c": 2, "d": 9}, "e": {"f": 4}, "g": 0}
     assert difference(before, after) == {"b": {"d": 9}, "g": 0}
-    assert difference(before, copy.deepcopy(before)) == {} and difference({"a": 1}, {}) == {"a": None}
+    assert difference(before, copy.deepcopy(before)) == {} and difference(
+        {"a": 1}, {}
+    ) == {"a": None}
 
 
 def test_before_plus_the_difference_is_after():
@@ -59,7 +74,10 @@ def test_before_plus_the_difference_is_after():
 
 
 def test_nothing_that_came_in_is_changed():
-    settings, patch = {"a": {"b": {"c": 1, "d": 2}}, "e": 1}, {"a": {"b": {"c": None, "x": 1}}, "e": None}
+    settings, patch = (
+        {"a": {"b": {"c": 1, "d": 2}}, "e": 1},
+        {"a": {"b": {"c": None, "x": 1}}, "e": None},
+    )
     after = {"a": {"b": {"c": 5}}}
     copies = copy.deepcopy((settings, patch, after))
     apply(settings, patch)

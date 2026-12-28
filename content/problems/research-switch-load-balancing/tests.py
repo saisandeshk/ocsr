@@ -6,7 +6,9 @@ rng = np.random.default_rng(0)
 
 
 def test_an_even_load_has_the_loss_one():
-    assert balance_loss(np.full((8, 4), 0.25), np.array([0, 1, 2, 3] * 2)) == pytest.approx(1.0)
+    assert balance_loss(
+        np.full((8, 4), 0.25), np.array([0, 1, 2, 3] * 2)
+    ) == pytest.approx(1.0)
 
 
 def test_one_expert_for_everything_costs_the_most():
@@ -20,7 +22,9 @@ def test_the_loss_joins_counts_and_probabilities():
     # Both words go to expert 0: 3 * (1.0 * 0.6)
     assert balance_loss(probs, np.array([0, 0])) == pytest.approx(1.8)
     # One each to 0 and 1, and none to 2
-    assert balance_loss(probs, np.array([0, 1])) == pytest.approx(3 * (0.5 * 0.6 + 0.5 * 0.3))
+    assert balance_loss(probs, np.array([0, 1])) == pytest.approx(
+        3 * (0.5 * 0.6 + 0.5 * 0.3)
+    )
 
 
 def test_the_busy_ones_go_down_and_the_idle_ones_up():
@@ -30,7 +34,9 @@ def test_the_busy_ones_go_down_and_the_idle_ones_up():
 
 def test_loads_that_cannot_be_even_are_compared_exactly():
     # The mean is 10 / 3
-    np.testing.assert_allclose(adjust(np.zeros(3), np.array([4, 3, 3]), 1.0), [-1, 1, 1])
+    np.testing.assert_allclose(
+        adjust(np.zeros(3), np.array([4, 3, 3]), 1.0), [-1, 1, 1]
+    )
 
 
 def test_the_shares_become_even():

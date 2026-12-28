@@ -15,7 +15,11 @@ def by_adding_up(low, high, mean, sd):
     """The area from many narrow strips, measured in their middle."""
     edges = np.linspace(low, high, 200_001)
     x = (edges[1:] + edges[:-1]) / 2
-    return float(np.sum(np.exp(-((x - mean) ** 2) / (2 * sd**2))) * (edges[1] - edges[0]) / (sd * sqrt(2 * pi)))
+    return float(
+        np.sum(np.exp(-((x - mean) ** 2) / (2 * sd**2)))
+        * (edges[1] - edges[0])
+        / (sd * sqrt(2 * pi))
+    )
 
 
 def test_half_of_all_values_lie_above_the_mean():
@@ -32,11 +36,14 @@ def test_one_two_and_three_standard_deviations():
 def test_agrees_with_the_area_of_many_strips():
     for low, high in ((1, 4), (-2, 0.5), (3.5, 9), (-7, -6)):
         want = by_adding_up(low, high, 1.5, 2)
-        assert share_between(low, high, 1.5, 2) == pytest.approx(want, rel=1e-8, abs=0), low
+        assert share_between(low, high, 1.5, 2) == pytest.approx(
+            want, rel=1e-8, abs=0
+        ), low
 
 
 def test_tiny_areas_on_both_sides():
-    # For a large z, the area is close to exp(-z^2 / 2) / (z sqrt(2 pi)) * (1 - 1/z^2 + 3/z^4 - 15/z^6 + 105/z^8).
+    # For a large z, the area is close to exp(-z^2 / 2) / (z sqrt(2 pi)) *
+    # (1 - 1/z^2 + 3/z^4 - 15/z^6 + 105/z^8).
     for z in (20, 30):
         series = 1 - z**-2 + 3 * z**-4 - 15 * z**-6 + 105 * z**-8
         want = exp(-z * z / 2) / (z * sqrt(2 * pi)) * series
@@ -46,7 +53,10 @@ def test_tiny_areas_on_both_sides():
 
 def test_a_narrow_strip_far_out():
     want = pytest.approx(by_adding_up(10, 10.5, 0, 1), rel=1e-8, abs=0)
-    assert share_between(10, 10.5, 0, 1) == want and share_between(-10.5, -10, 0, 1) == want
+    assert (
+        share_between(10, 10.5, 0, 1) == want
+        and share_between(-10.5, -10, 0, 1) == want
+    )
 
 
 def test_neighboring_areas_add_up():
@@ -63,4 +73,6 @@ def test_the_value_that_a_share_exceeds():
 
 def test_there_and_back_again():
     for x in (150.0, 176.0, 190.0):
-        assert exceeded_by(share_between(x, inf, 176, 7), 176, 7) == pytest.approx(x, abs=7e-6)
+        assert exceeded_by(share_between(x, inf, 176, 7), 176, 7) == pytest.approx(
+            x, abs=7e-6
+        )

@@ -9,13 +9,17 @@ def vote_weights(accuracy: np.ndarray) -> np.ndarray:
 
 
 def weighted_vote(answers: np.ndarray, weights: np.ndarray) -> np.ndarray:
-    """The class with the largest total weight for each row, (N,). answers: (M, N), classes from 0. weights: (M,)."""
+    """The class with the largest total weight for each row, (N,).
+
+    answers: (M, N), classes from 0. weights: (M,).
+    """
     votes = np.eye(answers.max() + 1)[answers]
     return np.einsum("m,mnk->nk", weights, votes).argmax(axis=1)
 
 
 def chance_right(accuracy: np.ndarray, weights: np.ndarray) -> float:
-    """How often the weighted vote of independent voters is right if there are two answers. Both (M,)."""
+    """How often the weighted vote of independent voters is right if there are two
+    answers. Both (M,)."""
     total = 0.0
     for pattern in itertools.product((True, False), repeat=len(accuracy)):
         right = np.array(pattern)

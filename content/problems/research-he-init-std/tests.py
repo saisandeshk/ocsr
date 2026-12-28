@@ -17,7 +17,12 @@ def sums(X, weights, act):
 
 
 def test_the_shapes_fit_together():
-    weights, spread = measured_init(np.random.default_rng(0).normal(size=(50, 4)), [7, 3, 5], relu, np.random.default_rng(1))
+    weights, spread = measured_init(
+        np.random.default_rng(0).normal(size=(50, 4)),
+        [7, 3, 5],
+        relu,
+        np.random.default_rng(1),
+    )
     assert [W.shape for W in weights] == [(4, 7), (7, 3), (3, 5)] and len(spread) == 3
 
 
@@ -25,7 +30,9 @@ def test_every_layer_has_the_wanted_size():
     X = np.random.default_rng(0).uniform(3, 90, size=(200, 30))
     for act in (relu, np.tanh, lambda z: z**2):
         for target in (1.0, 0.3):
-            weights, _ = measured_init(X, [20, 40, 10], act, np.random.default_rng(2), target)
+            weights, _ = measured_init(
+                X, [20, 40, 10], act, np.random.default_rng(2), target
+            )
             assert np.allclose([z.std() for z in sums(X, weights, act)], target)
 
 
@@ -54,7 +61,8 @@ def test_a_deep_network_keeps_its_signal():
 def test_for_relu_it_finds_the_known_factor():
     X = np.random.default_rng(0).normal(size=(2000, 400))
     weights, _ = measured_init(X, [400, 400, 400], relu, np.random.default_rng(6))
-    # The first layer has no ReLU before it: 1 / sqrt(400). The others need sqrt(2) times as much.
+    # The first layer has no ReLU before it: 1 / sqrt(400).
+    # The others need sqrt(2) times as much.
     assert np.allclose([W.std() * 20 for W in weights], [1, 2**0.5, 2**0.5], rtol=0.06)
 
 
@@ -62,7 +70,9 @@ def test_a_dead_layer_is_reported():
     with pytest.raises(ValueError):
         measured_init(np.zeros((5, 3)), [4], relu, np.random.default_rng(0))
     with pytest.raises(ValueError):
-        measured_init(np.ones((9, 3)), [4, 4], lambda z: 0 * z, np.random.default_rng(0))
+        measured_init(
+            np.ones((9, 3)), [4, 4], lambda z: 0 * z, np.random.default_rng(0)
+        )
 
 
 def test_the_data_is_not_changed():

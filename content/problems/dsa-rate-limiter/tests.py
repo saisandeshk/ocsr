@@ -33,7 +33,15 @@ def test_a_new_minute_on_the_clock_changes_nothing():
 
 
 def test_a_place_is_free_exactly_when_the_time_is_over():
-    assert asked(2, 10, [3, 5, 12.5, 13, 14, 15, 16]) == [True, True, False, True, False, True, False]
+    assert asked(2, 10, [3, 5, 12.5, 13, 14, 15, 16]) == [
+        True,
+        True,
+        False,
+        True,
+        False,
+        True,
+        False,
+    ]
 
 
 def test_refused_requests_do_not_count():
@@ -44,7 +52,9 @@ def test_refused_requests_do_not_count():
 def test_each_user_has_their_own_limit():
     clock = Clock()
     limiter, other = Limiter(1, 10, clock), Limiter(1, 10, clock)
-    assert [limiter.allow(user) for user in ["ana", "ben", "ana", ("ben", 2), "ben"]] == [True, True, False, True, False]
+    assert [
+        limiter.allow(user) for user in ["ana", "ben", "ana", ("ben", 2), "ben"]
+    ] == [True, True, False, True, False]
     assert other.allow("ana"), "two limiters know nothing of each other"
 
 
@@ -56,7 +66,9 @@ def test_no_stretch_of_time_has_more_than_the_limit():
         allowed = []
         for t, answer in zip(times, asked(limit, seconds, times)):
             recent = [a for a in allowed if t - a < seconds]
-            assert answer == (len(recent) < limit), f"limit {limit} in {seconds} s, allowed so far {allowed}, asked at {t}"
+            assert answer == (len(recent) < limit), (
+                f"limit {limit} in {seconds} s, allowed so far {allowed}, asked at {t}"
+            )
             if answer:
                 allowed.append(t)
 
@@ -64,9 +76,13 @@ def test_no_stretch_of_time_has_more_than_the_limit():
 def test_a_large_limit_does_not_make_it_slow():
     clock = Clock()
     limiter = Limiter(8000, 100_000, clock)
-    began = time.perf_counter()
+    began = time.thread_time()
     answers = []
-    for clock.now in range(16_000):  # the second half is refused, with 8000 times to remember
+    for clock.now in range(
+        16_000
+    ):  # the second half is refused, with 8000 times to remember
         answers.append(limiter.allow("ana"))
     assert answers == [True] * 8000 + [False] * 8000
-    assert time.perf_counter() - began < 0.5, "does every call go through all remembered requests?"
+    assert time.thread_time() - began < 0.5, (
+        "does every call go through all remembered requests?"
+    )

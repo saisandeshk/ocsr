@@ -2,8 +2,11 @@ import re
 
 
 def unsupported(answer: str, sources: list[str]) -> list[str]:
-    """The numbers without support in the sources that their sentences name, and marks without a source."""
-    known = [[_value(x) for x in NUMBER.findall(text) if x[0] != "["] for text in sources]
+    """The numbers without support in the sources that their sentences name,
+    and marks without a source."""
+    known = [
+        [_value(x) for x in NUMBER.findall(text) if x[0] != "["] for text in sources
+    ]
     found = []
     for sentence in SENTENCE_END.split(answer):
         parts = NUMBER.findall(sentence)

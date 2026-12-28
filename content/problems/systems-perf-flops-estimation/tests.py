@@ -18,7 +18,10 @@ def test_a_product_counts_a_multiplication_and_an_addition_each():
 
 
 def test_a_batch_of_products_counts_all_of_them():
-    assert count(lambda a, b: a @ b, np.ones((3, 2, 4)), np.ones((3, 4, 5)))[1] == 2 * 3 * 2 * 4 * 5
+    assert (
+        count(lambda a, b: a @ b, np.ones((3, 2, 4)), np.ones((3, 4, 5)))[1]
+        == 2 * 3 * 2 * 4 * 5
+    )
 
 
 def test_steps_that_follow_each_other_are_all_seen():
@@ -34,7 +37,9 @@ def test_a_sum_over_an_axis_leaves_its_results_out():
 
 def test_moving_numbers_is_free():
     result, work = count(lambda x: x.T.reshape(2, 6)[1], np.arange(12).reshape(3, 4))
-    np.testing.assert_array_equal(result, np.arange(12).reshape(3, 4).T.reshape(2, 6)[1])
+    np.testing.assert_array_equal(
+        result, np.arange(12).reshape(3, 4).T.reshape(2, 6)[1]
+    )
     assert work == 0
 
 

@@ -10,7 +10,8 @@ standardize_columns = _module.standardize_columns
 
 
 def test_one_column_by_hand():
-    # The mean is 3 and the variance (4 + 0 + 4) / 3, so 2 becomes 2 / sqrt(8 / 3) = sqrt(3 / 2).
+    # The mean is 3 and the variance (4 + 0 + 4) / 3,
+    # so 2 becomes 2 / sqrt(8 / 3) = sqrt(3 / 2).
     got = standardize_columns(np.array([[1.0], [3.0], [5.0]]))
     assert np.allclose(got, [[-np.sqrt(1.5)], [0.0], [np.sqrt(1.5)]])
 
@@ -21,7 +22,9 @@ def test_each_column_has_its_own_scale():
 
 
 def test_every_column_ends_with_mean_0_and_deviation_1():
-    arr = np.random.default_rng(0).normal(loc=[5, -300, 0.1], scale=[2, 80, 0.01], size=(40, 3))
+    arr = np.random.default_rng(0).normal(
+        loc=[5, -300, 0.1], scale=[2, 80, 0.01], size=(40, 3)
+    )
     got = standardize_columns(arr)
     assert got.shape == (40, 3)
     assert np.allclose(got.mean(axis=0), 0)
@@ -47,7 +50,9 @@ def test_a_single_row_becomes_zeros():
 
 def test_eps_is_added_to_the_deviation():
     # The deviation of -1 and 1 is 1, and with eps = 1 the divisor is 2.
-    assert np.allclose(standardize_columns(np.array([[-1.0], [1.0]]), eps=1.0), [[-0.5], [0.5]])
+    assert np.allclose(
+        standardize_columns(np.array([[-1.0], [1.0]]), eps=1.0), [[-0.5], [0.5]]
+    )
 
 
 def test_whole_numbers_work_and_stay_as_they_were():
@@ -58,7 +63,17 @@ def test_whole_numbers_work_and_stay_as_they_were():
 
 def test_there_is_no_loop():
     nodes = list(ast.walk(ast.parse(Path(_module.__file__).read_text())))
-    loops = (ast.For, ast.While, ast.ListComp, ast.GeneratorExp, ast.SetComp, ast.DictComp)
+    loops = (
+        ast.For,
+        ast.While,
+        ast.ListComp,
+        ast.GeneratorExp,
+        ast.SetComp,
+        ast.DictComp,
+    )
     assert not any(isinstance(n, loops) for n in nodes), "let broadcasting do the loop"
-    hidden = {n.attr for n in nodes if isinstance(n, ast.Attribute)} & {"vectorize", "apply_along_axis"}
+    hidden = {n.attr for n in nodes if isinstance(n, ast.Attribute)} & {
+        "vectorize",
+        "apply_along_axis",
+    }
     assert not hidden, f"{' and '.join(sorted(hidden))} is a loop as well"

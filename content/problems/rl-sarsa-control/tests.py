@@ -24,7 +24,8 @@ def cliff(s, a, rng):
 
 def test_a_step_learns_from_the_action_that_follows():
     Q = np.array([[1.0, 0.0], [4.0, 6.0]])
-    # The next action is the worse one: 2 + 0.5 * 4 = 4, and a quarter of the way from 1 is 1.75.
+    # The next action is the worse one: 2 + 0.5 * 4 = 4,
+    # and a quarter of the way from 1 is 1.75.
     assert update(Q, 0, 0, 2.0, 1, 0, False, lr=0.25, gamma=0.5) is None
     np.testing.assert_allclose(Q, [[1.75, 0], [4, 6]])
 
@@ -57,17 +58,29 @@ def test_the_player_takes_the_action_that_it_learned_from():
 
 
 def test_no_games_leave_the_table_at_zero():
-    np.testing.assert_array_equal(sarsa(cliff, 24, 32, 4, 0, 0.1, 1.0, 0.1, np.random.default_rng(0)), np.zeros((32, 4)))
+    np.testing.assert_array_equal(
+        sarsa(cliff, 24, 32, 4, 0, 0.1, 1.0, 0.1, np.random.default_rng(0)),
+        np.zeros((32, 4)),
+    )
 
 
 def test_it_learns_the_worth_of_a_player_who_errs():
-    # From state 0, action 1 pays 1 and leads to 1. There, action 0 pays 4 and action 1 nothing.
+    # From state 0, action 1 pays 1 and leads to 1.
+    # There, action 0 pays 4 and action 1 nothing.
     def play(s, a, rng):
-        return (0, 0.0, True) if (s, a) == (0, 0) else (1, 1.0, False) if s == 0 else (1, 4.0 * (a == 0), True)
+        return (
+            (0, 0.0, True)
+            if (s, a) == (0, 0)
+            else (1, 1.0, False)
+            if s == 0
+            else (1, 4.0 * (a == 0), True)
+        )
 
     Q = sarsa(play, 0, 2, 2, 20_000, 0.01, 1.0, 0.5, np.random.default_rng(0))
     # In state 1 it errs in a quarter of all cases, so it is worth 3 there, and not 4.
-    assert Q[0, 1] == pytest.approx(4.0, abs=0.25) and Q[1, 0] == pytest.approx(4.0, abs=0.01)
+    assert Q[0, 1] == pytest.approx(4.0, abs=0.25) and Q[1, 0] == pytest.approx(
+        4.0, abs=0.01
+    )
 
 
 def test_it_keeps_away_from_the_edge():
@@ -77,4 +90,6 @@ def test_it_keeps_away_from_the_edge():
         while not done and len(way) < 40:
             s, _, done = cliff(s, int(Q[s].argmax()), None)
             way.append(s)
-        assert done and not {17, 18, 19, 20, 21} & set(way), "the way runs along the edge"
+        assert done and not {17, 18, 19, 20, 21} & set(way), (
+            "the way runs along the edge"
+        )

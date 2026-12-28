@@ -26,12 +26,17 @@ def test_a_small_and_a_large_miss():
 
 def test_the_limit_changes_where_the_line_begins():
     assert huber_loss(np.array([3.0]), np.array([0.0]), delta=2.0) == pytest.approx(4.0)
-    assert huber_loss(np.array([-3.0]), np.array([0.0]), delta=5.0) == pytest.approx(4.5)
+    assert huber_loss(np.array([-3.0]), np.array([0.0]), delta=5.0) == pytest.approx(
+        4.5
+    )
 
 
 def test_both_halves_meet_at_the_limit():
     for delta in (0.3, 1.0, 7.0):
-        near = [huber_loss(np.array([[r]]), np.array([[0.0]]), delta) for r in (delta - 1e-7, delta, delta + 1e-7)]
+        near = [
+            huber_loss(np.array([[r]]), np.array([[0.0]]), delta)
+            for r in (delta - 1e-7, delta, delta + 1e-7)
+        ]
         assert np.allclose(near, delta**2 / 2, atol=1e-5)
 
 
@@ -53,7 +58,9 @@ def test_one_round_solves_the_weighted_problem():
     y[5] = -60.0
     r = X @ np.linalg.solve(X.T @ X, X.T @ y) - y
     V = np.diag([1.0 if abs(m) <= 0.7 else 0.7 / abs(m) for m in r])
-    assert np.allclose(huber_fit(X, y, 0.7, steps=1), np.linalg.solve(X.T @ V @ X, X.T @ V @ y))
+    assert np.allclose(
+        huber_fit(X, y, 0.7, steps=1), np.linalg.solve(X.T @ V @ X, X.T @ V @ y)
+    )
 
 
 def test_at_the_end_the_slope_is_zero():
@@ -67,8 +74,13 @@ def test_at_the_end_the_slope_is_zero():
 def test_the_loss_never_rises():
     X, y = data(3)
     y[::5] *= -30
-    losses = [huber_loss(X @ huber_fit(X, y, 0.5, steps), y, 0.5) for steps in range(12)]
-    assert all(b <= a + 1e-12 for a, b in zip(losses, losses[1:])) and losses[-1] < losses[0] / 1.2
+    losses = [
+        huber_loss(X @ huber_fit(X, y, 0.5, steps), y, 0.5) for steps in range(12)
+    ]
+    assert (
+        all(b <= a + 1e-12 for a, b in zip(losses, losses[1:]))
+        and losses[-1] < losses[0] / 1.2
+    )
 
 
 def test_how_far_a_wrong_row_is_off_does_not_matter():

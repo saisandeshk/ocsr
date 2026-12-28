@@ -5,7 +5,8 @@ remember = load_solution(__file__).remember
 
 
 def counted(answer=lambda *args, **kwargs: (args, kwargs)):
-    """A function with a memory, and the list of the calls that got through to the old one."""
+    """A function with a memory, and the list of the calls that got through
+    to the old one."""
     calls = []
 
     @remember

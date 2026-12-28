@@ -14,13 +14,17 @@ def test_points_on_a_line():
 
 
 def test_the_result_has_the_shapes_of_a_linear_layer():
-    weight, bias = closed_form_linear_regression(np.random.default_rng(0).normal(size=(9, 4)), np.arange(9.0))
+    weight, bias = closed_form_linear_regression(
+        np.random.default_rng(0).normal(size=(9, 4)), np.arange(9.0)
+    )
     assert weight.shape == (1, 4) and bias.shape == (1,)
 
 
 def test_points_beside_the_line():
     # The mean of x is 1, that of y is 2. The slope is (-1 * -2 + 1 * 1) / (1 + 1).
-    weight, bias = closed_form_linear_regression(np.array([[0.0], [1.0], [2.0]]), np.array([0.0, 3.0, 3.0]))
+    weight, bias = closed_form_linear_regression(
+        np.array([[0.0], [1.0], [2.0]]), np.array([0.0, 3.0, 3.0])
+    )
     assert np.allclose(weight, [[1.5]]) and np.allclose(bias, [0.5])
 
 
@@ -29,7 +33,9 @@ def test_the_rest_stands_at_a_right_angle_on_every_feature():
     X, y = rng.normal(size=(40, 5)) * [1, 10, 100, 0.1, 3], rng.normal(size=40)
     weight, bias = closed_form_linear_regression(X, y)
     rest = y - (X @ weight[0] + bias[0])
-    assert np.allclose(X.T @ rest, 0, atol=1e-9) and np.isclose(rest.sum(), 0, atol=1e-9)
+    assert np.allclose(X.T @ rest, 0, atol=1e-9) and np.isclose(
+        rest.sum(), 0, atol=1e-9
+    )
 
 
 def test_no_other_line_is_better():

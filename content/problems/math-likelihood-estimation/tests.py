@@ -17,7 +17,9 @@ def simulated(N, mean, end, seed=0):
 
 def test_one_who_left_and_one_who_stayed():
     got = log_likelihood(0.5, np.array([2.0, 4.0]), np.array([True, False]))
-    assert np.isclose(got, math.log(0.5 * math.exp(-1) * math.exp(-2))) and isinstance(got, float)
+    assert np.isclose(got, math.log(0.5 * math.exp(-1) * math.exp(-2))) and isinstance(
+        got, float
+    )
 
 
 def test_everybody_has_left():
@@ -40,7 +42,9 @@ def test_no_other_rate_explains_the_data_better():
         days, left = simulated(50, 20, 15, seed=seed)
         best = best_rate(days, left)
         for factor in (0.5, 0.99, 1.01, 3):
-            assert log_likelihood(best, days, left) > log_likelihood(factor * best, days, left)
+            assert log_likelihood(best, days, left) > log_likelihood(
+                factor * best, days, left
+            )
 
 
 def test_the_true_mean_is_found_though_most_are_still_there():
@@ -51,7 +55,9 @@ def test_the_true_mean_is_found_though_most_are_still_there():
 def test_a_million_customers():
     days, left = simulated(1_000_000, 100, 90)
     got = log_likelihood(0.01, days, left)
-    assert np.isfinite(got) and np.isclose(got, left.sum() * math.log(0.01) - 0.01 * days.sum())
+    assert np.isfinite(got) and np.isclose(
+        got, left.sum() * math.log(0.01) - 0.01 * days.sum()
+    )
 
 
 def test_nobody_has_left_yet():

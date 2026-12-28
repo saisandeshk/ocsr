@@ -5,7 +5,8 @@ Distribution = dict[Hashable, Fraction | float]
 
 
 def combine(X: Distribution, Y: Distribution, f: Callable) -> Distribution:
-    """The distribution of f(x, y), if x is drawn from X and, independently of it, y from Y."""
+    """The distribution of f(x, y), if x is drawn from X and,
+    independently of it, y from Y."""
     ...
 
 

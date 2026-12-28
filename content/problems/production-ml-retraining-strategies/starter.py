@@ -6,11 +6,18 @@ Predict = Callable[[np.ndarray], np.ndarray]
 
 
 def replay(
-    X: np.ndarray, y: np.ndarray, fit: Callable[[np.ndarray, np.ndarray], Predict], every: int, window: int, delay: int
+    X: np.ndarray,
+    y: np.ndarray,
+    fit: Callable[[np.ndarray, np.ndarray], Predict],
+    every: int,
+    window: int,
+    delay: int,
 ) -> np.ndarray:
-    """The mean squared error of each day, (T,), nan without a model. X: (T, M, D). y: (T, M).
+    """The mean squared error of each day, (T,), nan without a model. X: (T, M, D).
+    y: (T, M).
 
-    A new model comes every `every` days, from the newest `window` days whose labels are known after `delay` days.
+    A new model comes every `every` days, from the newest `window` days whose labels
+    are known after `delay` days.
     """
     ...
 

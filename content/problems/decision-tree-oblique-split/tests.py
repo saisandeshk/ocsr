@@ -24,28 +24,45 @@ def test_the_same_question_with_other_units():
     rng = np.random.default_rng(0)
     X, w = rng.normal(size=(30, 3)), rng.normal(size=3)
     y = rng.integers(0, 2, size=30)
-    assert oblique_gain(X, y, w, 0.3) == pytest.approx(oblique_gain(X, y, 1000 * w, 300))
+    assert oblique_gain(X, y, w, 0.3) == pytest.approx(
+        oblique_gain(X, y, 1000 * w, 300)
+    )
 
 
 def test_the_best_of_three_directions():
     X = np.array([[0.0, 3.0], [3.0, 0.0], [2.0, 2.0], [4.0, 1.0], [1.0, 4.0]])
     y = np.array([0, 0, 1, 1, 1])
-    w, threshold, gain = best_direction(X, y, np.array([[1.0, 0.0], [0.0, 1.0], [2.0, 2.0]]))
-    assert w.tolist() == [2, 2] and threshold == pytest.approx(7.0) and gain == pytest.approx(0.48)
+    w, threshold, gain = best_direction(
+        X, y, np.array([[1.0, 0.0], [0.0, 1.0], [2.0, 2.0]])
+    )
+    assert (
+        w.tolist() == [2, 2]
+        and threshold == pytest.approx(7.0)
+        and gain == pytest.approx(0.48)
+    )
 
 
 def test_no_direction_and_no_threshold_is_better():
     rng = np.random.default_rng(1)
-    X, y, directions = rng.normal(size=(20, 3)), rng.integers(0, 2, size=20), rng.normal(size=(15, 3))
+    X, y, directions = (
+        rng.normal(size=(20, 3)),
+        rng.integers(0, 2, size=20),
+        rng.normal(size=(15, 3)),
+    )
     w, threshold, gain = best_direction(X, y, directions)
     most = max(oblique_gain(X, y, d, t) for d in directions for t in X @ d)
-    assert gain == pytest.approx(most) and oblique_gain(X, y, w, threshold) == pytest.approx(gain)
+    assert gain == pytest.approx(most) and oblique_gain(
+        X, y, w, threshold
+    ) == pytest.approx(gain)
     assert any(np.array_equal(w, d) for d in directions)
 
 
 def test_of_equal_directions_the_first_wins():
     X, y = np.array([[0.0, 0.0], [1.0, 5.0]]), np.array([0, 1])
-    assert best_direction(X, y, np.array([[0.0, 1.0], [1.0, 0.0]]))[0].tolist() == [0, 1]
+    assert best_direction(X, y, np.array([[0.0, 1.0], [1.0, 0.0]]))[0].tolist() == [
+        0,
+        1,
+    ]
 
 
 def test_if_nothing_can_be_gained_there_is_no_question():

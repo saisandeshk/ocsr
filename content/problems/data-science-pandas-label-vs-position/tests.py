@@ -41,18 +41,32 @@ def test_names_can_be_texts():
 def test_all_columns_come_along():
     t = pd.DataFrame({"x": [1.0, 2.0], "word": ["one", "two"]})
     got = before(t, t.iloc[[1]])
-    assert got.columns.tolist() == ["x", "word"] and got.iloc[0].tolist() == [1.0, "one"]
+    assert got.columns.tolist() == ["x", "word"] and got.iloc[0].tolist() == [
+        1.0,
+        "one",
+    ]
 
 
 def test_only_the_found_rows_are_corrected():
     t = small().drop(index=[0])
     got = corrected(t, t[t["x"] > 35], "x", 0.0)
-    assert got["x"].tolist() == [20.0, 30.0, 0.0, 0.0] and got.index.tolist() == [1, 2, 3, 4]
+    assert got["x"].tolist() == [20.0, 30.0, 0.0, 0.0] and got.index.tolist() == [
+        1,
+        2,
+        3,
+        4,
+    ]
 
 
 def test_the_order_of_what_was_found_does_not_matter():
     t = small()
-    assert corrected(t, t.loc[[4, 0]], "x", -1.0)["x"].tolist() == [-1.0, 20.0, 30.0, 40.0, -1.0]
+    assert corrected(t, t.loc[[4, 0]], "x", -1.0)["x"].tolist() == [
+        -1.0,
+        20.0,
+        30.0,
+        40.0,
+        -1.0,
+    ]
 
 
 def test_nothing_that_is_passed_in_changes():

@@ -3,7 +3,9 @@ from solution import numbers_sent, on_one_card, parallel_attention, share_out
 
 rng = np.random.default_rng(0)
 T, D, H, W = 5, 6, 4, 3
-WEIGHTS = {name: rng.normal(size=(D, H * W)) for name in ("W_Q", "W_K", "W_V")} | {"W_O": rng.normal(size=(H * W, D))}
+WEIGHTS = {name: rng.normal(size=(D, H * W)) for name in ("W_Q", "W_K", "W_V")} | {
+    "W_O": rng.normal(size=(H * W, D))
+}
 X = rng.normal(size=(T, D))
 
 

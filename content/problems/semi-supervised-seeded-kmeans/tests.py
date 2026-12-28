@@ -16,7 +16,9 @@ def test_a_kept_seed_stays_in_its_group():
     X = np.array([[0.0], [1.0], [2.0], [9.0], [10.0], [11.0]])
     seeds = np.array([0, -1, -1, 1, 0, -1])
     labels, centers = seeded_kmeans(X, seeds)
-    assert labels.tolist() == [0, 0, 0, 1, 0, 1] and np.allclose(centers, [[13 / 4], [10]])
+    assert labels.tolist() == [0, 0, 0, 1, 0, 1] and np.allclose(
+        centers, [[13 / 4], [10]]
+    )
     labels, centers = seeded_kmeans(X, seeds, keep=False)
     assert labels.tolist() == [0, 0, 0, 1, 1, 1] and np.allclose(centers, [[1], [10]])
 
@@ -35,15 +37,22 @@ def test_the_labels_belong_to_the_centers():
         X = rng.normal(size=(60, 2))
         seeds = np.where(np.arange(60) < 9, np.arange(60) % 3, -1)
         labels, centers = seeded_kmeans(X, seeds, rounds=rounds)
-        nearest = [min(range(3), key=lambda k: ((x - centers[k]) ** 2).sum()) for x in X]
-        assert labels[9:].tolist() == nearest[9:] and labels[:9].tolist() == seeds[:9].tolist()
+        nearest = [
+            min(range(3), key=lambda k: ((x - centers[k]) ** 2).sum()) for x in X
+        ]
+        assert (
+            labels[9:].tolist() == nearest[9:]
+            and labels[:9].tolist() == seeds[:9].tolist()
+        )
     assert np.allclose(centers, [X[labels == k].mean(axis=0) for k in range(3)])
 
 
 def test_one_round_moves_the_centers_once():
     X = np.array([[0.0], [1.0], [4.0], [5.5], [12.0]])
     labels, centers = seeded_kmeans(X, np.array([0, -1, -1, -1, 1]), rounds=1)
-    assert labels.tolist() == [0, 0, 0, 0, 1] and np.allclose(centers, [[10.5 / 4], [12]])
+    assert labels.tolist() == [0, 0, 0, 0, 1] and np.allclose(
+        centers, [[10.5 / 4], [12]]
+    )
 
 
 def test_at_the_end_everybody_is_at_the_nearest_center():
@@ -52,7 +61,9 @@ def test_at_the_end_everybody_is_at_the_nearest_center():
     seeds = np.full(120, -1)
     seeds[[0, 1, 40, 41, 80, 81]] = [2, 2, 0, 0, 1, 1]
     labels, centers = seeded_kmeans(X, seeds, keep=False)
-    assert np.array_equal(labels, ((X[:, None] - centers) ** 2).sum(axis=2).argmin(axis=1))
+    assert np.array_equal(
+        labels, ((X[:, None] - centers) ** 2).sum(axis=2).argmin(axis=1)
+    )
     assert (labels[:40] == 2).mean() > 0.95 and (labels[40:80] == 0).mean() > 0.95
 
 

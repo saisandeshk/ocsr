@@ -4,7 +4,11 @@ import pytest
 from _load import load_solution
 
 mod = load_solution(__file__)
-r_squared, forward_selection, best_subset = mod.r_squared, mod.forward_selection, mod.best_subset
+r_squared, forward_selection, best_subset = (
+    mod.r_squared,
+    mod.forward_selection,
+    mod.best_subset,
+)
 
 
 def trap(seed, N=80):
@@ -17,14 +21,19 @@ def trap(seed, N=80):
 
 def test_a_perfect_line_and_no_column_at_all():
     x = np.array([[1.0], [2.0], [4.0]])
-    assert r_squared(x, 3 * x[:, 0] - 7) == pytest.approx(1.0) and type(r_squared(x, x[:, 0])) is float
+    assert (
+        r_squared(x, 3 * x[:, 0] - 7) == pytest.approx(1.0)
+        and type(r_squared(x, x[:, 0])) is float
+    )
     assert r_squared(np.zeros((3, 0)), x[:, 0]) == pytest.approx(0.0)
 
 
 def test_one_column_gives_the_squared_correlation():
     rng = np.random.default_rng(0)
     x, y = rng.normal(size=(2, 30))
-    assert r_squared(x[:, None], y + x + 5) == pytest.approx(np.corrcoef(x, y + x)[0, 1] ** 2)
+    assert r_squared(x[:, None], y + x + 5) == pytest.approx(
+        np.corrcoef(x, y + x)[0, 1] ** 2
+    )
 
 
 def test_the_columns_come_in_the_order_of_their_use():
@@ -47,7 +56,11 @@ def test_each_step_is_the_best_one_at_that_time():
     chosen = forward_selection(X, y, 5)
     assert len(set(chosen)) == 5
     for n in range(5):
-        others = [r_squared(X[:, chosen[:n] + [j]], y) for j in range(7) if j not in chosen[:n]]
+        others = [
+            r_squared(X[:, chosen[:n] + [j]], y)
+            for j in range(7)
+            if j not in chosen[:n]
+        ]
         assert r_squared(X[:, chosen[: n + 1]], y) == pytest.approx(max(others))
 
 
@@ -56,8 +69,13 @@ def test_no_set_is_better_than_the_best_subset():
     X, y = rng.normal(size=(25, 6)), rng.normal(size=25)
     for k in (1, 2, 4, 6):
         best = r_squared(X[:, best_subset(X, y, k)], y)
-        random = [r_squared(X[:, rng.choice(6, size=k, replace=False)], y) for _ in range(60)]
-        assert best >= max(random) - 1e-12 and best >= r_squared(X[:, forward_selection(X, y, k)], y) - 1e-12
+        random = [
+            r_squared(X[:, rng.choice(6, size=k, replace=False)], y) for _ in range(60)
+        ]
+        assert (
+            best >= max(random) - 1e-12
+            and best >= r_squared(X[:, forward_selection(X, y, k)], y) - 1e-12
+        )
 
 
 def test_equal_columns_give_the_smallest_number():

@@ -28,7 +28,12 @@ def _value(node: ast.expr) -> int | float:
         return node.value
     if isinstance(node, ast.BinOp) and type(node.op) in BINARY:
         a, b = _value(node.left), _value(node.right)
-        if isinstance(node.op, ast.Pow) and abs(a) not in (0, 1) and b > 0 and b * math.log10(abs(a)) > 1000:
+        if (
+            isinstance(node.op, ast.Pow)
+            and abs(a) not in (0, 1)
+            and b > 0
+            and b * math.log10(abs(a)) > 1000
+        ):
             raise ValueError("too large")
         try:
             result = BINARY[type(node.op)](a, b)

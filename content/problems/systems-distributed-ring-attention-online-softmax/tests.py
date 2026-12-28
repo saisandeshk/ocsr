@@ -36,11 +36,15 @@ def test_a_block_moves_to_the_next_gpu():
 def test_every_gpu_sees_every_block_once():
     for P in (1, 4, 6):
         for rank in range(P):
-            assert sorted(block_at(rank, step, P) for step in range(P)) == list(range(P))
+            assert sorted(block_at(rank, step, P) for step in range(P)) == list(
+                range(P)
+            )
 
 
 def test_no_block_is_in_two_places():
-    assert all(len({block_at(rank, step, 6) for rank in range(6)}) == 6 for step in range(6))
+    assert all(
+        len({block_at(rank, step, 6) for rank in range(6)}) == 6 for step in range(6)
+    )
 
 
 def test_two_gpus_by_hand():
@@ -54,7 +58,9 @@ def test_it_is_attention_over_the_whole_text():
     for P in (1, 2, 5):
         Qs, Ks, Vs = some([3] * P, seed=P)
         out = ring_attention(Qs, Ks, Vs)
-        assert np.allclose(np.vstack(out), attention(np.vstack(Qs), np.vstack(Ks), np.vstack(Vs)))
+        assert np.allclose(
+            np.vstack(out), attention(np.vstack(Qs), np.vstack(Ks), np.vstack(Vs))
+        )
 
 
 def test_blocks_of_different_lengths():
@@ -62,7 +68,9 @@ def test_blocks_of_different_lengths():
     Qs, Ks, Vs = some(sizes, seed=9)
     out = ring_attention(Qs, Ks, Vs)
     assert [o.shape for o in out] == [(n, 3) for n in sizes]
-    assert np.allclose(np.vstack(out), attention(np.vstack(Qs), np.vstack(Ks), np.vstack(Vs)))
+    assert np.allclose(
+        np.vstack(out), attention(np.vstack(Qs), np.vstack(Ks), np.vstack(Vs))
+    )
 
 
 def test_large_scores_on_one_gpu_only():
@@ -70,11 +78,15 @@ def test_large_scores_on_one_gpu_only():
     Ks[1] = Ks[1] * 1000
     with np.errstate(over="raise", invalid="raise"):
         out = ring_attention(Qs, Ks, Vs)
-    assert np.allclose(np.vstack(out), attention(np.vstack(Qs), np.vstack(Ks), np.vstack(Vs)))
+    assert np.allclose(
+        np.vstack(out), attention(np.vstack(Qs), np.vstack(Ks), np.vstack(Vs))
+    )
 
 
 def test_nothing_that_was_passed_in_is_changed():
     given = some([2, 3], seed=5)
     before = [[a.copy() for a in part] for part in given]
     ring_attention(*given)
-    assert all(np.array_equal(a, b) for p, q in zip(given, before) for a, b in zip(p, q))
+    assert all(
+        np.array_equal(a, b) for p, q in zip(given, before) for a, b in zip(p, q)
+    )

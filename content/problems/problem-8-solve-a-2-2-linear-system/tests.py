@@ -28,22 +28,36 @@ def test_the_result_is_an_exact_fraction():
 
 
 def test_every_point_that_is_found_lies_on_both_lines():
-    some = [line for line in product((-2, 0, 1, 3), (-1, 0, 2), (0, 5)) if line[:2] != (0, 0)]
+    some = [
+        line
+        for line in product((-2, 0, 1, 3), (-1, 0, 2), (0, 5))
+        if line[:2] != (0, 0)
+    ]
     for one, two in product(some, some):
         if count_solutions(one, two) == 1:
             x, y = meet(one, two)
-            assert one[0] * x + one[1] * y == one[2] and two[0] * x + two[1] * y == two[2], (one, two)
+            assert (
+                one[0] * x + one[1] * y == one[2] and two[0] * x + two[1] * y == two[2]
+            ), (one, two)
 
 
 def test_parallel_lines_have_no_point_in_common():
-    for one, two in (((1, 2, 3), (2, 4, 7)), ((0, 1, 2), (0, 2, 5)), ((1, 0, 2), (3, 0, 5))):
+    for one, two in (
+        ((1, 2, 3), (2, 4, 7)),
+        ((0, 1, 2), (0, 2, 5)),
+        ((1, 0, 2), (3, 0, 5)),
+    ):
         assert count_solutions(one, two) == 0, (one, two)
         with pytest.raises(ValueError):
             meet(one, two)
 
 
 def test_one_line_written_in_two_ways():
-    for one, two in (((1, 2, 3), (-2, -4, -6)), ((0, 1, 2), (0, 2, 4)), ((3, 0, 0), (1, 0, 0))):
+    for one, two in (
+        ((1, 2, 3), (-2, -4, -6)),
+        ((0, 1, 2), (0, 2, 4)),
+        ((3, 0, 0), (1, 0, 0)),
+    ):
         assert count_solutions(one, two) == math.inf, (one, two)
         with pytest.raises(ValueError):
             meet(one, two)

@@ -13,9 +13,14 @@ def count_solutions(first: Line, second: Line) -> float:
 
 
 def meet(first: Line, second: Line) -> tuple[Fraction, Fraction]:
-    """The one point (x, y) on both lines. A ValueError if there is none, or more than one."""
+    """The one point (x, y) on both lines.
+
+    A ValueError if there is none, or more than one.
+    """
     if count_solutions(first, second) != 1:
         raise ValueError("the lines do not meet in exactly one point")
     (a1, b1, c1), (a2, b2, c2) = first, second
     determinant = a1 * b2 - a2 * b1
-    return Fraction(c1 * b2 - c2 * b1, determinant), Fraction(a1 * c2 - a2 * c1, determinant)
+    return Fraction(c1 * b2 - c2 * b1, determinant), Fraction(
+        a1 * c2 - a2 * c1, determinant
+    )

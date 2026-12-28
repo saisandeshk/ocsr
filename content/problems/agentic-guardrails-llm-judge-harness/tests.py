@@ -27,7 +27,11 @@ def test_a_perfect_judge_needs_no_correction():
 def test_the_correction_undoes_the_mistakes():
     for p in (0.0, 0.2, 0.55, 1.0):
         for sens, spec in ((0.9, 0.8), (0.6, 0.99), (0.5, 0.7)):
-            assert math.isclose(true_share(p * sens + (1 - p) * (1 - spec), sens, spec), p, abs_tol=1e-12)
+            assert math.isclose(
+                true_share(p * sens + (1 - p) * (1 - spec), sens, spec),
+                p,
+                abs_tol=1e-12,
+            )
 
 
 def test_impossible_shares_are_limited():
@@ -51,4 +55,6 @@ def test_the_truth_is_found_through_a_bad_judge():
 
 def test_the_results_are_plain_floats():
     pair = measure_judge(np.array([True, False]), np.array([True, False]))
-    assert [type(x) for x in pair] == [float, float] and type(true_share(0.1, 0.9, 0.8)) is float
+    assert [type(x) for x in pair] == [float, float] and type(
+        true_share(0.1, 0.9, 0.8)
+    ) is float

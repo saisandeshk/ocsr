@@ -1,5 +1,8 @@
 def without_ending(name: str, *endings: str) -> str:
-    """The name without the longest of the endings that it has. A name that is only the ending stays."""
+    """The name without the longest of the endings that it has.
+
+    A name that is only the ending stays.
+    """
     for ending in sorted(endings, key=len, reverse=True):
         if name.endswith(ending) and name != ending:
             return name.removesuffix(ending)
@@ -13,7 +16,10 @@ def file_line(line: str) -> tuple[int, str, str]:
 
 
 def read_settings(text: str) -> dict[str, str]:
-    """The keys and values of lines "key = value". Empty lines and comments with # are left out."""
+    """The keys and values of lines "key = value".
+
+    Empty lines and comments with # are left out.
+    """
     found: dict[str, str] = {}
     for number, line in enumerate(text.splitlines(), 1):
         if not line.strip() or line.strip().startswith("#"):

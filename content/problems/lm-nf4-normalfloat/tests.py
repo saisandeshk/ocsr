@@ -4,8 +4,26 @@ import numpy as np
 from solution import nf4_dequantize, nf4_levels, nf4_quantize
 
 # The table that the library bitsandbytes uses on the graphics card.
-KNOWN = [-1.0, -0.6961928, -0.5250730, -0.3949175, -0.2844414, -0.1847734, -0.0910500, 0.0]
-KNOWN += [0.0795803, 0.1609302, 0.2461123, 0.3379152, 0.4407098, 0.5626170, 0.7229568, 1.0]
+KNOWN = [
+    -1.0,
+    -0.6961928,
+    -0.5250730,
+    -0.3949175,
+    -0.2844414,
+    -0.1847734,
+    -0.0910500,
+    0.0,
+]
+KNOWN += [
+    0.0795803,
+    0.1609302,
+    0.2461123,
+    0.3379152,
+    0.4407098,
+    0.5626170,
+    0.7229568,
+    1.0,
+]
 
 
 def test_the_levels_are_those_that_everybody_uses():

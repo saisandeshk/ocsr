@@ -26,7 +26,9 @@ def test_the_weights_of_a_mixture_are_found():
     y = 2 * np.sin(x) - 0.5 * np.exp(x) + 3 * x**2 + 1
     assert np.allclose(fit(functions, x, y), w)
     new = np.array([-3.0, 0.0, 0.5, 7.0])
-    assert np.allclose(curve(functions, w, new), 2 * np.sin(new) - 0.5 * np.exp(new) + 3 * new**2 + 1)
+    assert np.allclose(
+        curve(functions, w, new), 2 * np.sin(new) - 0.5 * np.exp(new) + 3 * new**2 + 1
+    )
 
 
 def test_the_errors_have_nothing_to_do_with_any_function():

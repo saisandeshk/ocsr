@@ -20,7 +20,9 @@ def value(A, b, x):
 def test_one_input_is_the_rule_from_school():
     # 3x^2 / 2 - 6x has the slope 3x - 6.
     A, b = np.array([[3.0]]), np.array([-6.0])
-    assert np.allclose(slope(A, b, np.array([5.0])), [9]) and np.allclose(lowest(A, b), [2])
+    assert np.allclose(slope(A, b, np.array([5.0])), [9]) and np.allclose(
+        lowest(A, b), [2]
+    )
 
 
 def test_a_symmetric_matrix_by_hand():

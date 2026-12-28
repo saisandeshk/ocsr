@@ -3,19 +3,31 @@ import numpy as np
 from _load import load_solution
 
 _module = load_solution(__file__)
-normal_directions, rebuild, strangeness = _module.normal_directions, _module.rebuild, _module.strangeness
+normal_directions, rebuild, strangeness = (
+    _module.normal_directions,
+    _module.rebuild,
+    _module.strangeness,
+)
 
 
 def _random(N=40, d=5, seed=0):
     rng = np.random.default_rng(seed)
-    return rng.normal(size=(N, d)) * np.array([5.0, 3, 2, 1, 0.5])[:d] @ np.linalg.qr(rng.normal(size=(d, d)))[0] + 7
+    return (
+        rng.normal(size=(N, d))
+        * np.array([5.0, 3, 2, 1, 0.5])[:d]
+        @ np.linalg.qr(rng.normal(size=(d, d)))[0]
+        + 7
+    )
 
 
 def test_a_line_through_the_mean():
     X = np.array([[1.0, 2], [2, 4], [3, 6]])
     mean, V = normal_directions(X, 1)
     assert np.allclose(mean, [2, 4]) and V.shape == (2, 1)
-    assert np.allclose(np.abs(V[:, 0]), np.array([1, 2]) / np.sqrt(5)) and V[0, 0] * V[1, 0] > 0
+    assert (
+        np.allclose(np.abs(V[:, 0]), np.array([1, 2]) / np.sqrt(5))
+        and V[0, 0] * V[1, 0] > 0
+    )
 
 
 def test_the_directions_of_the_largest_spread():
@@ -44,7 +56,9 @@ def test_the_sign_of_a_direction_is_free():
 def test_all_directions_rebuild_everything():
     X = _random(seed=2)
     mean, V = normal_directions(X, 5)
-    assert np.allclose(rebuild(X, mean, V), X) and np.allclose(strangeness(X, mean, V), 0)
+    assert np.allclose(rebuild(X, mean, V), X) and np.allclose(
+        strangeness(X, mean, V), 0
+    )
 
 
 def test_what_is_lost_are_the_values_left_out():

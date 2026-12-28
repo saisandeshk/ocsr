@@ -19,7 +19,10 @@ def test_no_empty_batch_at_the_end():
 
 
 def test_a_batch_larger_than_everything():
-    assert list(batches("ab", 5)) == [["a", "b"]] and list(batches("ab", 5, drop_last=True)) == []
+    assert (
+        list(batches("ab", 5)) == [["a", "b"]]
+        and list(batches("ab", 5, drop_last=True)) == []
+    )
 
 
 def test_a_source_without_an_end():

@@ -17,18 +17,24 @@ def worth(p):
 def test_two_scores_by_hand():
     # exp(ln 3) : exp(0) is 3 : 1, and at half the temperature 9 : 1.
     z = np.array([np.log(3), 0.0])
-    assert np.allclose(softmax(z, 1), [0.75, 0.25]) and np.allclose(softmax(z, 0.5), [0.9, 0.1])
+    assert np.allclose(softmax(z, 1), [0.75, 0.25]) and np.allclose(
+        softmax(z, 0.5), [0.9, 0.1]
+    )
 
 
 def test_adding_a_number_to_all_scores_changes_nothing():
     z = np.array([1.0, -2.0, 0.5])
-    assert np.allclose(softmax(z, 0.8), softmax(z + 5, 0.8)) and np.allclose(softmax(z, 0.8), softmax(z - 1e4, 0.8))
+    assert np.allclose(softmax(z, 0.8), softmax(z + 5, 0.8)) and np.allclose(
+        softmax(z, 0.8), softmax(z - 1e4, 0.8)
+    )
 
 
 def test_large_scores_and_extreme_temperatures():
     with warnings.catch_warnings():
         warnings.simplefilter("error")
-        assert np.allclose(softmax(np.array([1000.0, 1001.0]), 1), [1 / (1 + np.e), np.e / (1 + np.e)])
+        assert np.allclose(
+            softmax(np.array([1000.0, 1001.0]), 1), [1 / (1 + np.e), np.e / (1 + np.e)]
+        )
         assert np.allclose(softmax(np.array([-1000.0, 1000.0, 999.0]), 1e-6), [0, 1, 0])
         assert np.allclose(softmax(np.array([-3.0, 1.0, 9.0]), 1e6), 1 / 3, atol=1e-5)
 
@@ -57,10 +63,16 @@ def test_more_choices_need_more_heat():
 
 def test_scores_twice_as_far_apart_need_twice_the_heat():
     z = np.array([4.0, 2.0, 1.0, 0.0])
-    assert np.isclose(temperature_for(2 * z, 2.5), 2 * temperature_for(z, 2.5), rtol=1e-5)
+    assert np.isclose(
+        temperature_for(2 * z, 2.5), 2 * temperature_for(z, 2.5), rtol=1e-5
+    )
 
 
 def test_whole_numbers_and_unchanged_scores():
     z = np.array([3, 1, 2])
     softmax(z, 0.5)
-    assert np.isclose(worth(softmax(z, temperature_for(z, 2))), 2) and z.tolist() == [3, 1, 2]
+    assert np.isclose(worth(softmax(z, temperature_for(z, 2))), 2) and z.tolist() == [
+        3,
+        1,
+        2,
+    ]

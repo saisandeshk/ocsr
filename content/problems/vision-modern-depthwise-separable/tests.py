@@ -7,12 +7,18 @@ depthwise_separable_conv2d = load_solution(__file__).depthwise_separable_conv2d
 
 def some(C_in, C_out, H, W, kH, kW, seed=0):
     rng = np.random.default_rng(seed)
-    return rng.normal(size=(C_in, H, W)), rng.normal(size=(C_in, 1, kH, kW)), rng.normal(size=(C_out, C_in, 1, 1))
+    return (
+        rng.normal(size=(C_in, H, W)),
+        rng.normal(size=(C_in, 1, kH, kW)),
+        rng.normal(size=(C_out, C_in, 1, 1)),
+    )
 
 
 def test_one_map_by_hand():
     x = np.array([[[1.0, 2.0], [3.0, 4.0]]])
-    got = depthwise_separable_conv2d(x, np.ones((1, 1, 2, 2)), np.full((1, 1, 1, 1), 3.0))
+    got = depthwise_separable_conv2d(
+        x, np.ones((1, 1, 2, 2)), np.full((1, 1, 1, 1), 3.0)
+    )
     assert got.tolist() == [[[30.0]]]
 
 
@@ -26,13 +32,17 @@ def test_no_map_influences_another_in_the_first_step():
     before = depthwise_separable_conv2d(x, depthwise, keep)
     x[1] = 99
     after = depthwise_separable_conv2d(x, depthwise, keep)
-    assert np.allclose(before[[0, 2]], after[[0, 2]]) and not np.allclose(before[1], after[1])
+    assert np.allclose(before[[0, 2]], after[[0, 2]]) and not np.allclose(
+        before[1], after[1]
+    )
 
 
 def test_the_second_step_mixes_the_maps():
     x, depthwise, _ = some(2, 1, 4, 4, 2, 2)
     parts = depthwise_separable_conv2d(x, depthwise, np.eye(2)[:, :, None, None])
-    got = depthwise_separable_conv2d(x, depthwise, np.array([[2.0, -3.0]])[:, :, None, None])
+    got = depthwise_separable_conv2d(
+        x, depthwise, np.array([[2.0, -3.0]])[:, :, None, None]
+    )
     assert np.allclose(got[0], 2 * parts[0] - 3 * parts[1])
 
 

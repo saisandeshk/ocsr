@@ -23,7 +23,11 @@ def test_vectors_at_right_angles_by_hand():
     v, u, U_neg = np.array([1.0, 0.0]), np.array([0.0, 2.0]), np.array([[0.0, 4.0]])
     loss, new_v, new_u, new_neg = ns_step(v, u, U_neg, rate=0.1)
     assert np.isclose(loss, 2 * math.log(2)) and isinstance(loss, float)
-    assert np.allclose(new_v, [1, -0.1]) and np.allclose(new_u, [0.05, 2]) and np.allclose(new_neg, [[-0.05, 4]])
+    assert (
+        np.allclose(new_v, [1, -0.1])
+        and np.allclose(new_u, [0.05, 2])
+        and np.allclose(new_neg, [[-0.05, 4]])
+    )
 
 
 def test_the_loss_agrees_with_the_formula():
@@ -41,7 +45,11 @@ def test_every_vector_moves_against_its_slope():
     assert np.allclose(u - new_u, slope(lambda h: loss_of(v, u + h, U_neg)), atol=1e-7)
     for n in range(4):
         only = np.eye(4)[n][:, None]
-        assert np.allclose(U_neg[n] - new_neg[n], slope(lambda h: loss_of(v, u, U_neg + only * h)), atol=1e-7)
+        assert np.allclose(
+            U_neg[n] - new_neg[n],
+            slope(lambda h: loss_of(v, u, U_neg + only * h)),
+            atol=1e-7,
+        )
 
 
 def test_the_real_pair_comes_closer_and_the_others_go_away():
@@ -49,7 +57,11 @@ def test_the_real_pair_comes_closer_and_the_others_go_away():
     before, others = u @ v, U_neg @ v
     for _ in range(200):
         loss, v, u, U_neg = ns_step(v, u, U_neg, rate=0.1)
-    assert u @ v > max(before, 2) and (U_neg @ v < np.minimum(others, -1.5)).all() and loss < 0.4
+    assert (
+        u @ v > max(before, 2)
+        and (U_neg @ v < np.minimum(others, -1.5)).all()
+        and loss < 0.4
+    )
 
 
 def test_dot_products_of_any_size():
@@ -58,7 +70,12 @@ def test_dot_products_of_any_size():
         warnings.simplefilter("error")
         good, new_v, _, _ = ns_step(v, np.array([1.0]), np.array([[-1.0]]), 0.1)
         bad, _, new_u, _ = ns_step(v, np.array([-1.0]), np.array([[1.0]]), 0.001)
-    assert np.isclose(good, 0) and np.allclose(new_v, v) and np.isclose(bad, 2000) and np.allclose(new_u, [0])
+    assert (
+        np.isclose(good, 0)
+        and np.allclose(new_v, v)
+        and np.isclose(bad, 2000)
+        and np.allclose(new_u, [0])
+    )
 
 
 def test_the_shapes_stay_the_same():

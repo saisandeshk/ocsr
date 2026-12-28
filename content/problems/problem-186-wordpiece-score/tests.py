@@ -30,7 +30,9 @@ def test_a_piece_that_stands_twice_in_a_word_counts_twice():
 
 def test_a_piece_at_the_start_is_not_the_one_inside():
     scores = pair_scores(corpus(noon=1))
-    assert scores["n", "##o"] == pytest.approx(1 / 2) and scores["##o", "##n"] == pytest.approx(1 / 2)
+    assert scores["n", "##o"] == pytest.approx(1 / 2) and scores[
+        "##o", "##n"
+    ] == pytest.approx(1 / 2)
 
 
 def test_the_words_of_the_hugging_face_course():
@@ -56,14 +58,20 @@ def test_among_equal_pairs_the_first_in_order_wins():
 
 
 def test_pieces_that_are_glued_already_go_on():
-    words = {("qu", "##i", "##t"): 2, ("qu", "##e", "##e", "##n"): 2, ("s", "##i", "##t"): 1}
+    words = {
+        ("qu", "##i", "##t"): 2,
+        ("qu", "##e", "##e", "##n"): 2,
+        ("s", "##i", "##t"): 1,
+    }
     expected = {}
     pieces = [p for w, n in words.items() for p in w * n]
     for w, n in words.items():
         for pair in zip(w, w[1:]):
             expected[pair] = expected.get(pair, 0) + n
     for (a, b), n in expected.items():
-        assert pair_scores(words)[a, b] == pytest.approx(float(Fraction(n, pieces.count(a) * pieces.count(b))))
+        assert pair_scores(words)[a, b] == pytest.approx(
+            float(Fraction(n, pieces.count(a) * pieces.count(b)))
+        )
     assert next_piece(words) == "##it"
 
 

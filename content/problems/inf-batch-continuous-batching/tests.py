@@ -25,12 +25,18 @@ def by_seats(requests, slots, refill):
 
 def test_enough_seats_for_all():
     requests = [(0, 3), (0, 1), (0, 7)]
-    assert finish_steps(requests, 3, True) == finish_steps(requests, 5, False) == [3, 1, 7]
+    assert (
+        finish_steps(requests, 3, True) == finish_steps(requests, 5, False) == [3, 1, 7]
+    )
 
 
 def test_a_single_seat_serves_one_after_the_other():
     requests = [(0, 3), (0, 1), (0, 7)]
-    assert finish_steps(requests, 1, True) == finish_steps(requests, 1, False) == [3, 4, 11]
+    assert (
+        finish_steps(requests, 1, True)
+        == finish_steps(requests, 1, False)
+        == [3, 4, 11]
+    )
 
 
 def test_a_batch_that_stays_together_waits_for_the_longest():
@@ -60,16 +66,24 @@ def test_without_requests_nothing_is_done():
 def test_random_loads_against_seats_with_clocks():
     rng = random.Random(0)
     for _ in range(300):
-        requests = sorted((rng.randint(0, 20), rng.randint(1, 9)) for _ in range(rng.randint(1, 12)))
+        requests = sorted(
+            (rng.randint(0, 20), rng.randint(1, 9)) for _ in range(rng.randint(1, 12))
+        )
         slots = rng.randint(1, 4)
         for refill in (True, False):
-            assert finish_steps(requests, slots, refill) == by_seats(requests, slots, refill), (requests, slots)
+            assert finish_steps(requests, slots, refill) == by_seats(
+                requests, slots, refill
+            ), (requests, slots)
 
 
 def test_filling_seats_at_once_ends_much_earlier():
     rng = random.Random(1)
-    requests = [(0, 800 if rng.random() < 0.05 else rng.randint(1, 100)) for _ in range(400)]
-    assert max(finish_steps(requests, 32, True)) < 0.4 * max(finish_steps(requests, 32, False))
+    requests = [
+        (0, 800 if rng.random() < 0.05 else rng.randint(1, 100)) for _ in range(400)
+    ]
+    assert max(finish_steps(requests, 32, True)) < 0.4 * max(
+        finish_steps(requests, 32, False)
+    )
 
 
 def test_the_list_of_requests_is_left_as_it_was():

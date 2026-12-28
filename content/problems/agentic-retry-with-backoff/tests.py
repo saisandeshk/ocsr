@@ -15,7 +15,8 @@ class Nearly1(random.Random):
 
 
 class Script:
-    """Work that fails or answers as it is written down, and a sleep that notes how long."""
+    """Work that fails or answers as it is written down,
+    and a sleep that notes how long."""
 
     def __init__(self, *answers):
         self.answers, self.calls, self.waits = answers, 0, []
@@ -43,7 +44,9 @@ def test_it_tries_again_until_it_succeeds():
 
 def test_it_gives_up_and_passes_on_the_last_error():
     last = TimeoutError("the third")
-    script = Script(ConnectionError("the first"), ConnectionError("the second"), last, "too late")
+    script = Script(
+        ConnectionError("the first"), ConnectionError("the second"), last, "too late"
+    )
     with pytest.raises(TimeoutError) as caught:
         script.run(tries=3)
     assert caught.value is last and script.calls == 3
@@ -81,4 +84,6 @@ def test_the_waits_are_spread_over_the_whole_range():
     for wait in script.waits:
         assert 0 <= wait <= 3
         tenths[min(9, int(wait / 0.3))] += 1
-    assert min(tenths) > 130 and max(tenths) < 270, f"waits in each tenth of the range: {tenths}"
+    assert min(tenths) > 130 and max(tenths) < 270, (
+        f"waits in each tenth of the range: {tenths}"
+    )

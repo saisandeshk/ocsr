@@ -11,7 +11,9 @@ CORNERS = np.array([[-5.0, 0.0], [0.0, 5.0], [5.0, 0.0], [0.0, -5.0]])
 def heaps(centers, seed=0, n=40, spread=1.0):
     rng = np.random.default_rng(seed)
     y = rng.permutation(np.repeat(range(len(centers)), n))
-    return np.array(centers, dtype=float)[y] + spread * rng.normal(size=(len(y), len(centers[0]))), y
+    return np.array(centers, dtype=float)[y] + spread * rng.normal(
+        size=(len(y), len(centers[0]))
+    ), y
 
 
 def score(X, t, x):
@@ -35,7 +37,9 @@ def test_two_classes_give_the_same_both_ways():
 def test_the_middle_of_three_is_lost_and_found():
     X, y = heaps([[-6, 0], [0, 0], [6, 0]], seed=2)
     lost, found = one_vs_rest(X, y, X), one_vs_one(X, y, X)
-    assert (lost[y == 1] == 1).mean() < 0.3 and (lost[y != 1] == y[y != 1]).mean() > 0.95
+    assert (lost[y == 1] == 1).mean() < 0.3 and (
+        lost[y != 1] == y[y != 1]
+    ).mean() > 0.95
     assert (found == y).mean() > 0.95
 
 
@@ -61,13 +65,24 @@ def test_each_duel_sees_only_its_own_two_classes():
 
 
 def test_the_same_number_of_votes_gives_the_smallest_class():
-    # Near the center there is a place where each class wins one of the three duels. The answer is 0 there.
-    X = np.array([[0.0, 1.0], [0.1, 1.0], [1.0, -1.0], [1.0, -1.1], [-1.0, -1.0], [-1.1, -1.0]])
+    # Near the center there is a place where each class wins one of the three duels.
+    # The answer is 0 there.
+    X = np.array(
+        [[0.0, 1.0], [0.1, 1.0], [1.0, -1.0], [1.0, -1.1], [-1.0, -1.0], [-1.1, -1.0]]
+    )
     y = np.array([0, 0, 1, 1, 2, 2])
     circles = []
-    for x in np.stack(np.meshgrid(np.linspace(-0.2, 0.2, 41), np.linspace(-0.4, 0.2, 41)), -1).reshape(-1, 2):
-        s01, s02, s12 = (score(X[y != out], y[y != out] == j, x) for out, j in ((2, 1), (1, 2), (0, 2)))
-        if min(abs(s01), abs(s02), abs(s12)) > 1e-6 and (s01 > 0, s02 > 0, s12 > 0) in ((1, 0, 1), (0, 1, 0)):
+    for x in np.stack(
+        np.meshgrid(np.linspace(-0.2, 0.2, 41), np.linspace(-0.4, 0.2, 41)), -1
+    ).reshape(-1, 2):
+        s01, s02, s12 = (
+            score(X[y != out], y[y != out] == j, x)
+            for out, j in ((2, 1), (1, 2), (0, 2))
+        )
+        if min(abs(s01), abs(s02), abs(s12)) > 1e-6 and (s01 > 0, s02 > 0, s12 > 0) in (
+            (1, 0, 1),
+            (0, 1, 0),
+        ):
             circles.append(x)
     assert len(circles) > 3 and not one_vs_one(X, y, np.array(circles)).any()
 

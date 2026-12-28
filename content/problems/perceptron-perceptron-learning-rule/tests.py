@@ -23,8 +23,12 @@ def test_the_first_row_is_a_mistake_and_is_added():
 
 
 def test_four_rows_followed_by_hand():
-    # (1, 0) yes: added. (0, 1) no: score 1, subtracted: w = (1, -1), b = 0. (2, 1) yes: 1. (0, 3) no: -3.
-    X, y = np.array([[1.0, 0.0], [0.0, 1.0], [2.0, 1.0], [0.0, 3.0]]), np.array([1, -1, 1, -1])
+    # (1, 0) yes: added. (0, 1) no: score 1, subtracted: w = (1, -1), b = 0.
+    # (2, 1) yes: 1. (0, 3) no: -3.
+    X, y = (
+        np.array([[1.0, 0.0], [0.0, 1.0], [2.0, 1.0], [0.0, 3.0]]),
+        np.array([1, -1, 1, -1]),
+    )
     w, b, mistakes = perceptron_train(X, y, 10)
     assert w.tolist() == [1, -1] and b == 0 and mistakes == 2
 
@@ -43,12 +47,19 @@ def test_it_separates_what_can_be_separated():
 
 
 def test_the_limit_with_numbers_by_hand():
-    # The rows (3, 1) and (-1, 1), v = (1, 0). R ** 2 = 10, the gap is 1. The length of v does not matter.
+    # The rows (3, 1) and (-1, 1), v = (1, 0). R ** 2 = 10, the gap is 1.
+    # The length of v does not matter.
     X, y = np.array([[3.0], [-1.0]]), np.array([1, -1])
     got = most_mistakes(X, y, np.array([1.0]), 0.0)
-    assert got == pytest.approx(10) and most_mistakes(X, y, np.array([50.0]), 0.0) == pytest.approx(10)
-    # v = (1, -1): the scores are 2 and -2, and its length is the root of 2, so the gap is too.
-    assert most_mistakes(X, y, np.array([1.0]), -1.0) == pytest.approx(10 / 2) and type(got) is float
+    assert got == pytest.approx(10) and most_mistakes(
+        X, y, np.array([50.0]), 0.0
+    ) == pytest.approx(10)
+    # v = (1, -1): the scores are 2 and -2, and its length is the root of 2,
+    # so the gap is too.
+    assert (
+        most_mistakes(X, y, np.array([1.0]), -1.0) == pytest.approx(10 / 2)
+        and type(got) is float
+    )
 
 
 def test_the_mistakes_never_exceed_the_limit():
@@ -63,9 +74,16 @@ def test_ten_times_the_rows_do_not_make_ten_times_the_mistakes():
 
 
 def test_exactly_one_of_two_is_never_learned():
-    X, y = np.array([[0.0, 0.0], [0.0, 1.0], [1.0, 0.0], [1.0, 1.0]]), np.array([-1, 1, 1, -1])
+    X, y = (
+        np.array([[0.0, 0.0], [0.0, 1.0], [1.0, 0.0], [1.0, 1.0]]),
+        np.array([-1, 1, 1, -1]),
+    )
     mistakes = [perceptron_train(X, y, rounds)[2] for rounds in (50, 100, 200)]
-    assert mistakes[0] >= 50 and mistakes[1] >= mistakes[0] + 50 and mistakes[2] >= mistakes[1] + 100
+    assert (
+        mistakes[0] >= 50
+        and mistakes[1] >= mistakes[0] + 50
+        and mistakes[2] >= mistakes[1] + 100
+    )
 
 
 def test_the_rows_stay_as_they_are():

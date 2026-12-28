@@ -8,14 +8,19 @@ join_closest = _module.join_closest
 
 
 def _by_definition(X, clusters, link):
-    """Clusters as lists of rows, and every distance worked out from the points again."""
+    """Clusters as lists of rows, and every distance worked out
+    from the points again."""
     groups, heights = [[i] for i in range(len(X))], []
     choose = min if link == "single" else max
     while len(groups) > clusters:
         best = None
         for a in range(len(groups)):
             for b in range(a + 1, len(groups)):
-                h = choose(np.sqrt(np.sum((X[i] - X[j]) ** 2)) for i in groups[a] for j in groups[b])
+                h = choose(
+                    np.sqrt(np.sum((X[i] - X[j]) ** 2))
+                    for i in groups[a]
+                    for j in groups[b]
+                )
                 if best is None or h < best[0]:
                     best = h, a, b
         h, a, b = best
@@ -74,7 +79,11 @@ def test_the_heights_never_fall():
     X = np.random.default_rng(2).normal(size=(40, 3))
     for link in ("single", "complete"):
         heights = join_closest(X, 1, link)[1]
-        assert len(heights) == 39 and heights == sorted(heights) and all(type(h) is float for h in heights)
+        assert (
+            len(heights) == 39
+            and heights == sorted(heights)
+            and all(type(h) is float for h in heights)
+        )
 
 
 def test_as_many_clusters_as_points():

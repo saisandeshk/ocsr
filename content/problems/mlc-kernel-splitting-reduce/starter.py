@@ -2,7 +2,8 @@ import numpy as np
 
 
 def tree_sum(x: np.ndarray, block: int) -> tuple[np.float32, int]:
-    """The sum of (N,) float32 numbers, added in blocks, and how many launches that takes."""
+    """The sum of (N,) float32 numbers, added in blocks,
+    and how many launches that takes."""
     ...
 
 

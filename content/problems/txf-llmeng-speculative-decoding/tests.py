@@ -2,8 +2,14 @@ from solution import generate, lookup_draft
 
 
 def round_and_round(tokens):
-    """A model whose next token depends on the last three. After a while it repeats itself."""
-    return [(3 * tokens[i] + 5 * tokens[max(i - 1, 0)] + tokens[max(i - 2, 0)] + 1) % 7 for i in range(len(tokens))]
+    """A model whose next token depends on the last three.
+
+    After a while it repeats itself.
+    """
+    return [
+        (3 * tokens[i] + 5 * tokens[max(i - 1, 0)] + tokens[max(i - 2, 0)] + 1) % 7
+        for i in range(len(tokens))
+    ]
 
 
 def alone(model, prompt, new):
@@ -62,7 +68,9 @@ def test_without_a_draft_every_token_takes_a_run():
 def test_a_wrong_token_ends_the_draft_there():
     # After 1 2 the draft is 3 4, but the model wants 3 5 here.
     answer = [1, 2, 3, 4, 1, 2, 3, 5]
-    model = lambda tokens: [answer[i + 1] if i + 1 < len(answer) else 0 for i in range(len(tokens))]
+    model = lambda tokens: [
+        answer[i + 1] if i + 1 < len(answer) else 0 for i in range(len(tokens))
+    ]
     text, runs = generate(model, answer[:6], 2, 2, 2)
     assert text == answer
     assert runs == 1

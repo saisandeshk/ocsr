@@ -14,7 +14,12 @@ def some(N, D, seed=0):
 
 def loss_of(scores):
     """The loss by its formula, row by row."""
-    return np.mean([-math.log(math.exp(s[i]) / sum(math.exp(v) for v in s)) for i, s in enumerate(scores)])
+    return np.mean(
+        [
+            -math.log(math.exp(s[i]) / sum(math.exp(v) for v in s))
+            for i, s in enumerate(scores)
+        ]
+    )
 
 
 def scores_of(images, texts, temperature):
@@ -49,7 +54,9 @@ def test_the_pushes_are_the_slopes_of_the_loss():
         for j in range(4):
             h = np.zeros((4, 4))
             h[i, j] = 1e-5
-            assert np.isclose(push[i, j], (loss_of(s + h) - loss_of(s - h)) / 2e-5, atol=1e-8), (i, j)
+            assert np.isclose(
+                push[i, j], (loss_of(s + h) - loss_of(s - h)) / 2e-5, atol=1e-8
+            ), (i, j)
 
 
 def test_vectors_that_know_nothing_pay_the_logarithm_of_the_number():

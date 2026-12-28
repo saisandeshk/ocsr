@@ -41,16 +41,25 @@ def test_agrees_with_the_rank_of_the_first_columns():
         M, N = rng.integers(1, 7, size=2)
         A = rng.integers(-1, 2, size=(M, N)) @ np.diag(rng.integers(0, 3, size=N))
         ranks = [0] + [int(np.linalg.matrix_rank(A[:, : j + 1])) for j in range(N)]
-        assert new_columns(A) == [j for j in range(N) if ranks[j + 1] > ranks[j]], A.tolist()
+        assert new_columns(A) == [j for j in range(N) if ranks[j + 1] > ranks[j]], (
+            A.tolist()
+        )
 
 
 def test_rounding_is_not_taken_for_something_new():
     rng = np.random.default_rng(2)
     a, b = rng.normal(size=(2, 8))
-    assert new_columns(np.column_stack([a, b, a / 3 + b / 7, 0.1 * a - 0.3 * b])) == [0, 1]
+    assert new_columns(np.column_stack([a, b, a / 3 + b / 7, 0.1 * a - 0.3 * b])) == [
+        0,
+        1,
+    ]
 
 
 def test_plain_numbers_and_an_unchanged_table():
     A = np.array([[1, 2], [3, 4]])
     got = new_columns(A)
-    assert got == [0, 1] and all(type(j) is int for j in got) and A.tolist() == [[1, 2], [3, 4]]
+    assert (
+        got == [0, 1]
+        and all(type(j) is int for j in got)
+        and A.tolist() == [[1, 2], [3, 4]]
+    )

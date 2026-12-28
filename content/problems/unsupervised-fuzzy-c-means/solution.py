@@ -2,7 +2,10 @@ import numpy as np
 
 
 def memberships(X: np.ndarray, centers: np.ndarray, m: float = 2.0) -> np.ndarray:
-    """How much each point belongs to each group, (N, K), with rows that add up to 1. X: (N, D). centers: (K, D)."""
+    """How much each point belongs to each group, (N, K), with rows that add up to 1.
+
+    X: (N, D). centers: (K, D).
+    """
     if m <= 1:
         raise ValueError("m has to be above 1")
     d = ((X[:, None] - centers) ** 2).sum(axis=2)

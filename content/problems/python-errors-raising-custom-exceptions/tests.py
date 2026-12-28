@@ -26,7 +26,11 @@ def test_a_shape_that_fits():
 def test_a_length_that_is_wrong():
     with pytest.raises(ShapeError) as problem:
         check_shape(np.zeros((2, 3)), (2, 4), name="weights")
-    assert (problem.value.name, problem.value.expected, problem.value.got) == ("weights", (2, 4), (2, 3))
+    assert (problem.value.name, problem.value.expected, problem.value.got) == (
+        "weights",
+        (2, 4),
+        (2, 3),
+    )
 
 
 def test_the_number_of_axes_counts():
@@ -36,7 +40,10 @@ def test_the_number_of_axes_counts():
 
 
 def test_a_text_stands_for_the_same_length():
-    assert check_shape(np.zeros((8, 3, 32, 32)), ("batch", 3, "side", "side")) == {"batch": 8, "side": 32}
+    assert check_shape(np.zeros((8, 3, 32, 32)), ("batch", 3, "side", "side")) == {
+        "batch": 8,
+        "side": 32,
+    }
     with pytest.raises(ShapeError):
         check_shape(np.zeros((8, 32, 30)), ("batch", "side", "side"))
 

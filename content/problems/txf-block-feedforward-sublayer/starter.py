@@ -9,9 +9,16 @@ gelu_forward, gelu_backward = _gelu.gelu_forward, _gelu.gelu_backward
 
 
 def feedforward_sublayer(
-    x: np.ndarray, weight1: np.ndarray, bias1: np.ndarray, weight2: np.ndarray, bias2: np.ndarray
+    x: np.ndarray,
+    weight1: np.ndarray,
+    bias1: np.ndarray,
+    weight2: np.ndarray,
+    bias2: np.ndarray,
 ) -> np.ndarray:
-    """Two linear layers with a GELU between them. x, result: (..., d). weight1: (h, d). weight2: (d, h)."""
+    """Two linear layers with a GELU between them.
+
+    x, result: (..., d). weight1: (h, d). weight2: (d, h).
+    """
     ...
 
 
@@ -23,5 +30,8 @@ def feedforward_backward(
     weight2: np.ndarray,
     bias2: np.ndarray,
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
-    """The gradients (grad_x, grad_weight1, grad_bias1, grad_weight2, grad_bias2). grad_output: (..., d)."""
+    """The gradients (grad_x, grad_weight1, grad_bias1, grad_weight2, grad_bias2).
+
+    grad_output: (..., d).
+    """
     ...

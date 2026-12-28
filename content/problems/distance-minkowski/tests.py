@@ -17,7 +17,9 @@ def test_three_east_and_four_north():
 
 def test_a_distance_for_each_point():
     X = np.random.default_rng(0).normal(size=(6, 3))
-    assert distances(X, X[2], 2).shape == (6,) and distances(X[:3], X[2], 1).shape == (3,)
+    assert distances(X, X[2], 2).shape == (6,) and distances(X[:3], X[2], 1).shape == (
+        3,
+    )
 
 
 def test_agrees_with_numpy():
@@ -51,7 +53,9 @@ def test_a_detour_is_never_shorter():
     for p in (1, 1.3, 2, 7, np.inf):
         a, b, c = rng.normal(size=(3, 200, 4))
         for i in range(200):
-            ab, bc, ac = (distances(u[i : i + 1], v[i], p)[0] for u, v in ((a, b), (b, c), (a, c)))
+            ab, bc, ac = (
+                distances(u[i : i + 1], v[i], p)[0] for u, v in ((a, b), (b, c), (a, c))
+            )
             assert ac <= ab + bc + 1e-12, p
 
 

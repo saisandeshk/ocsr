@@ -19,7 +19,12 @@ def test_by_name_in_any_order():
 
 
 def test_what_is_empty_takes_its_default():
-    assert bind(NAMES, DEFAULTS, ("d", 0.1), {}) == {"data": "d", "rate": 0.1, "epochs": 1, "seed": None}
+    assert bind(NAMES, DEFAULTS, ("d", 0.1), {}) == {
+        "data": "d",
+        "rate": 0.1,
+        "epochs": 1,
+        "seed": None,
+    }
 
 
 def test_a_value_goes_before_a_default():

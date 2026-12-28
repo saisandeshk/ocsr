@@ -10,8 +10,12 @@ FIVE = [(0, 0.1), (100, 0.15), (250, 0.3), (1_000, 0.35), (5_000, 0.5)]
 
 
 def euro_by_euro(income, brackets):
-    """The same tax, slowly: each euro pays the rate of the last border that lies below it."""
-    return sum([rate for above, rate in brackets if above < euro][-1] for euro in range(1, income + 1))
+    """The same tax, slowly: each euro pays the rate of the last border
+    that lies below it."""
+    return sum(
+        [rate for above, rate in brackets if above < euro][-1]
+        for euro in range(1, income + 1)
+    )
 
 
 def test_the_rate_in_the_middle_of_each_bracket():
@@ -19,7 +23,12 @@ def test_the_rate_in_the_middle_of_each_bracket():
 
 
 def test_the_border_belongs_to_the_lower_bracket():
-    assert [rate_at(x, BRACKETS) for x in (10_000, 10_001, 40_000, 40_000.01)] == [0.0, 0.2, 0.2, 0.4]
+    assert [rate_at(x, BRACKETS) for x in (10_000, 10_001, 40_000, 40_000.01)] == [
+        0.0,
+        0.2,
+        0.2,
+        0.4,
+    ]
 
 
 def test_an_income_of_nothing_has_the_first_rate():
@@ -27,12 +36,16 @@ def test_an_income_of_nothing_has_the_first_rate():
 
 
 def test_the_cliff_takes_one_rate_for_everything():
-    assert math.isclose(cliff_tax(40_000, BRACKETS), 8_000) and math.isclose(cliff_tax(50_000, BRACKETS), 20_000)
+    assert math.isclose(cliff_tax(40_000, BRACKETS), 8_000) and math.isclose(
+        cliff_tax(50_000, BRACKETS), 20_000
+    )
 
 
 def test_each_rate_counts_only_inside_its_bracket():
     # 30,000 at 20 % and 10,000 at 40 %.
-    assert math.isclose(tax(50_000, BRACKETS), 10_000) and math.isclose(tax(12_000, BRACKETS), 400)
+    assert math.isclose(tax(50_000, BRACKETS), 10_000) and math.isclose(
+        tax(12_000, BRACKETS), 400
+    )
 
 
 def test_five_brackets_agree_with_a_count_euro_by_euro():
@@ -41,7 +54,9 @@ def test_five_brackets_agree_with_a_count_euro_by_euro():
 
 
 def test_a_single_bracket_is_one_rate_for_all():
-    assert math.isclose(tax(80, [(0, 0.25)]), 20) and math.isclose(cliff_tax(80, [(0, 0.25)]), 20)
+    assert math.isclose(tax(80, [(0, 0.25)]), 20) and math.isclose(
+        cliff_tax(80, [(0, 0.25)]), 20
+    )
 
 
 def test_more_income_never_leaves_less():

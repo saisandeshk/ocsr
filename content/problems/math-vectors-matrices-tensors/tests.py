@@ -14,7 +14,12 @@ def test_a_vector_lies_as_it_is():
 
 def test_a_matrix_lies_row_after_row():
     assert [place(i, (2, 3)) for i in ((0, 0), (0, 2), (1, 0), (1, 2))] == [0, 2, 3, 5]
-    assert [index_at(at, (2, 3)) for at in (0, 2, 3, 5)] == [(0, 0), (0, 2), (1, 0), (1, 2)]
+    assert [index_at(at, (2, 3)) for at in (0, 2, 3, 5)] == [
+        (0, 0),
+        (0, 2),
+        (1, 0),
+        (1, 2),
+    ]
 
 
 def test_three_axes_by_hand():
@@ -41,4 +46,9 @@ def test_the_first_length_changes_no_place():
 def test_a_tensor_that_is_far_too_large_to_build():
     shape = (10**6, 3, 4096, 4096)
     at = place((999_999, 2, 4095, 4095), shape)
-    assert at == 10**6 * 3 * 4096 * 4096 - 1 and index_at(at, shape) == (999_999, 2, 4095, 4095)
+    assert at == 10**6 * 3 * 4096 * 4096 - 1 and index_at(at, shape) == (
+        999_999,
+        2,
+        4095,
+        4095,
+    )

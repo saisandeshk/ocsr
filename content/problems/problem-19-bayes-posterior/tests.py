@@ -21,7 +21,8 @@ def test_without_a_result_nothing_changes():
 
 
 def test_one_positive_result_counted_in_people():
-    # Of 1000 people, 200 are ill and 160 of them are found. Of the 800 healthy ones, 80 get a false alarm.
+    # Of 1000 people, 200 are ill and 160 of them are found.
+    # Of the 800 healthy ones, 80 get a false alarm.
     assert posterior(0.2, 0.8, 0.1, [True]) == pytest.approx(160 / 240)
 
 
@@ -30,7 +31,12 @@ def test_one_negative_result_counted_in_people():
 
 
 def test_mixed_results_agree_with_the_products():
-    for results in ([True, True], [True, False], [False, True, True, False], [True] * 6 + [False] * 3):
+    for results in (
+        [True, True],
+        [True, False],
+        [False, True, True, False],
+        [True] * 6 + [False] * 3,
+    ):
         want = by_products(0.03, 0.7, 0.25, results)
         assert posterior(0.03, 0.7, 0.25, results) == pytest.approx(want), results
 
@@ -48,7 +54,11 @@ def test_thousands_of_results():
 
 
 def test_the_smallest_number_of_positives():
-    for prior, hit, false_alarm, sure in ((0.001, 0.99, 0.02, 0.99), (0.01, 0.7, 0.5, 0.95), (0.4, 0.9, 0.1, 0.5)):
+    for prior, hit, false_alarm, sure in (
+        (0.001, 0.99, 0.02, 0.99),
+        (0.01, 0.7, 0.5, 0.95),
+        (0.4, 0.9, 0.1, 0.5),
+    ):
         m = positives_needed(prior, hit, false_alarm, sure)
         assert isinstance(m, int)
         assert by_products(prior, hit, false_alarm, [True] * m) >= sure, prior
@@ -56,4 +66,7 @@ def test_the_smallest_number_of_positives():
 
 
 def test_nothing_is_needed_if_one_is_sure_already():
-    assert positives_needed(0.8, 0.9, 0.1, 0.7) == 0 and positives_needed(0.999, 0.6, 0.5, 0.2) == 0
+    assert (
+        positives_needed(0.8, 0.9, 0.1, 0.7) == 0
+        and positives_needed(0.999, 0.6, 0.5, 0.2) == 0
+    )

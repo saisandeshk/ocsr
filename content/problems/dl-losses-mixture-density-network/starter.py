@@ -2,7 +2,10 @@ import numpy as np
 
 
 def mdn_loss(raw: np.ndarray, y: np.ndarray) -> float:
-    """The mean of -ln p(y). raw: (N, 3K), for each example K scores, K centers and K log-widths. y: (N,)."""
+    """The mean of -ln p(y).
+
+    raw: (N, 3K), for each example K scores, K centers and K log-widths. y: (N,).
+    """
     ...
 
 

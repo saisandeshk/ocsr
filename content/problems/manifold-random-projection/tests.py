@@ -27,7 +27,10 @@ def test_the_same_points_are_not_stretched():
 def test_agrees_with_a_loop_over_all_pairs():
     rng = np.random.default_rng(1)
     X, Y = rng.normal(size=(12, 7)) + 5, rng.normal(size=(12, 3))
-    q = [np.linalg.norm(Y[i] - Y[j]) / np.linalg.norm(X[i] - X[j]) for i, j in combinations(range(12), 2)]
+    q = [
+        np.linalg.norm(Y[i] - Y[j]) / np.linalg.norm(X[i] - X[j])
+        for i, j in combinations(range(12), 2)
+    ]
     assert np.allclose(stretch(X, Y), (min(q), max(q)))
 
 

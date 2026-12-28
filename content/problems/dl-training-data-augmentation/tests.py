@@ -5,7 +5,11 @@ import numpy as np
 from _load import load_solution
 
 _module = load_solution(__file__)
-horizontal_flip, random_crop, augment = _module.horizontal_flip, _module.random_crop, _module.augment
+horizontal_flip, random_crop, augment = (
+    _module.horizontal_flip,
+    _module.random_crop,
+    _module.augment,
+)
 
 
 def test_left_and_right_are_exchanged():
@@ -15,11 +19,14 @@ def test_left_and_right_are_exchanged():
 
 def test_the_colors_of_a_pixel_stay_in_order():
     image = np.arange(12).reshape(2, 2, 3)
-    assert np.array_equal(horizontal_flip(image), [[[3, 4, 5], [0, 1, 2]], [[9, 10, 11], [6, 7, 8]]])
+    assert np.array_equal(
+        horizontal_flip(image), [[[3, 4, 5], [0, 1, 2]], [[9, 10, 11], [6, 7, 8]]]
+    )
 
 
 def test_a_crop_is_a_window_of_the_image():
-    # The number at row r and column c is 10 r + c, so the corner says where the window began.
+    # The number at row r and column c is 10 r + c,
+    # so the corner says where the window began.
     image = np.arange(50).reshape(5, 10)
     crop = random_crop(image, 2, 4, np.random.default_rng(0))
     top, left = divmod(crop[0, 0], 10)
@@ -28,7 +35,8 @@ def test_a_crop_is_a_window_of_the_image():
 
 
 def test_every_place_is_equally_likely():
-    # A window of 2 x 3 fits into 4 x 5 at 3 x 3 places. Of 9000 draws each gets 1000, give or take 150.
+    # A window of 2 x 3 fits into 4 x 5 at 3 x 3 places.
+    # Of 9000 draws each gets 1000, give or take 150.
     image, rng = np.arange(20).reshape(4, 5), np.random.default_rng(1)
     corners = Counter(int(random_crop(image, 2, 3, rng)[0, 0]) for _ in range(9000))
     assert sorted(corners) == [0, 1, 2, 5, 6, 7, 10, 11, 12]

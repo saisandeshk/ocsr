@@ -18,7 +18,8 @@ def highway_layer(
 
 
 def highway_stack(x: np.ndarray, layers: list[tuple]) -> tuple[np.ndarray, np.ndarray]:
-    """The output (N, D) after all layers, and the share of x that has passed every gate, (N, D).
+    """The output (N, D) after all layers, and the share of x that has passed
+    every gate, (N, D).
 
     x: (N, D). layers: a tuple (W_h, b_h, W_t, b_t) for each layer.
     """

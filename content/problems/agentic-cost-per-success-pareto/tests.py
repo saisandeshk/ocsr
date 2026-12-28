@@ -15,7 +15,9 @@ def _by_definition(points):
 
 
 def test_failed_runs_are_paid_for():
-    assert math.isclose(cost_per_success([1.0, 2.0, 3.0, 4.0], [True, False, True, False]), 5)
+    assert math.isclose(
+        cost_per_success([1.0, 2.0, 3.0, 4.0], [True, False, True, False]), 5
+    )
     assert math.isclose(cost_per_success([1.0, 9.0], [True, False]), 10)
 
 
@@ -48,7 +50,9 @@ def test_twins_go_together():
 
 def test_a_small_picture_by_hand():
     # 2 is beaten by 0, 4 by 3 at the same cost, 5 by 1 with the same rate.
-    assert pareto_front([(1.0, 0.4), (3.0, 0.7), (2.0, 0.35), (5.0, 0.8), (5.0, 0.7), (4.0, 0.7)]) == [0, 1, 3]
+    assert pareto_front(
+        [(1.0, 0.4), (3.0, 0.7), (2.0, 0.35), (5.0, 0.8), (5.0, 0.7), (4.0, 0.7)]
+    ) == [0, 1, 3]
 
 
 def test_no_points_and_one_point():

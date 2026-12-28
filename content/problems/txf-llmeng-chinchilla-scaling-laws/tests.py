@@ -28,7 +28,9 @@ def test_a_larger_model_needs_fewer_tokens():
 def test_a_model_that_is_too_small_never_gets_there():
     assert tokens_for(1e8, 2.0) == math.inf
     N = (406.4 / 0.31) ** (1 / 0.34)
-    assert tokens_for(N * 0.999, 2.0) == math.inf and tokens_for(N * 1.01, 2.0) < math.inf
+    assert (
+        tokens_for(N * 0.999, 2.0) == math.inf and tokens_for(N * 1.01, 2.0) < math.inf
+    )
 
 
 def test_the_whole_life_is_counted():

@@ -27,7 +27,11 @@ def parts(e):
 
 
 def test_the_shortest_expressions():
-    assert derivative("x", "x") == 1 and derivative("y", "x") == 0 and derivative(7, "x") == 0
+    assert (
+        derivative("x", "x") == 1
+        and derivative("y", "x") == 0
+        and derivative(7, "x") == 0
+    )
 
 
 def test_sums_and_products_by_their_rules():

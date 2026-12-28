@@ -17,5 +17,9 @@ def retry(
     wait: float = 1.0,
     sleep: Callable[[float], Any] = time.sleep,
 ) -> Any:
-    """What function() returns. After an error of the kinds in on it waits, twice as long each time, and tries again."""
+    """What function() returns.
+
+    After an error of the kinds in on it waits, twice as long each time,
+    and tries again.
+    """
     ...

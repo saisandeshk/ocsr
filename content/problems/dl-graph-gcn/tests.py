@@ -34,7 +34,9 @@ def test_no_direction_is_ever_stretched():
     for seed in range(5):
         A_hat = normalize(some_graph(12, seed))
         values = np.linalg.eigvalsh(A_hat)
-        assert np.allclose(A_hat, A_hat.T) and np.isclose(values[-1], 1) and values[0] > -1
+        assert (
+            np.allclose(A_hat, A_hat.T) and np.isclose(values[-1], 1) and values[0] > -1
+        )
 
 
 def test_a_layer_is_a_sum_over_neighbors():
@@ -50,7 +52,11 @@ def test_a_layer_is_a_sum_over_neighbors():
 
 def test_the_way_back_agrees_with_small_steps():
     rng = np.random.default_rng(1)
-    A_hat, H, W = normalize(some_graph(6, 2)), rng.normal(size=(6, 3)), rng.normal(size=(3, 2))
+    A_hat, H, W = (
+        normalize(some_graph(6, 2)),
+        rng.normal(size=(6, 3)),
+        rng.normal(size=(3, 2)),
+    )
     grad = rng.normal(size=(6, 2))
     loss = lambda H, W: (gcn_layer(H, A_hat, W) * grad).sum()
     grad_H, grad_W = gcn_layer_back(grad, H, A_hat, W)

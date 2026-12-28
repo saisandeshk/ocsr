@@ -1,8 +1,14 @@
 from _load import load_solution
 
 _module = load_solution(__file__)
-attention_compute_cost, ffn_compute_cost = _module.attention_compute_cost, _module.ffn_compute_cost
-attention_memory_elements, longest_context = _module.attention_memory_elements, _module.longest_context
+attention_compute_cost, ffn_compute_cost = (
+    _module.attention_compute_cost,
+    _module.ffn_compute_cost,
+)
+attention_memory_elements, longest_context = (
+    _module.attention_memory_elements,
+    _module.longest_context,
+)
 
 
 def test_the_scores_of_a_tiny_text():
@@ -11,7 +17,8 @@ def test_the_scores_of_a_tiny_text():
 
 
 def test_the_feed_forward_layer_of_a_tiny_text():
-    # 3 words, 7 numbers for each, and each number takes 5 multiplications and 5 additions.
+    # 3 words, 7 numbers for each, and each number takes 5 multiplications
+    # and 5 additions.
     assert ffn_compute_cost(3, 5, 7) == 210
 
 
@@ -27,9 +34,15 @@ def test_twice_the_length():
 
 def test_attention_takes_over_at_the_width_of_the_hidden_layer():
     for d_model, d_ff in ((768, 3072), (512, 2048), (4096, 11008)):
-        assert attention_compute_cost(d_ff, d_model) == ffn_compute_cost(d_ff, d_model, d_ff)
-        assert attention_compute_cost(d_ff - 1, d_model) < ffn_compute_cost(d_ff - 1, d_model, d_ff)
-        assert attention_compute_cost(d_ff + 1, d_model) > ffn_compute_cost(d_ff + 1, d_model, d_ff)
+        assert attention_compute_cost(d_ff, d_model) == ffn_compute_cost(
+            d_ff, d_model, d_ff
+        )
+        assert attention_compute_cost(d_ff - 1, d_model) < ffn_compute_cost(
+            d_ff - 1, d_model, d_ff
+        )
+        assert attention_compute_cost(d_ff + 1, d_model) > ffn_compute_cost(
+            d_ff + 1, d_model, d_ff
+        )
 
 
 def test_the_longest_text_by_hand():
@@ -58,5 +71,10 @@ def test_a_root_that_a_float_gets_wrong():
 
 
 def test_the_results_are_whole_numbers():
-    got = (attention_compute_cost(3, 5), ffn_compute_cost(3, 5, 7), attention_memory_elements(3, 4), longest_context(9, 1, 1))
+    got = (
+        attention_compute_cost(3, 5),
+        ffn_compute_cost(3, 5, 7),
+        attention_memory_elements(3, 4),
+        longest_context(9, 1, 1),
+    )
     assert all(type(n) is int for n in got)

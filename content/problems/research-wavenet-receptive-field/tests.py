@@ -16,9 +16,15 @@ def whole(x, weights, dilations):
 
 
 def test_the_reach_of_small_and_large_stacks():
-    assert wavenet_receptive_field([1]) == 2 and wavenet_receptive_field([1, 2, 4, 8]) == 16
+    assert (
+        wavenet_receptive_field([1]) == 2
+        and wavenet_receptive_field([1, 2, 4, 8]) == 16
+    )
     assert wavenet_receptive_field([2**i for i in range(10)] * 3) == 3070
-    assert wavenet_receptive_field([1, 1, 1], kernel=3) == 7 and wavenet_receptive_field([5], kernel=1) == 1
+    assert (
+        wavenet_receptive_field([1, 1, 1], kernel=3) == 7
+        and wavenet_receptive_field([5], kernel=1) == 1
+    )
     assert wavenet_receptive_field([]) == 1
 
 
@@ -41,7 +47,9 @@ def test_an_impulse_is_heard_as_long_as_the_field_says():
     for dilations in ([1, 2, 4], [1, 2, 4, 1, 2, 4], [1, 1, 1]):
         stream = Stream(np.full((len(dilations), 2), 0.9), dilations)
         heard = [stream.push(x) != 0 for x in [1.0] + 40 * [0.0]]
-        assert sum(heard) == wavenet_receptive_field(dilations) and heard == sorted(heard, reverse=True)
+        assert sum(heard) == wavenet_receptive_field(dilations) and heard == sorted(
+            heard, reverse=True
+        )
 
 
 def test_two_streams_do_not_share_their_past():

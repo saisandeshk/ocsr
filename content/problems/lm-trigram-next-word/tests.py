@@ -4,7 +4,12 @@ from _load import load_solution
 
 following = load_solution(__file__).trigram_next_distribution
 
-CATS = [["the", "cat", "sat"], ["the", "cat", "ran"], ["the", "cat", "sat"], ["a", "dog", "ran"]]
+CATS = [
+    ["the", "cat", "sat"],
+    ["the", "cat", "ran"],
+    ["the", "cat", "sat"],
+    ["a", "dog", "ran"],
+]
 
 
 def table(*args, **more):

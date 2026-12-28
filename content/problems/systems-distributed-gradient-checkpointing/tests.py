@@ -61,14 +61,19 @@ def test_the_gradients_are_those_of_the_usual_way():
     want = plain(layers, x, g)
     for every in (1, 2, 4, 8):
         got = checkpointed(layers, x, g, every)
-        assert len(got) == 8 and all(np.array_equal(a, b) for a, b in zip(got, want)), every
+        assert len(got) == 8 and all(np.array_equal(a, b) for a, b in zip(got, want)), (
+            every
+        )
 
 
 def test_segments_that_do_not_come_out_even():
     layers, x, g = some(7)
     want = plain(layers, x, g)
     for every in (2, 3, 5, 6, 20):
-        assert all(np.array_equal(a, b) for a, b in zip(checkpointed(layers, x, g, every), want)), every
+        assert all(
+            np.array_equal(a, b)
+            for a, b in zip(checkpointed(layers, x, g, every), want)
+        ), every
 
 
 def test_a_single_layer():
@@ -80,7 +85,9 @@ def test_a_single_layer():
 def test_only_a_few_arrays_are_kept():
     for L, every in ((36, 6), (30, 5), (17, 4)):
         most, _, _ = watch(L, every)
-        assert most <= math.ceil(L / every) + every + 2, f"{most} arrays at once for {L} layers in steps of {every}"
+        assert most <= math.ceil(L / every) + every + 2, (
+            f"{most} arrays at once for {L} layers in steps of {every}"
+        )
 
 
 def test_every_layer_runs_at_most_twice():
@@ -93,4 +100,10 @@ def test_nothing_that_was_passed_in_is_changed():
     layers, x, g = some(5)
     before = [a.copy() for a in (x, g, *(layer.W for layer in layers))]
     checkpointed(layers, x, g, 2)
-    assert all(np.array_equal(a, b) for a, b in zip((x, g, *(layer.W for layer in layers)), before)) and len(layers) == 5
+    assert (
+        all(
+            np.array_equal(a, b)
+            for a, b in zip((x, g, *(layer.W for layer in layers)), before)
+        )
+        and len(layers) == 5
+    )

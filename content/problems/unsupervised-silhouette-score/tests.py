@@ -35,7 +35,9 @@ def test_a_wrong_grouping_is_negative():
 def test_a_point_between_two_groups():
     X = np.array([[-1.0], [0.0], [1.0], [1.0]])
     # The point at 0 is 1 away from its partner and 1 from the others.
-    assert np.isclose(silhouette_score(X, np.array([0, 0, 1, 1])), (0.5 + 0 + 1 + 1) / 4)
+    assert np.isclose(
+        silhouette_score(X, np.array([0, 0, 1, 1])), (0.5 + 0 + 1 + 1) / 4
+    )
 
 
 def test_a_point_alone_in_its_group_counts_as_0():

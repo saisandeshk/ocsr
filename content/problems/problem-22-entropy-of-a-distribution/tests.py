@@ -68,4 +68,9 @@ def test_between_the_entropy_and_one_more():
 
 def test_the_order_plays_no_part_and_nothing_changes():
     p = np.array([0.4, 0.1, 0.3, 0.2])
-    assert np.isclose(questions(p), questions(p[::-1])) and p.tolist() == [0.4, 0.1, 0.3, 0.2]
+    assert np.isclose(questions(p), questions(p[::-1])) and p.tolist() == [
+        0.4,
+        0.1,
+        0.3,
+        0.2,
+    ]

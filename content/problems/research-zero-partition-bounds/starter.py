@@ -1,5 +1,6 @@
 def partition_bounds(total: int, N: int, rank: int) -> tuple[int, int]:
-    """The range (start, end) of a rank, end not included, if total numbers are spread over N ranks."""
+    """The range (start, end) of a rank, end not included,
+    if total numbers are spread over N ranks."""
     ...
 
 

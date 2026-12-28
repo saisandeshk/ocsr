@@ -34,7 +34,9 @@ def test_the_way_begins_at_the_start_and_has_every_step():
 
 
 def test_no_steps_leave_the_start_alone():
-    assert np.array_equal(descend(lambda w: w, np.array([[1.0, 2.0]]), 0.1, 0), [[[1.0, 2.0]]])
+    assert np.array_equal(
+        descend(lambda w: w, np.array([[1.0, 2.0]]), 0.1, 0), [[[1.0, 2.0]]]
+    )
 
 
 def test_the_gradient_is_asked_for_at_each_new_point():

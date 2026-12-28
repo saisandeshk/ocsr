@@ -17,7 +17,10 @@ def problems(plan: Plan, tools: Tools) -> list[str]:
         else:
             required, optional = tools[tool]
             found += [f"{name}: {x} is missing" for x in sorted(required - set(args))]
-            found += [f"{name}: {tool} takes no {x}" for x in sorted(set(args) - required - optional)]
+            found += [
+                f"{name}: {tool} takes no {x}"
+                for x in sorted(set(args) - required - optional)
+            ]
         for value in args.values():
             if _refers(value) and value[1:] not in seen:
                 found.append(f"{name}: {value} is not known yet")
@@ -25,8 +28,13 @@ def problems(plan: Plan, tools: Tools) -> list[str]:
     return found
 
 
-def execute(plan: Plan, tools: Tools, run: Callable[[str, dict], object]) -> dict[str, object]:
-    """The result of each step by its id. Nothing is run if anything is wrong with the plan."""
+def execute(
+    plan: Plan, tools: Tools, run: Callable[[str, dict], object]
+) -> dict[str, object]:
+    """The result of each step by its id.
+
+    Nothing is run if anything is wrong with the plan.
+    """
     if found := problems(plan, tools):
         raise ValueError("\n".join(found))
     results: dict[str, object] = {}

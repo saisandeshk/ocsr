@@ -18,7 +18,9 @@ def test_all_combinations_with_the_last_name_fastest():
 
 def test_any_number_of_names():
     assert len(generate_param_combinations({k: [0, 1, 2] for k in "abcd"})) == 81
-    assert generate_param_combinations({"a": [5]}) == [{"a": 5}] and generate_param_combinations({}) == [{}]
+    assert generate_param_combinations({"a": [5]}) == [
+        {"a": 5}
+    ] and generate_param_combinations({}) == [{}]
 
 
 def test_a_name_without_values_leaves_nothing():
@@ -26,7 +28,9 @@ def test_a_name_without_values_leaves_nothing():
 
 
 def test_the_highest_score_wins():
-    found = grid_search({"x": [1, 2, 3], "y": [10, 20]}, lambda p: -((p["x"] - 2) ** 2) + p["y"])
+    found = grid_search(
+        {"x": [1, 2, 3], "y": [10, 20]}, lambda p: -((p["x"] - 2) ** 2) + p["y"]
+    )
     assert found["best_params"] == {"x": 2, "y": 20} and found["best_score"] == 20
 
 
@@ -53,7 +57,10 @@ def test_a_training_that_failed_never_wins():
 
 def test_a_function_that_empties_its_dict_does_no_harm():
     found = grid_search({"x": [1, 2], "y": [3]}, lambda p: p.pop("x") + p.pop("y"))
-    assert found["best_params"] == {"x": 2, "y": 3} and found["all_scores"][0] == ({"x": 1, "y": 3}, 4)
+    assert found["best_params"] == {"x": 2, "y": 3} and found["all_scores"][0] == (
+        {"x": 1, "y": 3},
+        4,
+    )
 
 
 def test_the_grid_is_left_as_it_was():

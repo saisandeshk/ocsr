@@ -3,12 +3,16 @@ from collections.abc import Callable
 
 
 def pass_at_k(n: int, c: int, k: int) -> float:
-    """The probability that k attempts, picked from n of which c passed, contain at least one that passed."""
+    """The probability that k attempts, picked from n of which c passed,
+    contain at least one that passed."""
     return 1 - math.comb(n - c, k) / math.comb(n, k)
 
 
-def average(estimate: Callable[[int, int, int], float], p: float, n: int, k: int) -> float:
-    """The mean of estimate(n, c, k) over all experiments with n attempts that are right with the probability p."""
+def average(
+    estimate: Callable[[int, int, int], float], p: float, n: int, k: int
+) -> float:
+    """The mean of estimate(n, c, k) over all experiments with n attempts that are right
+    with the probability p."""
     return math.fsum(chance(c, n, p) * estimate(n, c, k) for c in range(n + 1))
 
 

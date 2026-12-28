@@ -10,5 +10,6 @@ class Experience:
         ...
 
     def best_plan(self, task: str) -> list[str] | None:
-        """The steps with the best score for this task, or None if nothing similar was ever done."""
+        """The steps with the best score for this task,
+        or None if nothing similar was ever done."""
         ...

@@ -56,13 +56,25 @@ def test_only_one_column_is_out_of_order():
 
 def test_several_shuffles_calm_the_result():
     _, X = _random(N=30, d=1, seed=5)
-    few = [importance(lambda rows: rows[:, 0], X, X[:, 0], 1, seed=s)[0] for s in range(60)]
-    many = [importance(lambda rows: rows[:, 0], X, X[:, 0], 25, seed=s)[0] for s in range(60)]
-    assert np.std(many) < np.std(few) / 3 and np.isclose(np.mean(many), 2 * X.var(), rtol=0.05)
+    few = [
+        importance(lambda rows: rows[:, 0], X, X[:, 0], 1, seed=s)[0] for s in range(60)
+    ]
+    many = [
+        importance(lambda rows: rows[:, 0], X, X[:, 0], 25, seed=s)[0]
+        for s in range(60)
+    ]
+    assert np.std(many) < np.std(few) / 3 and np.isclose(
+        np.mean(many), 2 * X.var(), rtol=0.05
+    )
 
 
 def test_the_seed_decides_and_the_table_stays():
     _, X = _random(N=50, seed=6)
     before = X.copy()
-    a, b, c = (importance(lambda rows: rows.sum(axis=1), X, X[:, 0], 2, seed=s) for s in (1, 1, 2))
-    assert np.array_equal(a, b) and not np.array_equal(a, c) and np.array_equal(X, before)
+    a, b, c = (
+        importance(lambda rows: rows.sum(axis=1), X, X[:, 0], 2, seed=s)
+        for s in (1, 1, 2)
+    )
+    assert (
+        np.array_equal(a, b) and not np.array_equal(a, c) and np.array_equal(X, before)
+    )

@@ -7,7 +7,9 @@ dueling, dueling_backward = mod.dueling, mod.dueling_backward
 
 
 def test_the_values_by_hand():
-    got = dueling(np.array([[10.0], [0.0]]), np.array([[1.0, 2.0, 6.0], [-1.0, 0.0, 1.0]]))
+    got = dueling(
+        np.array([[10.0], [0.0]]), np.array([[1.0, 2.0, 6.0], [-1.0, 0.0, 1.0]])
+    )
     np.testing.assert_allclose(got, [[8, 9, 13], [-1, 0, 1]])
 
 
@@ -20,7 +22,9 @@ def test_the_mean_of_a_row_is_the_value_of_the_state():
 def test_the_same_for_all_advantages_changes_nothing():
     rng = np.random.default_rng(1)
     V, A = rng.normal(size=(3, 1)), rng.normal(size=(3, 5))
-    np.testing.assert_allclose(dueling(V, A + np.array([[7.0], [-3.0], [100.0]])), dueling(V, A))
+    np.testing.assert_allclose(
+        dueling(V, A + np.array([[7.0], [-3.0], [100.0]])), dueling(V, A)
+    )
 
 
 def test_the_gradients_by_hand():
@@ -58,7 +62,11 @@ def test_a_single_action_is_the_value_itself():
 
 
 def test_nothing_passed_in_is_changed():
-    V, A, g = np.ones((2, 1)), np.arange(6.0).reshape(2, 3), np.arange(6.0).reshape(2, 3)
+    V, A, g = (
+        np.ones((2, 1)),
+        np.arange(6.0).reshape(2, 3),
+        np.arange(6.0).reshape(2, 3),
+    )
     dueling(V, A)
     dueling_backward(g)
     np.testing.assert_array_equal(V, np.ones((2, 1)))

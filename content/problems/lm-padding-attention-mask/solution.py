@@ -10,9 +10,11 @@ def generate(
     longest: int,
     pad: int,
 ) -> list[list[int]]:
-    """The answers to all prompts, written side by side, without prompt, filler and end token.
+    """The answers to all prompts, written side by side, without prompt,
+    filler and end token.
 
-    next_token(ids, mask): the next token of each row, (B,), for ids and a boolean mask, both (B, T).
+    next_token(ids, mask): the next token of each row, (B,),
+    for ids and a boolean mask, both (B, T).
     """
     width = max(map(len, prompts))
     ids = np.array([[pad] * (width - len(p)) + p for p in prompts])

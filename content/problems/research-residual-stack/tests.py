@@ -45,7 +45,10 @@ def test_agrees_with_every_single_path():
 def test_all_paths_together_are_the_result():
     rng = np.random.default_rng(1)
     x, matrices = rng.normal(size=4), [rng.normal(size=(4, 4)) / 4 for _ in range(20)]
-    assert np.allclose(by_length(x, matrices).sum(axis=0), run(x, [lambda h, A=A: A @ h for A in matrices]))
+    assert np.allclose(
+        by_length(x, matrices).sum(axis=0),
+        run(x, [lambda h, A=A: A @ h for A in matrices]),
+    )
 
 
 def test_the_number_of_paths_of_each_length():

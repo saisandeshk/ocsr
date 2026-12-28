@@ -26,7 +26,9 @@ def test_worse_than_the_mean_is_below_0():
 
 def test_the_truth_comes_first():
     a, b = np.array([0.0, 10.0]), np.array([4.0, 6.0])
-    assert np.isclose(r2_score(a, b), 1 - 32 / 50) and np.isclose(r2_score(b, a), 1 - 32 / 2)
+    assert np.isclose(r2_score(a, b), 1 - 32 / 50) and np.isclose(
+        r2_score(b, a), 1 - 32 / 2
+    )
 
 
 def test_the_unit_does_not_matter():

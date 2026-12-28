@@ -40,12 +40,18 @@ def test_round_robin_does_not_look():
 def test_the_fewest_open_requests():
     # At time 2, server 0 has two short requests and server 1 a single long one.
     requests = [(0, 3), (0, 50), (1, 3), (2, 1)]
-    assert assign_requests(requests, 2, "least_requests") == ([0, 1, 0, 1], [3, 50, 6, 51])
+    assert assign_requests(requests, 2, "least_requests") == (
+        [0, 1, 0, 1],
+        [3, 50, 6, 51],
+    )
 
 
 def test_the_server_that_is_free_first():
     requests = [(0, 3), (0, 50), (1, 3), (2, 1)]
-    assert assign_requests(requests, 2, "earliest_free") == ([0, 1, 0, 0], [3, 50, 6, 7])
+    assert assign_requests(requests, 2, "earliest_free") == (
+        [0, 1, 0, 0],
+        [3, 50, 6, 7],
+    )
 
 
 def test_equal_servers_are_taken_from_the_lowest():
@@ -56,7 +62,11 @@ def test_equal_servers_are_taken_from_the_lowest():
 
 
 def test_a_request_that_ends_right_now_is_finished():
-    assert assign_requests([(0, 4), (0, 9), (4, 1)], 2, "least_requests")[0] == [0, 1, 0]
+    assert assign_requests([(0, 4), (0, 9), (4, 1)], 2, "least_requests")[0] == [
+        0,
+        1,
+        0,
+    ]
 
 
 def test_random_requests_against_the_definition():
@@ -65,13 +75,18 @@ def test_random_requests_against_the_definition():
         times = sorted(rng.randint(0, 30) for _ in range(20))
         requests = [(t, rng.choice([1, 2, 3, 15])) for t in times]
         for policy in POLICIES:
-            assert assign_requests(requests, 3, policy) == _by_definition(requests, 3, policy)
+            assert assign_requests(requests, 3, policy) == _by_definition(
+                requests, 3, policy
+            )
 
 
 def test_looking_pays_off_when_requests_differ():
     rng = random.Random(1)
     requests = [(i, rng.choice([1, 1, 1, 1, 20])) for i in range(400)]
-    late = [mean_latency(requests, assign_requests(requests, 6, policy)[1]) for policy in POLICIES]
+    late = [
+        mean_latency(requests, assign_requests(requests, 6, policy)[1])
+        for policy in POLICIES
+    ]
     assert late[0] > late[1] >= late[2]
 
 

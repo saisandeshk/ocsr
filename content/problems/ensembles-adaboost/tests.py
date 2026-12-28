@@ -17,13 +17,19 @@ def says(label):
 
 
 def rounds(ensemble, X, y, seed, max_depth):
-    """Goes through the rounds again: the tree that should have come out of each, and its say."""
+    """Goes through the rounds again: the tree that should have come out
+    of each, and its say."""
     rng, weights = np.random.default_rng(seed), np.full(len(X), 1 / len(X))
     for tree, alpha in ensemble:
         rows = rng.choice(len(X), size=len(X), p=weights)
         wrong = predict_tree(tree, X) != y
         error = np.clip(weights[wrong].sum(), 1e-10, 1 - 1e-10)
-        yield tree, build_tree(X[rows], y[rows], max_depth), alpha, np.log((1 - error) / error) / 2
+        yield (
+            tree,
+            build_tree(X[rows], y[rows], max_depth),
+            alpha,
+            np.log((1 - error) / error) / 2,
+        )
         weights = np.where(wrong, weights * np.exp(alpha), weights * np.exp(-alpha))
         weights /= weights.sum()
 
@@ -43,7 +49,8 @@ def test_a_vote_of_0_means_1():
 
 
 def test_the_first_round_by_hand():
-    # The rows that are drawn have the border at 1, and two of nine rows are wrong then: ln(7 / 2) / 2.
+    # The rows that are drawn have the border at 1, and two of nine rows are wrong then:
+    # ln(7 / 2) / 2.
     ((tree, alpha),) = adaboost_train(X, Y, n_rounds=1, seed=0)
     assert tree["threshold"] == 1.0
     assert np.isclose(alpha, np.log(7 / 2) / 2)

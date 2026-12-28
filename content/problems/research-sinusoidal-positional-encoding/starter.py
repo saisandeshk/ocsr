@@ -2,7 +2,10 @@ import numpy as np
 
 
 def sinusoidal_positional_encoding(T: int, d: int) -> np.ndarray:
-    """A row for each position: sines in the even columns, cosines in the odd ones. (T, d), d even."""
+    """A row for each position: sines in the even columns, cosines in the odd ones.
+
+    (T, d), d even.
+    """
     ...
 
 

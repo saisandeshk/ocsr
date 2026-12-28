@@ -4,7 +4,10 @@ ROWS = [{"city": "Oslo", "country": "Norway"}, {"city": "Lima", "country": "Peru
 
 
 def test_every_template_meets_every_row():
-    pairs = make_pairs(ROWS, [("Where is {city}?", "In {country}."), ("Capital of {country}?", "{city}")])
+    pairs = make_pairs(
+        ROWS,
+        [("Where is {city}?", "In {country}."), ("Capital of {country}?", "{city}")],
+    )
     assert pairs == [
         {"question": "Where is Oslo?", "answer": "In Norway.", "row": 0},
         {"question": "Where is Lima?", "answer": "In Peru.", "row": 1},
@@ -26,7 +29,10 @@ def test_the_same_pair_is_kept_once():
 
 
 def test_answers_of_different_templates_can_disagree_too():
-    templates = [("Tell me about {city}.", "It is in {country}."), ("Tell me about {city}.", "It is a city.")]
+    templates = [
+        ("Tell me about {city}.", "It is in {country}."),
+        ("Tell me about {city}.", "It is a city."),
+    ]
     assert make_pairs(ROWS, templates) == []
 
 
@@ -42,7 +48,9 @@ def test_a_template_may_have_no_column_in_its_answer():
 
 def test_all_pairs_of_a_row_go_to_the_same_side():
     rows = [{"n": i, "m": i * i} for i in range(200)]
-    pairs = make_pairs(rows, [("{n} squared?", "{m}"), ("What is {n} times {n}?", "{m}")])
+    pairs = make_pairs(
+        rows, [("{n} squared?", "{m}"), ("What is {n} times {n}?", "{m}")]
+    )
     train, test = split(pairs, 0.3, seed=1)
     assert len(train) + len(test) == 400
     assert not {p["row"] for p in train} & {p["row"] for p in test}

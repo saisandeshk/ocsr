@@ -2,7 +2,10 @@ import numpy as np
 
 
 def best_actions(P: np.ndarray, costs: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-    """The action with the smallest expected cost and this cost, (N,) each. P: (N, K). costs: (K, A)."""
+    """The action with the smallest expected cost and this cost, (N,) each.
+
+    P: (N, K). costs: (K, A).
+    """
     ...
 
 

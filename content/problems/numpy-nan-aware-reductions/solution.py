@@ -4,7 +4,8 @@ Summary = tuple[np.ndarray, np.ndarray, np.ndarray]
 
 
 def summary(X: np.ndarray) -> Summary:
-    """Number, mean and sum of squared distances from the mean for each column of X, (N, D), without the gaps."""
+    """Number, mean and sum of squared distances from the mean for each column
+    of X, (N, D), without the gaps."""
     there = ~np.isnan(X)
     n = there.sum(axis=0)
     mean = np.where(there, X, 0.0).sum(axis=0) / np.maximum(n, 1)
@@ -20,6 +21,7 @@ def merge(a: Summary, b: Summary) -> Summary:
 
 
 def spread(s: Summary) -> np.ndarray:
-    """The standard deviation of each column, (D,), and nan where there are no values."""
+    """The standard deviation of each column, (D,),
+    and nan where there are no values."""
     n, _, squares = s
     return np.where(n > 0, np.sqrt(squares / np.maximum(n, 1)), np.nan)

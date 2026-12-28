@@ -8,16 +8,23 @@ MASK = np.array([1, 1, 1, 0, 0])
 
 
 def _random(seed=0):
-    """3 positions of length 4 ask 5 words of length 6. Keys have 2 numbers and values 7."""
+    """3 positions of length 4 ask 5 words of length 6.
+
+    Keys have 2 numbers and values 7.
+    """
     rng = np.random.default_rng(seed)
-    return [rng.normal(size=shape) for shape in ((3, 4), (5, 6), (4, 2), (6, 2), (6, 7))]
+    return [
+        rng.normal(size=shape) for shape in ((3, 4), (5, 6), (4, 2), (6, 2), (6, 7))
+    ]
 
 
 def test_one_question_and_two_words_by_hand():
     # The query is [2, 0, 0, 0] and d_k is 4, so the scores are log 3 and 0.
     x_dec, enc = np.array([[2.0]]), np.array([[np.log(3), 8.0], [0.0, 4.0]])
     W_q, W_k = np.array([[1.0, 0, 0, 0]]), np.array([[1.0, 0, 0, 0], [0, 0, 0, 0]])
-    output, weights = cross_attention(x_dec, enc, W_q, W_k, np.array([[0.0], [1.0]]), np.array([1, 1]))
+    output, weights = cross_attention(
+        x_dec, enc, W_q, W_k, np.array([[0.0], [1.0]]), np.array([1, 1])
+    )
     assert np.allclose(weights, [[0.75, 0.25]])
     assert np.allclose(output, [[7]])
 
@@ -50,11 +57,14 @@ def test_the_first_position_may_look_at_the_last_word():
 
 
 def test_each_position_asks_on_its_own():
-    # So a model can write one word at a time and get the same as with all of them at once.
+    # So a model can write one word at a time and get the same as with all
+    # of them at once.
     x_dec, *rest = _random(seed=3)
     output, _ = cross_attention(x_dec, *rest, MASK)
     for t in range(3):
-        assert np.allclose(cross_attention(x_dec[t : t + 1], *rest, MASK)[0], output[t : t + 1])
+        assert np.allclose(
+            cross_attention(x_dec[t : t + 1], *rest, MASK)[0], output[t : t + 1]
+        )
 
 
 def test_a_mask_of_booleans_and_one_of_floats():

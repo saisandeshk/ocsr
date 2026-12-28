@@ -12,7 +12,9 @@ def test_it_counts_the_choices_with_a_right_one():
     for n, c, k in ((5, 2, 3), (6, 1, 2), (7, 3, 4)):
         passed = [i < c for i in range(n)]
         choices = list(combinations(passed, k))
-        assert pass_at_k(n, c, k) == pytest.approx(sum(map(any, choices)) / len(choices))
+        assert pass_at_k(n, c, k) == pytest.approx(
+            sum(map(any, choices)) / len(choices)
+        )
 
 
 def test_none_right_and_all_right_are_certain():
@@ -37,7 +39,9 @@ def test_on_average_it_is_the_truth():
 
 def test_the_average_weighs_each_result_by_its_probability():
     # Two attempts: c is 0, 1 or 2 with 0.49, 0.42 and 0.09
-    assert average(lambda n, c, k: [10, 100, 1000][c], 0.3, 2, 1) == pytest.approx(4.9 + 42 + 90)
+    assert average(lambda n, c, k: [10, 100, 1000][c], 0.3, 2, 1) == pytest.approx(
+        4.9 + 42 + 90
+    )
 
 
 def test_the_natural_estimate_is_too_low():

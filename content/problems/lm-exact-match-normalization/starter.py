@@ -3,12 +3,14 @@ from collections import Counter
 
 
 def normalize_answer(s: str) -> str:
-    """Small letters, no punctuation, none of the words a, an, the, and single spaces."""
+    """Small letters, no punctuation, none of the words a, an, the,
+    and single spaces."""
     ...
 
 
 def exact_match(prediction: str, golds: list[str]) -> float:
-    """1.0 if the prediction equals one of the references after normalizing, or else 0.0."""
+    """1.0 if the prediction equals one of the references after
+    normalizing, or else 0.0."""
     ...
 
 

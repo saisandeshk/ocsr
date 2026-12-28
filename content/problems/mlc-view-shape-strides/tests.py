@@ -12,11 +12,19 @@ def test_windows_side_by_side():
 
 
 def test_every_second_place():
-    assert windows(np.arange(7), 3, step=2).tolist() == [[0, 1, 2], [2, 3, 4], [4, 5, 6]]
+    assert windows(np.arange(7), 3, step=2).tolist() == [
+        [0, 1, 2],
+        [2, 3, 4],
+        [4, 5, 6],
+    ]
 
 
 def test_only_windows_that_fit_completely():
-    assert windows(np.arange(8), 3, step=2).tolist() == [[0, 1, 2], [2, 3, 4], [4, 5, 6]]
+    assert windows(np.arange(8), 3, step=2).tolist() == [
+        [0, 1, 2],
+        [2, 3, 4],
+        [4, 5, 6],
+    ]
     assert windows(np.arange(9), 2, step=5).tolist() == [[0, 1], [5, 6]]
 
 

@@ -44,7 +44,9 @@ def test_each_cost_is_the_mean_over_a_long_time():
     loss = np.sort(rng.random(12)) * 10
     costs = daily_cost(loss, 25.0)
     for T in (1, 5, 12):
-        long_run = sum((25.0 if day % T == 0 else 0) + loss[day % T] for day in range(60 * T)) / (60 * T)
+        long_run = sum(
+            (25.0 if day % T == 0 else 0) + loss[day % T] for day in range(60 * T)
+        ) / (60 * T)
         assert math.isclose(costs[T - 1], long_run)
 
 

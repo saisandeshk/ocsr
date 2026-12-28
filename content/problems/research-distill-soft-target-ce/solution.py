@@ -1,10 +1,13 @@
 import numpy as np
 
 
-def distillation_loss(student: np.ndarray, teacher: np.ndarray, labels: np.ndarray, T: float, alpha: float) -> float:
+def distillation_loss(
+    student: np.ndarray, teacher: np.ndarray, labels: np.ndarray, T: float, alpha: float
+) -> float:
     """The mean loss of a student that listens to a teacher and to the labels.
 
-    student, teacher: scores (N, C). labels: the correct classes (N,). T: temperature. alpha: weight of the teacher.
+    student, teacher: scores (N, C). labels: the correct classes (N,). T: temperature.
+    alpha: weight of the teacher.
     """
     p, q = log_softmax(teacher / T), log_softmax(student / T)
     apart = np.sum(np.exp(p) * (p - q), axis=-1)

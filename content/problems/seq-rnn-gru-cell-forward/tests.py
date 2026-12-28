@@ -9,14 +9,19 @@ OPEN, CLOSED = 40.0, -40.0
 
 def some(N, D, H, seed=0):
     rng = np.random.default_rng(seed)
-    return [rng.normal(size=s) for s in ((N, D), (N, H), (3 * H, D), (3 * H, H), (3 * H,), (3 * H,))]
+    return [
+        rng.normal(size=s)
+        for s in ((N, D), (N, H), (3 * H, D), (3 * H, H), (3 * H,), (3 * H,))
+    ]
 
 
 def held(reset, update, x=0.0, h=0.5):
     """One step of a cell with one number whose gates are held by their biases."""
     W_ih, W_hh = np.array([[0.0], [0.0], [1.0]]), np.array([[0.0], [0.0], [2.0]])
     bias = np.array([reset, update, 0.0])
-    return gru_cell_forward(np.array([[x]]), np.array([[h]]), W_ih, W_hh, bias, np.zeros(3))[0, 0]
+    return gru_cell_forward(
+        np.array([[x]]), np.array([[h]]), W_ih, W_hh, bias, np.zeros(3)
+    )[0, 0]
 
 
 def test_an_open_update_gate_keeps_the_old():

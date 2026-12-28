@@ -33,14 +33,24 @@ def test_three_classes_by_hand():
     # F1: 4/5, 2/4 and 2/3. Recall: 2/3, 1/2 and 1.
     got = averages(y, p)
     assert got == pytest.approx(
-        {"micro": 4 / 6, "macro": (0.8 + 0.5 + 2 / 3) / 3, "weighted": (2.4 + 1 + 2 / 3) / 6, "balanced": 13 / 18}
+        {
+            "micro": 4 / 6,
+            "macro": (0.8 + 0.5 + 2 / 3) / 3,
+            "weighted": (2.4 + 1 + 2 / 3) / 6,
+            "balanced": 13 / 18,
+        }
     )
     assert all(type(v) is float for v in got.values())
 
 
 def test_all_right_gives_one_everywhere():
     y = np.array(["b", "a", "b", "c"])
-    assert averages(y, y.copy()) == {"micro": 1, "macro": 1, "weighted": 1, "balanced": 1}
+    assert averages(y, y.copy()) == {
+        "micro": 1,
+        "macro": 1,
+        "weighted": 1,
+        "balanced": 1,
+    }
 
 
 def test_whoever_always_says_the_same():
@@ -63,7 +73,9 @@ def test_a_class_that_only_the_model_knows():
     with warnings.catch_warnings():
         warnings.simplefilter("error")
         averages(np.array([1, 1]), np.array([1, 9]))
-    assert got == pytest.approx({"micro": 0.5, "macro": 1 / 3, "weighted": 2 / 3, "balanced": 0.5})
+    assert got == pytest.approx(
+        {"micro": 0.5, "macro": 1 / 3, "weighted": 2 / 3, "balanced": 0.5}
+    )
 
 
 def test_micro_is_the_share_of_right_answers():

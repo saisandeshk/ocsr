@@ -5,8 +5,11 @@ import numpy as np
 Policy = Callable[[np.ndarray, np.ndarray, np.random.Generator], int]
 
 
-def run(policy: Policy, rates: np.ndarray, rounds: int, rng: np.random.Generator) -> np.ndarray:
-    """The regret after each round, shape (rounds,), of a rule that plays on arms with these true rates."""
+def run(
+    policy: Policy, rates: np.ndarray, rounds: int, rng: np.random.Generator
+) -> np.ndarray:
+    """The regret after each round, shape (rounds,),
+    of a rule that plays on arms with these true rates."""
     wins, losses = np.zeros((2, len(rates)), dtype=int)
     lost = np.zeros(rounds)
     for t in range(rounds):

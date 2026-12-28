@@ -45,7 +45,13 @@ def test_a_variable_is_loaded_once():
 
 def test_a_sum_that_stands_on_both_sides_is_computed_once():
     e = ("*", ("+", "x", 1), ("-", ("+", "x", 1), "x"))
-    assert to_program(e) == [("load", "x"), ("const", 1), ("+", 0, 1), ("-", 2, 0), ("*", 2, 3)]
+    assert to_program(e) == [
+        ("load", "x"),
+        ("const", 1),
+        ("+", 0, 1),
+        ("-", 2, 0),
+        ("*", 2, 3),
+    ]
 
 
 def test_another_order_is_other_work():

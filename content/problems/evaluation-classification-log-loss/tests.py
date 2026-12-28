@@ -23,8 +23,12 @@ def test_sure_and_right_costs_nothing():
 
 
 def test_sure_and_wrong_stays_finite():
-    assert math.isclose(log_loss(np.array([1, 0]), np.array([0.0, 1.0])), -math.log(1e-15), rel_tol=1e-3)
-    assert math.isclose(log_loss(np.array([1]), np.array([0.0]), eps=0.01), -math.log(0.01))
+    assert math.isclose(
+        log_loss(np.array([1, 0]), np.array([0.0, 1.0])), -math.log(1e-15), rel_tol=1e-3
+    )
+    assert math.isclose(
+        log_loss(np.array([1]), np.array([0.0]), eps=0.01), -math.log(0.01)
+    )
 
 
 def test_it_agrees_with_a_loop():

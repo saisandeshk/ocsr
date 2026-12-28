@@ -9,16 +9,38 @@ learn = load_solution("rl-alignment-tabular-q-learning").learn
 
 
 def update(
-    Q: np.ndarray, s: int, a: int, r: float, t: int, b: int, done: bool, lr: float, gamma: float
+    Q: np.ndarray,
+    s: int,
+    a: int,
+    r: float,
+    t: int,
+    b: int,
+    done: bool,
+    lr: float,
+    gamma: float,
 ) -> None:
-    """Moves Q[s, a] towards what the step says, if the action b follows in state t. Changes Q, (S, A), in place."""
+    """Moves Q[s, a] towards what the step says, if the action b follows in state t.
+
+    Changes Q, (S, A), in place.
+    """
     ...
 
 
 def sarsa(
-    play: Callable, start: int, S: int, A: int, games: int, lr: float, gamma: float, eps: float, rng: np.random.Generator
+    play: Callable,
+    start: int,
+    S: int,
+    A: int,
+    games: int,
+    lr: float,
+    gamma: float,
+    eps: float,
+    rng: np.random.Generator,
 ) -> np.ndarray:
-    """The table (S, A) after so many games. play(s, a, rng) returns the next state, the reward and whether it ended."""
+    """The table (S, A) after so many games.
+
+    play(s, a, rng) returns the next state, the reward and whether it ended.
+    """
     ...
 
 
@@ -31,7 +53,10 @@ def q_learning(*args) -> np.ndarray:
 
 
 def cliff(s: int, a: int, rng: np.random.Generator) -> tuple[int, float, bool]:
-    """Four rows of eight squares, numbered row by row. Actions: up, right, down, left. Below lies the cliff."""
+    """Four rows of eight squares, numbered row by row.
+
+    Actions: up, right, down, left. Below lies the cliff.
+    """
     y, x = divmod(s, 8)
     y = min(3, max(0, y + (-1, 0, 1, 0)[a]))
     x = min(7, max(0, x + (0, 1, 0, -1)[a]))
@@ -52,8 +77,13 @@ def route(Q: np.ndarray) -> str:
     return "\n".join("".join(squares[i : i + 8]) for i in range(0, 32, 8))
 
 
-def earn(Q: np.ndarray, eps: float, rng: np.random.Generator, games: int = 1000) -> float:
-    """The mean sum of rewards on the cliff with this table, without learning. After 100 steps a game is broken off."""
+def earn(
+    Q: np.ndarray, eps: float, rng: np.random.Generator, games: int = 1000
+) -> float:
+    """The mean sum of rewards on the cliff with this table, without learning.
+
+    After 100 steps a game is broken off.
+    """
     total = 0.0
     for _ in range(games):
         s = 24

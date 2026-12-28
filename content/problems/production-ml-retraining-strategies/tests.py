@@ -38,7 +38,9 @@ def test_a_model_stays_until_the_next_one_is_due():
     calls = []
     errors = replay(X, Y, spy(calls), every=4, window=1, delay=1)
     assert calls == [[0], [4], [8]]
-    assert np.isnan(errors[0]) and np.allclose(errors[1:], [1, 4, 9, 16, 1, 4, 9, 16, 1])
+    assert np.isnan(errors[0]) and np.allclose(
+        errors[1:], [1, 4, 9, 16, 1, 4, 9, 16, 1]
+    )
 
 
 def test_no_model_before_enough_days_are_known():
@@ -62,9 +64,15 @@ def test_the_error_is_a_mean_over_the_rows_of_the_day():
 def test_in_a_moving_world_fresh_and_early_is_better():
     rng = np.random.default_rng(0)
     x = rng.normal(size=(80, 30, 2))
-    y = x[:, :, 0] * np.linspace(0, 3, 80)[:, None] - x[:, :, 1] + rng.normal(0, 0.1, (80, 30))
+    y = (
+        x[:, :, 0] * np.linspace(0, 3, 80)[:, None]
+        - x[:, :, 1]
+        + rng.normal(0, 0.1, (80, 30))
+    )
     mean = lambda *rule: np.mean(replay(x, y, mod.line, *rule)[50:])
-    assert mean(1, 5, 1) < mean(10, 5, 1) < mean(10, 40, 1) and mean(1, 5, 1) < mean(1, 5, 10)
+    assert mean(1, 5, 1) < mean(10, 5, 1) < mean(10, 40, 1) and mean(1, 5, 1) < mean(
+        1, 5, 10
+    )
 
 
 def test_nothing_that_was_passed_in_is_changed():

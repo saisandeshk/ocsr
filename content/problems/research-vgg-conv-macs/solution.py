@@ -2,7 +2,8 @@ import numpy as np
 
 
 def count(layers: list[tuple], shape: tuple[int, int, int]) -> list[tuple[int, int]]:
-    """The number of weights and of multiplications of each layer, for a picture of this shape, (C, H, W)."""
+    """The number of weights and of multiplications of each layer,
+    for a picture of this shape, (C, H, W)."""
     C, H, W = shape
     counts = []
     for kind, *sizes in layers:
@@ -11,7 +12,10 @@ def count(layers: list[tuple], shape: tuple[int, int, int]) -> list[tuple[int, i
             H, W = H // 2, W // 2
         elif kind == "conv":
             C_out, k = sizes
-            weights, multiplications = (C * k * k + 1) * C_out, C * k * k * C_out * H * W
+            weights, multiplications = (
+                (C * k * k + 1) * C_out,
+                C * k * k * C_out * H * W,
+            )
             C = C_out
         else:
             n_in, n_out = C * H * W, sizes[0]

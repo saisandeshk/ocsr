@@ -7,5 +7,6 @@ def split_heads(x: np.ndarray, h: int) -> np.ndarray:
 
 
 def join_projections(parts: list[np.ndarray]) -> np.ndarray:
-    """One matrix (d, d) that does for all heads what their own matrices, (d, d / h) each, do one by one."""
+    """One matrix (d, d) that does for all heads what their own matrices, (d, d / h)
+    each, do one by one."""
     ...

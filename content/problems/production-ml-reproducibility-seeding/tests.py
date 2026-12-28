@@ -70,5 +70,10 @@ for _ in range(20):
     run.step()
 print(run.w.tolist())
 """
-    r = subprocess.run([sys.executable, "-c", code], cwd=Path(__file__).parent, capture_output=True, text=True)
+    r = subprocess.run(
+        [sys.executable, "-c", code],
+        cwd=Path(__file__).parent,
+        capture_output=True,
+        text=True,
+    )
     assert r.stdout.strip() == str(after(run, 20).w.tolist()), r.stderr[-300:]

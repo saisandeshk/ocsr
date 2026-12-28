@@ -75,7 +75,10 @@ def test_a_stream_sends_all_and_nothing_of_the_stop():
     rng = random.Random(4)
     for _ in range(400):
         text = "".join(rng.choice("ab.") for _ in range(rng.randrange(1, 14)))
-        stops = ["".join(rng.choice("ab.") for _ in range(rng.randrange(1, 5))) for _ in range(rng.randrange(1, 3))]
+        stops = [
+            "".join(rng.choice("ab.") for _ in range(rng.randrange(1, 5)))
+            for _ in range(rng.randrange(1, 3))
+        ]
         cuts = sorted(rng.randrange(len(text) + 1) for _ in range(4))
         pieces = [text[a:b] for a, b in zip([0, *cuts], [*cuts, len(text)])]
         want = min((text.find(s) for s in stops if s in text), default=None)
@@ -84,6 +87,10 @@ def test_a_stream_sends_all_and_nothing_of_the_stop():
             assert not hit and "".join(sent) == text, (pieces, stops)
         else:
             assert hit, (pieces, stops)
-            # A longer stop that began earlier may have been overtaken by a short one that was complete first.
-            assert text.startswith("".join(sent)) and len("".join(sent)) >= want, (pieces, stops)
+            # A longer stop that began earlier may have been overtaken by a short
+            # one that was complete first.
+            assert text.startswith("".join(sent)) and len("".join(sent)) >= want, (
+                pieces,
+                stops,
+            )
             assert not any(s in "".join(sent) for s in stops), (pieces, stops)

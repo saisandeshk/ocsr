@@ -7,7 +7,9 @@ propagate, roughness, normalize = mod.propagate, mod.roughness, mod.normalize
 
 
 def some_graph(N, seed):
-    A = np.triu(np.random.default_rng(seed).random((N, N)) < 0.3, 2).astype(float) + np.eye(N, k=1)
+    A = np.triu(np.random.default_rng(seed).random((N, N)) < 0.3, 2).astype(
+        float
+    ) + np.eye(N, k=1)
     return A + A.T
 
 
@@ -31,7 +33,10 @@ def test_the_roughness_of_a_chain_by_hand():
     A = np.array([[0.0, 1, 0], [1, 0, 1], [0, 1, 0]])
     H = np.array([[np.sqrt(2)], [3 * np.sqrt(3)], [0.0]])
     assert np.isclose(roughness(H, A), (1 - 3) ** 2 + (3 - 0) ** 2)
-    assert np.isclose(roughness(H, 2 * A), 2 * ((np.sqrt(2 / 3) - 3 * np.sqrt(3 / 5)) ** 2 + (3 * np.sqrt(3 / 5)) ** 2))
+    assert np.isclose(
+        roughness(H, 2 * A),
+        2 * ((np.sqrt(2 / 3) - 3 * np.sqrt(3 / 5)) ** 2 + (3 * np.sqrt(3 / 5)) ** 2),
+    )
 
 
 def test_the_roughness_is_a_product_with_the_matrix():

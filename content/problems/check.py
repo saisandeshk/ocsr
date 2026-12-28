@@ -236,6 +236,10 @@ def check(name: str) -> list[str]:
         bad.append(f"the solution fails {wrong} of its tests: {said}")
     if "-- @schema" in solution:
         bad.append("the solution holds the tables as well, and the desk would make them twice")
+    for file in ("solution.py", "starter.py"):
+        for line in (text(name, file) if (HERE / name / file).is_file() else "").splitlines():
+            if len(line) > 88:
+                bad.append(f"a line of {file} does not fit into the editor beside the page: {line.strip()[:60]}…")
     try:
         ast.parse("" if tables(name) else starter)
     except SyntaxError as e:

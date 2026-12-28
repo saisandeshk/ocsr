@@ -12,5 +12,13 @@ def kl_divergence(p: np.ndarray, q: np.ndarray, base: float = 2.0) -> float:
 
 
 def closest(p: np.ndarray, candidates: np.ndarray, reverse: bool = False) -> int:
-    """The row of candidates, (M, K), with the smallest KL(p || row), or KL(row || p) if reverse."""
-    return int(np.argmin([kl_divergence(q, p) if reverse else kl_divergence(p, q) for q in candidates]))
+    """The row of candidates, (M, K), with the smallest KL(p || row),
+    or KL(row || p) if reverse."""
+    return int(
+        np.argmin(
+            [
+                kl_divergence(q, p) if reverse else kl_divergence(p, q)
+                for q in candidates
+            ]
+        )
+    )

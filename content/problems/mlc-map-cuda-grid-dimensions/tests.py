@@ -42,14 +42,20 @@ def test_the_axes_are_not_swapped():
 def test_every_element_has_exactly_one_thread():
     shape, block = (10, 7), (4, 3)
     grid, seen, idle = grid_for(shape, block), Counter(), 0
-    for bx, by, tx, ty in product(range(grid[0]), range(grid[1]), range(block[0]), range(block[1])):
+    for bx, by, tx, ty in product(
+        range(grid[0]), range(grid[1]), range(block[0]), range(block[1])
+    ):
         x, y = bx * block[0] + tx, by * block[1] + ty
         if x < shape[0] and y < shape[1]:
             seen[x, y] += 1
             assert owner((x, y), block) == ((bx, by), (tx, ty))
         else:
             idle += 1
-    assert len(seen) == 70 and set(seen.values()) == {1} and idle == idle_threads(shape, block)
+    assert (
+        len(seen) == 70
+        and set(seen.values()) == {1}
+        and idle == idle_threads(shape, block)
+    )
 
 
 def test_very_large_sizes_stay_exact():

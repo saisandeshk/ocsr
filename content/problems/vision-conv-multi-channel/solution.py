@@ -11,5 +11,9 @@ def conv2d_multi_channel(image: np.ndarray, kernel: np.ndarray) -> np.ndarray:
     Returns (H - kH + 1, W - kW + 1).
     """
     if len(image) != len(kernel):
-        raise ValueError(f"the image has {len(image)} layers, and the filter {len(kernel)}")
-    return sum(conv2d_single_filter(layer, weights) for layer, weights in zip(image, kernel))
+        raise ValueError(
+            f"the image has {len(image)} layers, and the filter {len(kernel)}"
+        )
+    return sum(
+        conv2d_single_filter(layer, weights) for layer, weights in zip(image, kernel)
+    )

@@ -14,7 +14,9 @@ def test_two_keys_with_known_weights():
 
 def test_without_any_sharpness_it_is_the_mean():
     values = rng.normal(size=(5, 3))
-    answer, weights = look_up(rng.normal(size=2), rng.normal(size=(5, 2)), values, sharpness=0.0)
+    answer, weights = look_up(
+        rng.normal(size=2), rng.normal(size=(5, 2)), values, sharpness=0.0
+    )
     np.testing.assert_allclose(weights, 0.2)
     np.testing.assert_allclose(answer, values.mean(axis=0))
 
@@ -34,7 +36,9 @@ def test_equal_keys_share_the_weight():
 
 
 def test_keys_and_values_can_have_other_lengths():
-    answer, weights = look_up(rng.normal(size=4), rng.normal(size=(6, 4)), rng.normal(size=(6, 2)))
+    answer, weights = look_up(
+        rng.normal(size=4), rng.normal(size=(6, 4)), rng.normal(size=(6, 2))
+    )
     assert answer.shape == (2,) and weights.shape == (6,)
     np.testing.assert_allclose(weights.sum(), 1)
 

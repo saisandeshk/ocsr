@@ -23,14 +23,21 @@ def test_the_loss_does_not_ask_for_the_side():
 
 def test_without_tolerance_two_points_give_their_line():
     got = flattest_line(np.array([1.0, 3.0]), np.array([2.0, 8.0]), 0.0)
-    assert got == pytest.approx((3.0, -1.0)) and [type(v) for v in got] == [float, float]
+    assert got == pytest.approx((3.0, -1.0)) and [type(v) for v in got] == [
+        float,
+        float,
+    ]
 
 
 def test_two_gates_are_passed_as_flat_as_possible():
     # From the top edge of the first gate, 1, to the bottom edge of the second one, 5.
-    assert flattest_line(np.array([0.0, 4.0]), np.array([0.0, 6.0]), 1.0) == pytest.approx((1.0, 1.0))
+    assert flattest_line(
+        np.array([0.0, 4.0]), np.array([0.0, 6.0]), 1.0
+    ) == pytest.approx((1.0, 1.0))
     # And the same going down.
-    assert flattest_line(np.array([0.0, 4.0]), np.array([0.0, -6.0]), 1.0) == pytest.approx((-1.0, -1.0))
+    assert flattest_line(
+        np.array([0.0, 4.0]), np.array([0.0, -6.0]), 1.0
+    ) == pytest.approx((-1.0, -1.0))
 
 
 def test_a_constant_is_enough_if_all_gates_have_a_common_height():
@@ -55,7 +62,9 @@ def test_the_order_of_the_points_does_not_matter():
     x = rng.permutation(20) * 0.5
     y = 0.8 * x + rng.uniform(-1, 1, size=20)
     order = np.argsort(x)
-    assert flattest_line(x, y, 1.2) == pytest.approx(flattest_line(x[order], y[order], 1.2))
+    assert flattest_line(x, y, 1.2) == pytest.approx(
+        flattest_line(x[order], y[order], 1.2)
+    )
 
 
 def test_nothing_flatter_passes_and_the_line_does():
@@ -75,4 +84,6 @@ def test_it_agrees_with_scikit_learn():
     x = np.arange(12.0)
     y = 0.5 * x + rng.uniform(-0.4, 0.4, size=12)
     model = svm.SVR(kernel="linear", C=1e4, epsilon=0.5, tol=1e-6).fit(x[:, None], y)
-    assert flattest_line(x, y, 0.5) == pytest.approx((model.coef_[0, 0], model.intercept_[0]), abs=1e-3)
+    assert flattest_line(x, y, 0.5) == pytest.approx(
+        (model.coef_[0, 0], model.intercept_[0]), abs=1e-3
+    )

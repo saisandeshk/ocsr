@@ -16,7 +16,9 @@ def some_graph(N, seed):
 def test_the_scores_of_two_nodes_by_hand():
     H = np.array([[1.0], [-2.0]])
     # The first half of a belongs to the node that asks: 1 * h_i + 3 * h_j.
-    assert np.allclose(gat_scores(H, np.array([[1.0]]), np.array([1.0, 3.0])), [[4, -1], [1, -1.6]])
+    assert np.allclose(
+        gat_scores(H, np.array([[1.0]]), np.array([1.0, 3.0])), [[4, -1], [1, -1.6]]
+    )
 
 
 def test_both_scores_agree_with_a_loop_over_the_pairs():
@@ -27,14 +29,21 @@ def test_both_scores_agree_with_a_loop_over_the_pairs():
     assert one.shape == two.shape == (6, 6)
     for i in range(6):
         for j in range(6):
-            assert np.isclose(one[i, j], leaky(np.concatenate([H[i] @ W, H[j] @ W]) @ a))
+            assert np.isclose(
+                one[i, j], leaky(np.concatenate([H[i] @ W, H[j] @ W]) @ a)
+            )
             assert np.isclose(two[i, j], leaky(np.concatenate([H[i], H[j]]) @ W2) @ a2)
 
 
 def test_all_nodes_rank_their_neighbors_alike_in_the_first_form():
     rng = np.random.default_rng(1)
     for _ in range(20):
-        order = np.argsort(gat_scores(rng.normal(size=(7, 3)), rng.normal(size=(3, 4)), rng.normal(size=8)), axis=1)
+        order = np.argsort(
+            gat_scores(
+                rng.normal(size=(7, 3)), rng.normal(size=(3, 4)), rng.normal(size=8)
+            ),
+            axis=1,
+        )
         assert np.all(order == order[0])
 
 
@@ -47,13 +56,19 @@ def test_the_second_form_can_rank_differently():
 
 def test_the_weights_are_shared_among_the_neighbors():
     rng = np.random.default_rng(2)
-    A, scores, values = some_graph(8, 3), rng.normal(size=(8, 8)), rng.normal(size=(8, 2))
+    A, scores, values = (
+        some_graph(8, 3),
+        rng.normal(size=(8, 8)),
+        rng.normal(size=(8, 2)),
+    )
     alpha, out = attend(values, scores, A)
     assert np.allclose(alpha.sum(axis=1), 1)
     for i in range(8):
         near = sorted([i, *np.flatnonzero(A[i])])
         share = np.exp(scores[i, near]) / np.exp(scores[i, near]).sum()
-        assert np.allclose(alpha[i, near], share) and np.isclose(alpha[i, near].sum(), 1)
+        assert np.allclose(alpha[i, near], share) and np.isclose(
+            alpha[i, near].sum(), 1
+        )
         assert np.allclose(out[i], share @ values[near])
 
 
@@ -61,7 +76,9 @@ def test_a_node_without_neighbors_looks_at_itself():
     A = np.zeros((3, 3))
     A[0, 1] = A[1, 0] = 1
     alpha, out = attend(np.array([[1.0], [2.0], [5.0]]), np.zeros((3, 3)), A)
-    assert np.allclose(alpha, [[0.5, 0.5, 0], [0.5, 0.5, 0], [0, 0, 1]]) and np.allclose(out[:, 0], [1.5, 1.5, 5])
+    assert np.allclose(
+        alpha, [[0.5, 0.5, 0], [0.5, 0.5, 0], [0, 0, 1]]
+    ) and np.allclose(out[:, 0], [1.5, 1.5, 5])
 
 
 def test_large_scores_do_no_harm():

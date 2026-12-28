@@ -8,15 +8,28 @@ def road(a, b, cost):
     return f"{a}{b}", {a}, {b}, {a}, cost
 
 
-ROADS = [road("a", "b", 1), road("b", "c", 1), road("a", "c", 5), road("b", "d", 9), road("c", "d", 2), road("d", "a", 1)]
+ROADS = [
+    road("a", "b", 1),
+    road("b", "c", 1),
+    road("a", "c", 5),
+    road("b", "d", 9),
+    road("c", "d", 2),
+    road("d", "a", 1),
+]
 
 
 def test_a_goal_that_is_true_already_needs_nothing():
-    assert plan({"a", "x"}, {"x"}, ROADS) == [] and reach({"a"}, {"a"}, ROADS, None) == (True, [])
+    assert plan({"a", "x"}, {"x"}, ROADS) == [] and reach(
+        {"a"}, {"a"}, ROADS, None
+    ) == (True, [])
 
 
 def test_the_cheapest_way_and_not_the_shortest():
-    assert plan({"a"}, {"c"}, ROADS) == ["ab", "bc"] and plan({"a"}, {"d"}, ROADS) == ["ab", "bc", "cd"]
+    assert plan({"a"}, {"c"}, ROADS) == ["ab", "bc"] and plan({"a"}, {"d"}, ROADS) == [
+        "ab",
+        "bc",
+        "cd",
+    ]
 
 
 def test_no_way_is_none():
@@ -59,6 +72,12 @@ def test_nothing_that_is_passed_in_changes():
 
 def test_a_world_with_many_facts_is_searched_quickly():
     n = 12
-    actions = [(f"flip {i}", {f"{i} off"}, {f"{i} on"}, {f"{i} off"}, 1 + i / 100) for i in range(n)]
+    actions = [
+        (f"flip {i}", {f"{i} off"}, {f"{i} on"}, {f"{i} off"}, 1 + i / 100)
+        for i in range(n)
+    ]
     facts = {f"{i} off" for i in range(n)}
-    assert plan(facts, {"3 on", "7 on"}, actions) in (["flip 3", "flip 7"], ["flip 7", "flip 3"])
+    assert plan(facts, {"3 on", "7 on"}, actions) in (
+        ["flip 3", "flip 7"],
+        ["flip 7", "flip 3"],
+    )

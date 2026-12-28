@@ -1,6 +1,8 @@
 from _load import load_solution
 
-whitespace_tokenize = load_solution("seq-tokenization-whitespace-char").whitespace_tokenize
+whitespace_tokenize = load_solution(
+    "seq-tokenization-whitespace-char"
+).whitespace_tokenize
 encode_with_unk = load_solution("seq-tokenization-vocabulary-building").encode_with_unk
 
 

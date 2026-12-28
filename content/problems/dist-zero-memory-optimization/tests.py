@@ -17,13 +17,15 @@ def test_one_gpu_holds_a_sixteenth_at_every_stage():
 
 
 def test_the_largest_models_in_the_paper():
-    # Rajbhandari and others, "ZeRO", table 2: 64 GPUs with 32 GB, in billions of weights.
+    # Rajbhandari and others, "ZeRO", table 2: 64 GPUs with 32 GB,
+    # in billions of weights.
     sizes = [largest_model(32 * 10**9, stage, 64) / 1e9 for stage in range(4)]
     assert [round(s, 1) for s in sizes] == [2.0, 7.6, 14.4, 128.0]
 
 
 def test_the_fewest_gpus_by_hand():
-    # Stage 2: 200 of 480 bytes are taken, and 1400 are to be spread over GPUs with 280 left. Stage 3: 1600 / 480.
+    # Stage 2: 200 of 480 bytes are taken, and 1400 are to be spread over GPUs with 280
+    # left. Stage 3: 1600 / 480.
     assert fewest_gpus(100, 480, 2) == 5
     assert fewest_gpus(100, 480, 3) == 4
 
@@ -35,7 +37,9 @@ def test_without_spreading_one_gpu_or_none():
 
 def test_no_number_of_gpus_is_enough():
     assert fewest_gpus(100, 399, 1) is None
-    assert fewest_gpus(100, 400, 1) is None  # filled to the last byte by what stays whole
+    assert (
+        fewest_gpus(100, 400, 1) is None
+    )  # filled to the last byte by what stays whole
     assert fewest_gpus(100, 401, 1) == 1200
 
 
@@ -48,7 +52,9 @@ def test_one_weight_more_does_not_fit():
         for gpus in (1, 2, 7, 64):
             for memory in (17, 1000, 4097):
                 psi = largest_model(memory, stage, gpus)
-                assert fits(psi, memory, stage, gpus) and not fits(psi + 1, memory, stage, gpus)
+                assert fits(psi, memory, stage, gpus) and not fits(
+                    psi + 1, memory, stage, gpus
+                )
 
 
 def test_one_gpu_less_is_not_enough():
@@ -63,4 +69,7 @@ def test_sizes_that_a_float_cannot_hold():
     memory = 80 * 2**30
     psi = largest_model(memory, 3, 2**20 + 1)
     assert psi == memory * (2**20 + 1) // 16
-    assert fewest_gpus(psi, memory, 3) == 2**20 + 1 and fewest_gpus(psi + 1, memory, 3) == 2**20 + 2
+    assert (
+        fewest_gpus(psi, memory, 3) == 2**20 + 1
+        and fewest_gpus(psi + 1, memory, 3) == 2**20 + 2
+    )

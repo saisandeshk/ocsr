@@ -2,7 +2,8 @@ import numpy as np
 
 
 def squeeze(W: np.ndarray, size: int) -> tuple[np.ndarray, np.ndarray]:
-    """Two weights per byte, uint8 (M, N / 2), and a scale for each group of size weights, (M, N / size). W: (M, N)."""
+    """Two weights per byte, uint8 (M, N / 2),
+    and a scale for each group of size weights, (M, N / size). W: (M, N)."""
     groups = W.reshape(len(W), -1, size)
     scales = np.abs(groups).max(axis=2) / 7
     steps = np.where(scales > 0, scales, 1.0)[:, :, None]

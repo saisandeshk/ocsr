@@ -15,7 +15,8 @@ def gru_cell_forward(
 ) -> np.ndarray:
     """The new memory (N, H) after one step.
 
-    x: (N, D). h_prev: (N, H). weight_ih: (3H, D). weight_hh: (3H, H). bias_ih, bias_hh: (3H,).
+    x: (N, D). h_prev: (N, H). weight_ih: (3H, D). weight_hh: (3H, H).
+    bias_ih, bias_hh: (3H,).
     The three parts of the weights: reset gate, update gate, the new.
     """
     ...

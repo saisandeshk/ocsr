@@ -2,7 +2,10 @@ import numpy as np
 
 
 def softmax(Z: np.ndarray) -> np.ndarray:
-    """Probabilities from the scores of each row. Z: (N, K). Returns (N, K), and every row adds up to 1."""
+    """Probabilities from the scores of each row.
+
+    Z: (N, K). Returns (N, K), and every row adds up to 1.
+    """
     powers = np.exp(Z - Z.max(axis=1, keepdims=True))
     return powers / powers.sum(axis=1, keepdims=True)
 

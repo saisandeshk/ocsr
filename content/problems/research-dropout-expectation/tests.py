@@ -14,7 +14,9 @@ class Given:
 
 def test_what_stays_is_divided_by_its_probability():
     x = np.array([1.0, 2.0, 3.0, 4.0])
-    np.testing.assert_allclose(dropout(x, 0.2, Given([0.1, 0.9, 0.5, 0.19])), [0, 2.5, 3.75, 0])
+    np.testing.assert_allclose(
+        dropout(x, 0.2, Given([0.1, 0.9, 0.5, 0.19])), [0, 2.5, 3.75, 0]
+    )
 
 
 def test_every_entry_of_a_matrix_is_decided_by_itself():
@@ -46,7 +48,9 @@ def test_the_noise_agrees_with_all_possible_draws():
     draws, chances = np.array(draws), np.array(chances)
     mean = chances @ draws
     np.testing.assert_allclose(mean, weights @ values)
-    np.testing.assert_allclose(noise(weights, values, p), np.sqrt(chances @ (draws - mean) ** 2))
+    np.testing.assert_allclose(
+        noise(weights, values, p), np.sqrt(chances @ (draws - mean) ** 2)
+    )
 
 
 def test_the_noise_falls_with_the_root_of_how_many_share_the_weight():

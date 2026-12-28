@@ -8,7 +8,8 @@ random_split, extra_tree = mod.random_split, mod.extra_tree
 
 
 class Fixed:
-    """Draws what one wants: these columns, and thresholds at this share of the range."""
+    """Draws what one wants: these columns, and thresholds at this
+    share of the range."""
 
     def __init__(self, columns, share):
         self.columns, self.share, self.ranges = columns, share, []
@@ -28,18 +29,27 @@ def leaves(node):
 
 def follow(node, row):
     while not node["leaf"]:
-        node = node["left"] if row[node["feature"]] <= node["threshold"] else node["right"]
+        node = (
+            node["left"] if row[node["feature"]] <= node["threshold"] else node["right"]
+        )
     return node["prediction"]
 
 
 def test_the_threshold_lies_in_the_range_of_the_column():
     X, y = np.array([[2.0, 0.0], [4.0, 0.0], [10.0, 1.0]]), np.array([0, 0, 1])
     rng = Fixed([0, 1], 0.5)
-    assert random_split(X, y, 1, rng) == (0, 6.0, pytest.approx(4 / 9)) and rng.ranges == [(2.0, 10.0)]
+    assert random_split(X, y, 1, rng) == (
+        0,
+        6.0,
+        pytest.approx(4 / 9),
+    ) and rng.ranges == [(2.0, 10.0)]
 
 
 def test_the_best_of_the_drawn_questions_is_taken():
-    X, y = np.array([[0.0, 0.0], [1.0, 5.0], [8.0, 5.0], [9.0, 0.0]]), np.array([0, 0, 1, 1])
+    X, y = (
+        np.array([[0.0, 0.0], [1.0, 5.0], [8.0, 5.0], [9.0, 0.0]]),
+        np.array([0, 0, 1, 1]),
+    )
     assert random_split(X, y, 2, Fixed([1, 0], 0.5)) == (0, 4.5, 0.5)
     assert random_split(X, y, 1, Fixed([1, 0], 0.5)) == (1, 2.5, 0.0)
 
@@ -64,12 +74,18 @@ def test_the_draws_come_in_the_order_that_was_agreed():
     X, y = rng.normal(size=(20, 4)), rng.integers(0, 2, size=20)
     a, b = np.random.default_rng(5), np.random.default_rng(5)
     feature, threshold, _ = random_split(X, y, 3, a)
-    drawn = {int(f): b.uniform(X[:, f].min(), X[:, f].max()) for f in b.choice(4, size=3, replace=False)}
+    drawn = {
+        int(f): b.uniform(X[:, f].min(), X[:, f].max())
+        for f in b.choice(4, size=3, replace=False)
+    }
     assert drawn[feature] == pytest.approx(threshold) and a.random() == b.random()
 
 
 def test_a_pure_node_is_a_leaf():
-    assert extra_tree(np.eye(3), np.array([2, 2, 2]), 1, np.random.default_rng(0)) == {"leaf": True, "prediction": 2}
+    assert extra_tree(np.eye(3), np.array([2, 2, 2]), 1, np.random.default_rng(0)) == {
+        "leaf": True,
+        "prediction": 2,
+    }
 
 
 def test_equal_rows_with_different_labels_end_in_a_leaf():
@@ -90,8 +106,15 @@ def test_many_poor_trees_are_better_than_a_careful_one():
     X, X_new = rng.uniform(-1, 1, size=(150, 2)), rng.uniform(-1, 1, size=(400, 2))
     truth, y_new = ((A**2).sum(axis=1) < 0.6 for A in (X, X_new))
     y = (truth ^ (rng.random(150) < 0.15)).astype(int)
-    answers = np.array([[follow(extra, x) for x in X_new] for extra in (extra_tree(X, y, 1, rng) for _ in range(40))])
-    careful = load_solution("decision-trees-best-split-minimal-tree").build_tree(X, y, 100)
+    answers = np.array(
+        [
+            [follow(extra, x) for x in X_new]
+            for extra in (extra_tree(X, y, 1, rng) for _ in range(40))
+        ]
+    )
+    careful = load_solution("decision-trees-best-split-minimal-tree").build_tree(
+        X, y, 100
+    )
     single = np.mean([follow(careful, x) == t for x, t in zip(X_new, y_new)])
     together = ((answers.mean(axis=0) > 0.5) == y_new).mean()
     assert together > single + 0.02 and together > (answers == y_new).mean() + 0.05

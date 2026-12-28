@@ -19,7 +19,12 @@ def test_a_bare_name_is_filled_in():
 
 
 def test_a_name_with_a_tag():
-    assert parts("python:3.12-slim") == ("docker.io", "library/python", "3.12-slim", None)
+    assert parts("python:3.12-slim") == (
+        "docker.io",
+        "library/python",
+        "3.12-slim",
+        None,
+    )
     assert parts("team/app:1.4") == ("docker.io", "team/app", "1.4", None)
 
 
@@ -40,17 +45,33 @@ def test_a_dot_in_the_tag_makes_no_registry():
 
 
 def test_the_folder_library_only_on_docker_io():
-    assert parts("docker.io/python") == parts("python") and parts("quay.io/python")[1] == "python"
+    assert (
+        parts("docker.io/python") == parts("python")
+        and parts("quay.io/python")[1] == "python"
+    )
     assert parts("docker.io/library/python") == parts("python")
 
 
 def test_a_digest_with_and_without_a_tag():
     assert parts("python@" + DIGEST) == ("docker.io", "library/python", None, DIGEST)
-    assert parts("localhost:5000/team/app:1.4@" + DIGEST) == ("localhost:5000", "team/app", "1.4", DIGEST)
+    assert parts("localhost:5000/team/app:1.4@" + DIGEST) == (
+        "localhost:5000",
+        "team/app",
+        "1.4",
+        DIGEST,
+    )
 
 
 def test_a_digest_that_is_none_is_an_error():
-    for wrong in ("sha256:abc", DIGEST + "0", DIGEST.upper(), "md5:" + "0" * 64, "", DIGEST[:-1] + "g", DIGEST + "\n"):
+    for wrong in (
+        "sha256:abc",
+        DIGEST + "0",
+        DIGEST.upper(),
+        "md5:" + "0" * 64,
+        "",
+        DIGEST[:-1] + "g",
+        DIGEST + "\n",
+    ):
         with pytest.raises(ValueError):
             parse("python@" + wrong)
 

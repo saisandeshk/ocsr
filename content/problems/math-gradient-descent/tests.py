@@ -44,7 +44,9 @@ def test_below_the_limit_it_arrives_and_above_it_explodes():
         H = valley(3, seed=seed)
         start = np.random.default_rng(seed).normal(size=3)
         limit, _ = rates(H)
-        size = lambda rate: np.linalg.norm(descend(lambda x: H @ x, start, rate, 3000)[-1])
+        size = lambda rate: np.linalg.norm(
+            descend(lambda x: H @ x, start, rate, 3000)[-1]
+        )
         assert size(0.98 * limit) < 1e-3 and size(1.02 * limit) > 1e3, seed
 
 

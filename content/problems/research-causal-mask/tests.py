@@ -50,6 +50,8 @@ def test_each_query_sees_one_key_more_than_the_last():
 def test_it_compares_positions():
     tree = ast.parse(inspect.getsource(_module))
     names = {n.attr for n in ast.walk(tree) if isinstance(n, ast.Attribute)}
-    assert not names & {"tril", "triu", "tri", "tril_indices", "triu_indices"}, "compare the positions instead"
+    assert not names & {"tril", "triu", "tri", "tril_indices", "triu_indices"}, (
+        "compare the positions instead"
+    )
     loops = (ast.For, ast.While, ast.ListComp, ast.GeneratorExp)
     assert not any(isinstance(n, loops) for n in ast.walk(tree)), "no loop is needed"

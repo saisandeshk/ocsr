@@ -7,12 +7,24 @@ profile = load_solution(__file__).profile
 
 def test_a_small_column_by_hand():
     got = profile(np.array([1.0, 2.0, 2.0, 4.0, 6.0]))
-    assert got == {"missing": 0, "mean": 3.0, "median": 2.0, "top": 2.0, "top_count": 2, "far": 0}
+    assert got == {
+        "missing": 0,
+        "mean": 3.0,
+        "median": 2.0,
+        "top": 2.0,
+        "top_count": 2,
+        "far": 0,
+    }
 
 
 def test_gaps_are_counted_and_left_out():
     got = profile(np.array([np.nan, 4.0, np.nan, 8.0, 8.0]))
-    assert (got["missing"], got["mean"], got["median"], got["top"]) == (2, 6.7, 8.0, 8.0)
+    assert (got["missing"], got["mean"], got["median"], got["top"]) == (
+        2,
+        6.7,
+        8.0,
+        8.0,
+    )
 
 
 def test_of_equally_frequent_values_the_smallest_is_named():

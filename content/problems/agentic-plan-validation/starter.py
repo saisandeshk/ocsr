@@ -9,6 +9,11 @@ def problems(plan: Plan, tools: Tools) -> list[str]:
     ...
 
 
-def execute(plan: Plan, tools: Tools, run: Callable[[str, dict], object]) -> dict[str, object]:
-    """The result of each step by its id. Nothing is run if anything is wrong with the plan."""
+def execute(
+    plan: Plan, tools: Tools, run: Callable[[str, dict], object]
+) -> dict[str, object]:
+    """The result of each step by its id.
+
+    Nothing is run if anything is wrong with the plan.
+    """
     ...

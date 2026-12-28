@@ -10,7 +10,10 @@ NEXT = np.array([[3.0, 2.0], [3.0, 2.0]])
 
 
 def test_a_soft_step_by_hand():
-    frozen, net = [np.array([0.0, 10.0]), np.array([[4.0]])], [np.array([10.0, 0.0]), np.array([[8.0]])]
+    frozen, net = (
+        [np.array([0.0, 10.0]), np.array([[4.0]])],
+        [np.array([10.0, 0.0]), np.array([[8.0]])],
+    )
     first = frozen[0]
     assert follow(frozen, net, 0.25) is None
     assert frozen[0] is first
@@ -27,9 +30,13 @@ def test_a_hard_copy_does_not_move_with_the_network():
 
 
 def test_the_first_steps_by_hand():
-    # One state with the feature 2 that leads to itself. w: 0, then 0.1 * 1 * 2 = 0.2. The copy is still 0.
-    # Second step: the error is 1 - 0.4 = 0.6, so w = 0.32. Then the copy is renewed: 1 + 0.5 * 0.64 - 0.64 = 0.68.
-    got = learn(np.array([[2.0]]), np.array([[2.0]]), np.array([1.0]), 0.5, 0.1, 3, 2, 1.0)
+    # One state with the feature 2 that leads to itself. w: 0, then 0.1 * 1 * 2 = 0.2.
+    # The copy is still 0.
+    # Second step: the error is 1 - 0.4 = 0.6, so w = 0.32.
+    # Then the copy is renewed: 1 + 0.5 * 0.64 - 0.64 = 0.68.
+    got = learn(
+        np.array([[2.0]]), np.array([[2.0]]), np.array([1.0]), 0.5, 0.1, 3, 2, 1.0
+    )
     np.testing.assert_allclose(got, [[0.4], [0.64], [2 * (0.32 + 0.1 * 0.68 * 2)]])
 
 
@@ -41,7 +48,12 @@ def test_several_states_against_a_plain_loop():
     for n in range(40):
         if n % 3 == 0:
             old = 0.6 * old + 0.4 * w
-        w = w + 0.1 * sum((r[i] + 0.7 * old @ y[i] - w @ x[i]) * x[i] for i in range(5)) / 5
+        w = (
+            w
+            + 0.1
+            * sum((r[i] + 0.7 * old @ y[i] - w @ x[i]) * x[i] for i in range(5))
+            / 5
+        )
         np.testing.assert_allclose(got[n], x @ w)
 
 
@@ -51,11 +63,15 @@ def test_without_a_copy_the_values_explode():
 
 
 def test_a_copy_every_hundred_steps_finds_the_values():
-    np.testing.assert_allclose(learn(X, NEXT, np.ones(2), 0.9, 0.05, 20_000, 100, 1.0)[-1], [10, 10], atol=0.01)
+    np.testing.assert_allclose(
+        learn(X, NEXT, np.ones(2), 0.9, 0.05, 20_000, 100, 1.0)[-1], [10, 10], atol=0.01
+    )
 
 
 def test_a_slow_follower_finds_them_too():
-    np.testing.assert_allclose(learn(X, NEXT, np.ones(2), 0.9, 0.05, 20_000, 1, 0.01)[-1], [10, 10], atol=0.01)
+    np.testing.assert_allclose(
+        learn(X, NEXT, np.ones(2), 0.9, 0.05, 20_000, 1, 0.01)[-1], [10, 10], atol=0.01
+    )
 
 
 def test_nothing_that_is_passed_to_learn_is_changed():

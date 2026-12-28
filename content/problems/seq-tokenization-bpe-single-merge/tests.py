@@ -23,7 +23,11 @@ def test_words_of_one_piece_or_none_have_no_pairs():
 
 
 def test_pieces_of_several_letters_count_as_one():
-    assert get_pair_frequencies([["th", "e"], ["t", "h", "e"]]) == {("th", "e"): 1, ("t", "h"): 1, ("h", "e"): 1}
+    assert get_pair_frequencies([["th", "e"], ["t", "h", "e"]]) == {
+        ("th", "e"): 1,
+        ("t", "h"): 1,
+        ("h", "e"): 1,
+    }
 
 
 def test_a_pair_is_glued_wherever_it_stands():
@@ -38,7 +42,10 @@ def test_a_piece_is_glued_only_once_and_from_the_left():
 
 def test_letters_inside_of_a_piece_are_not_touched():
     # "all" + "ow" contains the letters l and o side by side, but not the pieces.
-    assert merge_pair([["all", "ow"], ["l", "o"]], ("l", "o")) == [["all", "ow"], ["lo"]]
+    assert merge_pair([["all", "ow"], ["l", "o"]], ("l", "o")) == [
+        ["all", "ow"],
+        ["lo"],
+    ]
 
 
 def test_the_most_frequent_pair_is_merged():

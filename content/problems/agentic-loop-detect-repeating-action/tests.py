@@ -1,7 +1,10 @@
 from _load import load_solution
 
 _module = load_solution(__file__)
-detect_repeating_action, repeated_block = _module.detect_repeating_action, _module.repeated_block
+detect_repeating_action, repeated_block = (
+    _module.detect_repeating_action,
+    _module.repeated_block,
+)
 
 
 def _log(text):

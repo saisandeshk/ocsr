@@ -9,11 +9,19 @@ def make_pairs(rows: list[dict], templates: list[tuple[str, str]]) -> list[dict]
     """
     pairs, answers = [], {}
     for question, answer in templates:
-        columns = [name for _, name, _, _ in string.Formatter().parse(question + answer) if name]
+        columns = [
+            name
+            for _, name, _, _ in string.Formatter().parse(question + answer)
+            if name
+        ]
         for number, row in enumerate(rows):
             if any(row.get(name) is None for name in columns):
                 continue
-            pair = {"question": question.format(**row), "answer": answer.format(**row), "row": number}
+            pair = {
+                "question": question.format(**row),
+                "answer": answer.format(**row),
+                "row": number,
+            }
             known = answers.setdefault(pair["question"], set())
             if pair["answer"] not in known:
                 pairs.append(pair)
@@ -22,9 +30,14 @@ def make_pairs(rows: list[dict], templates: list[tuple[str, str]]) -> list[dict]
 
 
 def split(pairs: list[dict], share: float, seed: int) -> tuple[list[dict], list[dict]]:
-    """The pairs for the training and those for the test. All pairs of a row stay together."""
+    """The pairs for the training and those for the test.
+
+    All pairs of a row stay together.
+    """
     test = [chance(pair["row"], seed) < share for pair in pairs]
-    return [p for p, t in zip(pairs, test) if not t], [p for p, t in zip(pairs, test) if t]
+    return [p for p, t in zip(pairs, test) if not t], [
+        p for p, t in zip(pairs, test) if t
+    ]
 
 
 def chance(row: int, seed: int) -> float:

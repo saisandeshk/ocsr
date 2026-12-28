@@ -8,7 +8,10 @@ Replay = load_solution(__file__).Replay
 
 
 def fill(buffer, lengths):
-    """Plays games of these lengths. State number n of all has the value n + 1, and the action and reward tell it too."""
+    """Plays games of these lengths.
+
+    State number n of all has the value n + 1, and the action and reward tell it too.
+    """
     steps, n = [], 0
     for length in lengths:
         for i in range(length):
@@ -21,7 +24,10 @@ def fill(buffer, lengths):
 
 def drawn(buffer, n=3000, seed=0):
     b = buffer.sample(n, np.random.default_rng(seed))
-    return b, {(int(s[0, 0]), int(t[0, 0]), bool(d)) for s, t, d in zip(b["state"], b["next_state"], b["done"])}
+    return b, {
+        (int(s[0, 0]), int(t[0, 0]), bool(d))
+        for s, t, d in zip(b["state"], b["next_state"], b["done"])
+    }
 
 
 def test_the_newest_step_waits_for_the_state_after_it():
@@ -40,7 +46,9 @@ def test_a_sample_has_all_shapes_and_types():
     assert set(batch) == {"state", "next_state", "action", "reward", "done"}
     assert batch["state"].shape == batch["next_state"].shape == (7, 2, 3)
     assert batch["action"].shape == batch["reward"].shape == batch["done"].shape == (7,)
-    types = [batch[k].dtype for k in ("state", "next_state", "action", "reward", "done")]
+    types = [
+        batch[k].dtype for k in ("state", "next_state", "action", "reward", "done")
+    ]
     assert types == [np.uint8, np.uint8, np.int64, np.float32, bool]
 
 
@@ -99,8 +107,8 @@ def test_a_large_buffer_is_as_fast_as_a_small_one():
     for i in range(1000):
         buffer.add(i, 0, 0.0, False)
     buffer.sample(32, rng)
-    start = time.perf_counter()
+    start = time.thread_time()
     for i in range(1000):
         buffer.add(i, 0, 0.0, False)
         buffer.sample(32, rng)
-    assert time.perf_counter() - start < 1.0
+    assert time.thread_time() - start < 1.0

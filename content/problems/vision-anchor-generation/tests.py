@@ -27,7 +27,9 @@ def test_every_ratio_has_the_same_area():
 def test_the_centers_go_along_the_first_row_and_then_the_second():
     boxes = generate_anchors(2, 3, 10, [4], [1.0])
     x, y = (boxes[:, 0] + boxes[:, 2]) / 2, (boxes[:, 1] + boxes[:, 3]) / 2
-    assert np.allclose(x, [5, 15, 25, 5, 15, 25]) and np.allclose(y, [5, 5, 5, 15, 15, 15])
+    assert np.allclose(x, [5, 15, 25, 5, 15, 25]) and np.allclose(
+        y, [5, 5, 5, 15, 15, 15]
+    )
 
 
 def test_in_each_cell_scale_by_scale_and_ratio_by_ratio():
@@ -50,16 +52,40 @@ def test_large_anchors_reach_out_of_the_image_and_stay():
 
 
 def test_inside_means_with_all_four_edges():
-    boxes = np.array([[0, 0, 8, 5], [-1, 0, 4, 4], [0, -1, 4, 4], [5, 0, 9, 4], [0, 2, 4, 6], [2, 2, 3, 3]], float)
-    assert lies_inside(boxes, height=5, width=8).tolist() == [True, False, False, False, False, True]
+    boxes = np.array(
+        [
+            [0, 0, 8, 5],
+            [-1, 0, 4, 4],
+            [0, -1, 4, 4],
+            [5, 0, 9, 4],
+            [0, 2, 4, 6],
+            [2, 2, 3, 3],
+        ],
+        float,
+    )
+    assert lies_inside(boxes, height=5, width=8).tolist() == [
+        True,
+        False,
+        False,
+        False,
+        False,
+        True,
+    ]
 
 
 def test_height_and_width_are_not_mixed_up():
     boxes = np.array([[0.0, 0.0, 9.0, 2.0], [0.0, 0.0, 2.0, 9.0]])
-    assert lies_inside(boxes, 3, 10).tolist() == [True, False] and lies_inside(boxes, 10, 3).tolist() == [False, True]
+    assert lies_inside(boxes, 3, 10).tolist() == [True, False] and lies_inside(
+        boxes, 10, 3
+    ).tolist() == [False, True]
 
 
 def test_a_finer_map_has_smaller_steps_and_the_same_shapes():
-    fine, coarse = generate_anchors(8, 8, 4, [6], [2.0]), generate_anchors(4, 4, 8, [6], [2.0])
+    fine, coarse = (
+        generate_anchors(8, 8, 4, [6], [2.0]),
+        generate_anchors(4, 4, 8, [6], [2.0]),
+    )
     assert len(fine) == 4 * len(coarse)
-    assert np.allclose(sides(fine)[0][0], sides(coarse)[0]) and np.allclose(sides(fine)[1][0], sides(coarse)[1])
+    assert np.allclose(sides(fine)[0][0], sides(coarse)[0]) and np.allclose(
+        sides(fine)[1][0], sides(coarse)[1]
+    )

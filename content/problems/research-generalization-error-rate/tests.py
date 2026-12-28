@@ -8,7 +8,9 @@ nearest_label, gap = mod.nearest_label, mod.generalization_gap
 
 def test_the_nearest_row_gives_its_label():
     X, y = np.array([[0.0, 0.0], [10.0, 0.0], [0.0, 5.0]]), np.array([7, 8, 9])
-    assert nearest_label(X, y, np.array([[1.0, 1.0], [9.0, -3.0], [1.0, 4.0], [4.9, 0.0]])).tolist() == [7, 8, 9, 7]
+    assert nearest_label(
+        X, y, np.array([[1.0, 1.0], [9.0, -3.0], [1.0, 4.0], [4.9, 0.0]])
+    ).tolist() == [7, 8, 9, 7]
 
 
 def test_all_features_count():
@@ -18,11 +20,16 @@ def test_all_features_count():
 
 def test_the_first_of_equally_near_rows_counts():
     X = np.array([[1.0], [-1.0], [1.0]])
-    assert nearest_label(X, np.array([5, 6, 7]), np.array([[0.0], [1.0]])).tolist() == [5, 5]
+    assert nearest_label(X, np.array([5, 6, 7]), np.array([[0.0], [1.0]])).tolist() == [
+        5,
+        5,
+    ]
 
 
 def test_labels_may_be_words():
-    assert nearest_label(np.array([[0.0], [9.0]]), np.array(["a", "b"]), np.array([[8.0]])).tolist() == ["b"]
+    assert nearest_label(
+        np.array([[0.0], [9.0]]), np.array(["a", "b"]), np.array([[8.0]])
+    ).tolist() == ["b"]
 
 
 def test_training_rows_are_always_known():

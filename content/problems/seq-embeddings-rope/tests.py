@@ -64,7 +64,10 @@ def test_the_length_of_a_vector_stays():
 def test_only_the_distance_counts():
     rng = np.random.default_rng(3)
     q, k, angles = rng.normal(size=8), rng.normal(size=8), compute_rope_angles(50, 8)
-    scores = apply_rope(np.tile(q, (50, 1)), angles) @ apply_rope(np.tile(k, (50, 1)), angles).T
+    scores = (
+        apply_rope(np.tile(q, (50, 1)), angles)
+        @ apply_rope(np.tile(k, (50, 1)), angles).T
+    )
     for distance in range(-49, 50):
         along = np.diagonal(scores, distance)
         assert np.allclose(along, along[0])
@@ -81,4 +84,7 @@ def test_the_dtype_is_kept_and_the_input_unchanged():
 def test_no_loops_are_used():
     for f in (compute_rope_angles, apply_rope):
         nodes = ast.walk(ast.parse(inspect.getsource(f)))
-        assert not any(isinstance(n, (ast.For, ast.While, ast.ListComp, ast.GeneratorExp)) for n in nodes)
+        assert not any(
+            isinstance(n, (ast.For, ast.While, ast.ListComp, ast.GeneratorExp))
+            for n in nodes
+        )

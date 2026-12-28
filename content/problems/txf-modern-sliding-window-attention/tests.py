@@ -32,7 +32,9 @@ def test_attention_stays_in_the_window():
     x = np.random.default_rng(0).normal(size=(2, 3, 8, 4))
     output, weights = sliding_window_attention(x, x, x, 3)
     assert output.shape == (2, 3, 8, 4)
-    assert np.array_equal(weights > 0, np.broadcast_to(build_sliding_window_mask(8, 3) == 0, (2, 3, 8, 8)))
+    assert np.array_equal(
+        weights > 0, np.broadcast_to(build_sliding_window_mask(8, 3) == 0, (2, 3, 8, 8))
+    )
     assert np.allclose(weights.sum(axis=-1), 1)
 
 
@@ -52,7 +54,8 @@ def test_the_reach_by_hand():
 
 
 def test_the_reach_is_what_a_real_stack_sees():
-    # Follow who sees whom through the layers. The last word of a text of 30 is far enough from its start.
+    # Follow who sees whom through the layers.
+    # The last word of a text of 30 is far enough from its start.
     for window_size, num_layers in ((2, 4), (3, 3), (5, 6)):
         one_layer = (build_sliding_window_mask(30, window_size) == 0).astype(int)
         seen = np.linalg.matrix_power(one_layer, num_layers)[-1] > 0

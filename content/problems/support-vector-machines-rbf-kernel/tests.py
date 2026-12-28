@@ -21,7 +21,9 @@ def test_the_similarity_at_a_known_distance():
 def test_all_pairs_agree_with_loops():
     rng = np.random.default_rng(0)
     X, Z = rng.normal(size=(5, 3)), rng.normal(size=(8, 3))
-    want = [[np.exp(-0.7 * sum((a - b) ** 2 for a, b in zip(x, z))) for z in Z] for x in X]
+    want = [
+        [np.exp(-0.7 * sum((a - b) ** 2 for a, b in zip(x, z))) for z in Z] for x in X
+    ]
     got = rbf_kernel(X, Z, 0.7)
     assert got.shape == (5, 8) and np.allclose(got, want)
 

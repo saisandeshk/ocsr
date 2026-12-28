@@ -9,7 +9,8 @@ mean_so_far = _module.mean_so_far
 
 def test_two_steps_by_hand():
     X, y = np.array([[1.0, 2.0], [3.0, 0.0]]), np.array([4.0, 1.0])
-    # First: error -4, so w = 0.1 * 4 * (1, 2). Then: error 1.2 - 1, so w loses 0.1 * 0.2 * (3, 0).
+    # First: error -4, so w = 0.1 * 4 * (1, 2).
+    # Then: error 1.2 - 1, so w loses 0.1 * 0.2 * (3, 0).
     got = one_by_one(X, y, lambda n: 0.1)
     assert np.allclose(got, [[0.4, 0.8], [0.34, 0.8]])
 

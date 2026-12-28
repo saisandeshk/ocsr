@@ -6,7 +6,10 @@ Module = load_solution("dl-training-module-base-class").Module
 
 
 class TrainableModule(Module):
-    """A module that knows whether it is being trained. Its children are of this type too."""
+    """A module that knows whether it is being trained.
+
+    Its children are of this type too.
+    """
 
     def __init__(self):
         super().__init__()
@@ -23,5 +26,6 @@ class TrainableModule(Module):
 
 @contextmanager
 def evaluating(model: TrainableModule):
-    """Puts the model into evaluation mode for a with block, and gives each module its own mode back afterwards."""
+    """Puts the model into evaluation mode for a with block,
+    and gives each module its own mode back afterwards."""
     ...

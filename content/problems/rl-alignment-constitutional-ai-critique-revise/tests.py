@@ -55,7 +55,9 @@ def test_no_rules_leave_nothing_to_complain_about():
 
 def test_pairs_come_from_answers_that_got_better():
     drafts = {"one": "xa", "two": "xyz", "three": "ya"}
-    pairs = preference_pairs(["one", "two", "three"], drafts.get, ["a"], critique, rewrite, 3)
+    pairs = preference_pairs(
+        ["one", "two", "three"], drafts.get, ["a"], critique, rewrite, 3
+    )
     assert pairs == [
         {"prompt": "one", "chosen": "x", "rejected": "xa"},
         {"prompt": "three", "chosen": "y", "rejected": "ya"},
@@ -64,5 +66,7 @@ def test_pairs_come_from_answers_that_got_better():
 
 def test_an_answer_that_never_gets_clean_gives_no_pair():
     drafts = {"p": "xb", "q": "xa"}
-    pairs = preference_pairs(["p", "q"], drafts.get, ["c", "b", "a"], critique, rewrite, 2)
+    pairs = preference_pairs(
+        ["p", "q"], drafts.get, ["c", "b", "a"], critique, rewrite, 2
+    )
     assert [p["prompt"] for p in pairs] == ["q"]

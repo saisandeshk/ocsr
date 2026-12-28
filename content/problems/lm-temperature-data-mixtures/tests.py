@@ -12,7 +12,9 @@ def test_temperature_two_takes_the_roots():
 
 
 def test_a_high_temperature_makes_all_shares_alike():
-    np.testing.assert_allclose(shares(np.array([10**12, 10**6, 1]), 1e6), 1 / 3, atol=1e-4)
+    np.testing.assert_allclose(
+        shares(np.array([10**12, 10**6, 1]), 1e6), 1 / 3, atol=1e-4
+    )
 
 
 def test_without_reaching_the_limit_the_plan_follows_the_shares():

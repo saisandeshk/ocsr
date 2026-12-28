@@ -12,5 +12,8 @@ def run_decoder(
     teacher: float,
     rng: np.random.Generator,
 ) -> np.ndarray:
-    """The words that the model says, (T,). step: (word, state) -> (scores (V,), state). targets: (T,), the right words."""
+    """The words that the model says, (T,).
+
+    step: (word, state) -> (scores (V,), state). targets: (T,), the right words.
+    """
     ...

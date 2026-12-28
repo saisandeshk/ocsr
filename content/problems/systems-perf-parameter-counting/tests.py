@@ -1,7 +1,18 @@
 import pytest
 from solution import count_weights
 
-SMALL = dict(vocab=10, width=4, layers=1, heads=2, kv_heads=2, hidden=8, places=0, gated=False, bias=False, tied=True)
+SMALL = dict(
+    vocab=10,
+    width=4,
+    layers=1,
+    heads=2,
+    kv_heads=2,
+    hidden=8,
+    places=0,
+    gated=False,
+    bias=False,
+    tied=True,
+)
 GPT2 = dict(vocab=50257, width=768, layers=12, heads=12, kv_heads=12, hidden=3072)
 GPT2 |= dict(places=1024, gated=False, bias=True, tied=True)
 LLAMA2 = dict(vocab=32000, width=4096, layers=32, heads=32, kv_heads=32, hidden=11008)
@@ -10,12 +21,20 @@ LLAMA3 = LLAMA2 | dict(vocab=128256, kv_heads=8, hidden=14336)
 
 
 def test_a_tiny_model_part_by_part():
-    parts = {"embeddings": 40, "attention": 4 * 16, "feed_forward": 2 * 32, "norms": 3 * 4, "output": 0}
+    parts = {
+        "embeddings": 40,
+        "attention": 4 * 16,
+        "feed_forward": 2 * 32,
+        "norms": 3 * 4,
+        "output": 0,
+    }
     assert count_weights(SMALL) == parts
 
 
 @pytest.mark.parametrize(
-    "config, total", [(GPT2, 124_439_808), (LLAMA2, 6_738_415_616), (LLAMA3, 8_030_261_248)], ids=["gpt2", "llama2", "llama3"]
+    "config, total",
+    [(GPT2, 124_439_808), (LLAMA2, 6_738_415_616), (LLAMA3, 8_030_261_248)],
+    ids=["gpt2", "llama2", "llama3"],
 )
 def test_the_count_is_that_of_the_real_model(config, total):
     assert sum(count_weights(config).values()) == total

@@ -22,7 +22,9 @@ def test_nothing_given_is_none():
 
 def test_an_array_or_a_list_comes_back_itself():
     array, empty = np.zeros(3), []
-    assert first_given(None, array, 1) is array and first_given(None, empty, [1]) is empty
+    assert (
+        first_given(None, array, 1) is array and first_given(None, empty, [1]) is empty
+    )
 
 
 def test_a_zero_that_was_typed_stays():
@@ -31,11 +33,18 @@ def test_a_zero_that_was_typed_stays():
 
 
 def test_none_leaves_it_to_the_next_place():
-    assert settings({"a": None, "b": 2}, {"a": None}, {"a": 7, "b": 8}) == {"a": 7, "b": 2}
+    assert settings({"a": None, "b": 2}, {"a": None}, {"a": 7, "b": 8}) == {
+        "a": 7,
+        "b": 2,
+    }
 
 
 def test_a_key_of_any_place_is_there():
-    assert settings({"a": 1}, {"b": ""}, {"c": [], "a": 3}) == {"a": 1, "b": "", "c": []}
+    assert settings({"a": 1}, {"b": ""}, {"c": [], "a": 3}) == {
+        "a": 1,
+        "b": "",
+        "c": [],
+    }
 
 
 def test_a_key_that_nobody_fills_stays_with_none():

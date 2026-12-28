@@ -8,5 +8,8 @@ def windows(x: np.ndarray, size: int, step: int = 1) -> np.ndarray:
 
 
 def windows_2d(image: np.ndarray, size: int, step: int = 1) -> np.ndarray:
-    """All square windows of this size, as a view on the image. image: (H, W). Returns (R, C, size, size)."""
+    """All square windows of this size, as a view on the image.
+
+    image: (H, W). Returns (R, C, size, size).
+    """
     ...

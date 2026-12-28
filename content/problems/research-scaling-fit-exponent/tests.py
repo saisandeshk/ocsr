@@ -45,7 +45,9 @@ def test_the_error_of_the_loss_decides():
 def test_a_law_without_its_floor_is_too_hopeful():
     loss = 1.7 + 60 * N**-0.25
     truth = 1.7 + 60 * 1e11**-0.25
-    with_floor, without = (predict(1e11, fit(N, loss, f)) for f in (np.linspace(0, 1.7, 18), np.zeros(1)))
+    with_floor, without = (
+        predict(1e11, fit(N, loss, f)) for f in (np.linspace(0, 1.7, 18), np.zeros(1))
+    )
     assert abs(with_floor - truth) < 0.01 and without < truth - 0.2
 
 

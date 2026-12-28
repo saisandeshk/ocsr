@@ -16,7 +16,10 @@ def table_step(alive, size):
     out = set()
     for r in range(1, size - 1):
         for c in range(1, size - 1):
-            n = sum(grid[r + a][c + b] for a in (-1, 0, 1) for b in (-1, 0, 1)) - grid[r][c]
+            n = (
+                sum(grid[r + a][c + b] for a in (-1, 0, 1) for b in (-1, 0, 1))
+                - grid[r][c]
+            )
             if n == 3 or n == 2 and grid[r][c]:
                 out.add((r, c))
     return out
@@ -27,7 +30,12 @@ def test_a_bar_of_three_turns():
 
 
 def test_a_block_stays_and_lonely_cells_die():
-    assert step(BLOCK) == BLOCK and step({(3, 3)}) == set() and step({(0, 0), (0, 1)}) == set() and step(set()) == set()
+    assert (
+        step(BLOCK) == BLOCK
+        and step({(3, 3)}) == set()
+        and step({(0, 0), (0, 1)}) == set()
+        and step(set()) == set()
+    )
 
 
 def test_a_glider_crosses_the_corner_into_negative_numbers():
@@ -57,11 +65,16 @@ def test_the_set_that_came_in_stays():
 
 
 def test_what_stays_and_what_blinks():
-    assert repeats(BLOCK, 5) == (0, 1) and repeats(BAR, 5) == (0, 2) and repeats(set(), 5) == (0, 1)
+    assert (
+        repeats(BLOCK, 5) == (0, 1)
+        and repeats(BAR, 5) == (0, 2)
+        and repeats(set(), 5) == (0, 1)
+    )
 
 
 def test_a_world_that_first_changes_and_then_blinks():
-    # A row of four becomes a beehive after two steps, a T of four ends as four blinking bars.
+    # A row of four becomes a beehive after two steps,
+    # a T of four ends as four blinking bars.
     assert repeats({(0, c) for c in range(4)}, 10) == (2, 3)
     assert repeats({(0, 0), (0, 1), (0, 2), (1, 1)}, 20) == (9, 11)
 

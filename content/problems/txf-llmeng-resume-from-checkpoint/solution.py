@@ -2,7 +2,8 @@ import numpy as np
 
 
 class Pages:
-    """Endless batches of row numbers from 0 to n - 1, shuffled anew in each epoch, from a place that can be saved."""
+    """Endless batches of row numbers from 0 to n - 1, shuffled anew in each epoch,
+    from a place that can be saved."""
 
     def __init__(self, n: int, batch: int, seed: int):
         self.n, self.batch, self.seed = n, batch, seed

@@ -17,7 +17,12 @@ def same(a, b):
 
 def test_a_summary_by_hand():
     m, l, o = summary(np.array([0.0, math.log(3)]), np.array([[3.0, 0.0], [6.0, 1.0]]))
-    assert np.isclose(m, math.log(3)) and np.isclose(l, 4 / 3) and np.allclose(o, [7, 1]) and o.shape == (2,)
+    assert (
+        np.isclose(m, math.log(3))
+        and np.isclose(l, 4 / 3)
+        and np.allclose(o, [7, 1])
+        and o.shape == (2,)
+    )
     assert isinstance(m, float) and isinstance(l, float)
 
 
@@ -31,7 +36,9 @@ def test_two_blocks_give_the_same_as_all_at_once():
     rng = np.random.default_rng(0)
     scores, values = 3 * rng.normal(size=10), rng.normal(size=(10, 4))
     for cut in (1, 5, 9):
-        got = merge(summary(scores[:cut], values[:cut]), summary(scores[cut:], values[cut:]))
+        got = merge(
+            summary(scores[:cut], values[:cut]), summary(scores[cut:], values[cut:])
+        )
         assert same(got, summary(scores, values)), cut
 
 
@@ -45,9 +52,13 @@ def test_the_quotient_is_the_mean_with_softmax_weights():
 
 def test_the_order_of_merging_makes_no_difference():
     rng = np.random.default_rng(2)
-    parts = [summary(5 * rng.normal(size=n), rng.normal(size=(n, 2))) for n in (1, 4, 2, 6)]
+    parts = [
+        summary(5 * rng.normal(size=n), rng.normal(size=(n, 2))) for n in (1, 4, 2, 6)
+    ]
     a, b, c, d = parts
-    assert same(reduce(merge, parts), reduce(merge, parts[::-1])) and same(merge(merge(a, b), merge(c, d)), reduce(merge, parts))
+    assert same(reduce(merge, parts), reduce(merge, parts[::-1])) and same(
+        merge(merge(a, b), merge(c, d)), reduce(merge, parts)
+    )
 
 
 def test_scores_of_any_size():
@@ -55,11 +66,16 @@ def test_scores_of_any_size():
         warnings.simplefilter("error")
         a = summary(np.array([5000.0, 5000.0]), np.array([[1.0], [3.0]]))
         b = summary(np.array([-5000.0]), np.array([[100.0]]))
-        assert same(a, (5000, 2, np.array([4.0]))) and same(b, (-5000, 1, np.array([100.0])))
+        assert same(a, (5000, 2, np.array([4.0]))) and same(
+            b, (-5000, 1, np.array([100.0]))
+        )
         assert same(merge(a, b), a) and same(merge(b, a), a)
 
 
 def test_the_parts_stay_as_they_were():
-    a, b = summary(np.array([1.0]), np.array([[2.0]])), summary(np.array([3.0]), np.array([[4.0]]))
+    a, b = (
+        summary(np.array([1.0]), np.array([[2.0]])),
+        summary(np.array([3.0]), np.array([[4.0]])),
+    )
     merge(a, b)
     assert same(a, (1, 1, np.array([2.0]))) and same(b, (3, 1, np.array([4.0])))

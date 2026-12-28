@@ -16,7 +16,11 @@ def test_one_outage_in_the_middle():
 
 
 def test_an_outage_at_the_start_and_two_of_one_minute():
-    assert outages([False, True, False, True, False, False, True]) == [(0, 1), (2, 3), (4, 6)]
+    assert outages([False, True, False, True, False, False, True]) == [
+        (0, 1),
+        (2, 3),
+        (4, 6),
+    ]
 
 
 def test_the_outage_that_is_still_going_on():
@@ -28,7 +32,9 @@ def test_no_outage_and_no_minutes():
 
 
 def test_answers_that_come_only_once():
-    assert outages(read("0110100")) == [(0, 1), (3, 4), (5, 7)] and longest(read("0110100")) == (5, 7)
+    assert outages(read("0110100")) == [(0, 1), (3, 4), (5, 7)] and longest(
+        read("0110100")
+    ) == (5, 7)
 
 
 def test_the_earliest_of_equal_ones_is_the_longest():

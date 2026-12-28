@@ -61,10 +61,21 @@ def test_failures_that_come_after_the_end_do_not_matter():
 def test_random_runs_against_a_clock():
     rng = random.Random(0)
     for _ in range(300):
-        work, interval, save, restart = rng.randint(1, 60), rng.randint(1, 20), rng.randint(0, 4), rng.randint(0, 7)
+        work, interval, save, restart = (
+            rng.randint(1, 60),
+            rng.randint(1, 20),
+            rng.randint(0, 4),
+            rng.randint(0, 7),
+        )
         uptimes = [rng.randint(1, 40) for _ in range(rng.randint(0, 5))]
         got = total_seconds(work, interval, save, restart, uptimes)
-        assert got == by_seconds(work, interval, save, restart, uptimes), (work, interval, save, restart, uptimes)
+        assert got == by_seconds(work, interval, save, restart, uptimes), (
+            work,
+            interval,
+            save,
+            restart,
+            uptimes,
+        )
 
 
 def test_the_formula_for_the_best_interval():
@@ -76,7 +87,10 @@ def test_the_best_interval_wins_on_average():
     rng = random.Random(1)
     runs = [[rng.expovariate(1 / 1000) for _ in range(60)] for _ in range(150)]
     best = best_interval(10, 1000)
-    mean = {f: sum(total_seconds(20000, f * best, 10, 0, u) for u in runs) for f in (0.2, 1, 5)}
+    mean = {
+        f: sum(total_seconds(20000, f * best, 10, 0, u) for u in runs)
+        for f in (0.2, 1, 5)
+    }
     assert mean[1] < 0.9 * mean[0.2] and mean[1] < 0.9 * mean[5]
 
 

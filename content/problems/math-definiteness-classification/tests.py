@@ -36,8 +36,14 @@ def test_the_diagonal_is_not_enough():
 
 
 def test_turned_surfaces_in_many_dimensions():
-    for values, word in (([1, 2, 3, 4], "valley"), ([-1, -2, -3, -4], "peak"), ([-1, -2, 3, 4], "saddle")):
-        assert kind_of_point(with_curvatures(np.array(values, float), seed=1)[0]) == word
+    for values, word in (
+        ([1, 2, 3, 4], "valley"),
+        ([-1, -2, -3, -4], "peak"),
+        ([-1, -2, 3, 4], "saddle"),
+    ):
+        assert (
+            kind_of_point(with_curvatures(np.array(values, float), seed=1)[0]) == word
+        )
 
 
 def test_the_tolerance_can_be_chosen():
@@ -49,13 +55,19 @@ def test_the_tolerance_can_be_chosen():
 def test_the_steepest_way_down():
     H, Q = with_curvatures([0.5, -4.0, -1.0, 2.0], seed=2)
     got, want = way_down(H), Q[:, 1]
-    assert got.shape == (4,) and np.isclose(np.linalg.norm(got), 1) and np.isclose(abs(got @ want), 1)
+    assert (
+        got.shape == (4,)
+        and np.isclose(np.linalg.norm(got), 1)
+        and np.isclose(abs(got @ want), 1)
+    )
     assert got[np.abs(got).argmax()] > 0
     assert np.allclose(way_down(np.diag([1.0, 2.0, -3.0])), [0, 0, 1])
 
 
 def test_no_way_down_from_a_valley():
-    assert way_down(np.diag([1.0, 5.0])) is None and way_down(np.diag([0.0, 5.0])) is None
+    assert (
+        way_down(np.diag([1.0, 5.0])) is None and way_down(np.diag([0.0, 5.0])) is None
+    )
 
 
 def test_the_matrix_stays_as_it_was():

@@ -17,7 +17,9 @@ def test_one_vector_by_hand():
 
 
 def test_size_and_middle_are_applied_afterwards():
-    got = layer_norm_forward(np.array([[2.0, 4.0]]), np.array([10.0, 0.5]), np.array([1.0, 2.0]), eps=0)
+    got = layer_norm_forward(
+        np.array([[2.0, 4.0]]), np.array([10.0, 0.5]), np.array([1.0, 2.0]), eps=0
+    )
     assert np.allclose(got, [[-9, 2.5]])  # the normalized vector is [-1, 1]
 
 
@@ -30,7 +32,9 @@ def test_every_vector_has_mean_zero_and_variance_one():
 
 
 def test_a_square_array_goes_along_the_last_axis():
-    x = np.random.default_rng(1).normal(size=(4, 4)) * np.array([[1.0], [10.0], [100.0], [1000.0]])
+    x = np.random.default_rng(1).normal(size=(4, 4)) * np.array(
+        [[1.0], [10.0], [100.0], [1000.0]]
+    )
     got = _plain(x)
     for row, result in zip(x, got):
         assert np.allclose(result, _plain(row))
@@ -56,7 +60,8 @@ def test_equal_numbers_give_beta():
 
 
 def test_epsilon_is_added_to_the_variance():
-    # The variance is 1, and 1 + 3 has the root 2. Added after the root it would give a quarter.
+    # The variance is 1, and 1 + 3 has the root 2.
+    # Added after the root it would give a quarter.
     assert np.allclose(_plain(np.array([-1.0, 1.0]), eps=3), [-0.5, 0.5])
 
 

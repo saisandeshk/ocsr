@@ -7,7 +7,11 @@ import pytest
 from _load import load_solution
 
 _module = load_solution(__file__)
-row_offsets, packed_positions, packed_mask = _module.row_offsets, _module.packed_positions, _module.packed_mask
+row_offsets, packed_positions, packed_mask = (
+    _module.row_offsets,
+    _module.packed_positions,
+    _module.packed_mask,
+)
 
 
 def test_offsets_by_hand():
@@ -26,7 +30,9 @@ def test_a_mask_by_hand():
 
 
 def test_one_text_has_the_plain_causal_mask():
-    assert np.array_equal(packed_mask(np.array([5])), np.tril(np.ones((5, 5), dtype=bool)))
+    assert np.array_equal(
+        packed_mask(np.array([5])), np.tril(np.ones((5, 5), dtype=bool))
+    )
     assert packed_positions(np.array([5])).tolist() == [0, 1, 2, 3, 4]
 
 
@@ -34,7 +40,11 @@ def test_texts_without_a_word():
     lengths = np.array([0, 2, 0, 0, 1, 0])
     assert row_offsets(lengths).tolist() == [0, 0, 2, 2, 2, 3]
     assert packed_positions(lengths).tolist() == [0, 1, 0]
-    assert packed_mask(lengths).astype(int).tolist() == [[1, 0, 0], [1, 1, 0], [0, 0, 1]]
+    assert packed_mask(lengths).astype(int).tolist() == [
+        [1, 0, 0],
+        [1, 1, 0],
+        [0, 0, 1],
+    ]
 
 
 def test_nothing_at_all():
@@ -64,13 +74,18 @@ def test_every_text_looks_as_if_it_were_alone():
 
 def test_the_number_of_visible_words_is_the_position_plus_one():
     lengths = np.array([4, 1, 7, 2])
-    assert np.array_equal(packed_mask(lengths).sum(axis=1), packed_positions(lengths) + 1)
+    assert np.array_equal(
+        packed_mask(lengths).sum(axis=1), packed_positions(lengths) + 1
+    )
 
 
 def test_no_loops_are_used():
     for f in (row_offsets, packed_positions, packed_mask):
         nodes = ast.walk(ast.parse(inspect.getsource(f)))
-        assert not any(isinstance(n, (ast.For, ast.While, ast.ListComp, ast.GeneratorExp)) for n in nodes)
+        assert not any(
+            isinstance(n, (ast.For, ast.While, ast.ListComp, ast.GeneratorExp))
+            for n in nodes
+        )
 
 
 def test_the_lengths_stay_as_they_were():

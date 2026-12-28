@@ -9,13 +9,25 @@ def one(kind, value, **rule):
 
 
 def test_a_good_call_has_no_problems():
-    schema = {"q": {"type": "string", "required": True}, "k": {"type": "integer", "min": 1, "max": 9}}
-    assert check({"q": "cats", "k": 1}, schema) == check({"q": "", "k": 9}, schema) == check({"q": "x"}, schema) == []
+    schema = {
+        "q": {"type": "string", "required": True},
+        "k": {"type": "integer", "min": 1, "max": 9},
+    }
+    assert (
+        check({"q": "cats", "k": 1}, schema)
+        == check({"q": "", "k": 9}, schema)
+        == check({"q": "x"}, schema)
+        == []
+    )
     assert check({}, {}) == []
 
 
 def test_only_required_arguments_may_be_missing():
-    schema = {"a": {"type": "string", "required": True}, "b": {"type": "string"}, "c": {"type": "string", "required": False}}
+    schema = {
+        "a": {"type": "string", "required": True},
+        "b": {"type": "string"},
+        "c": {"type": "string", "required": False},
+    }
     assert check({}, schema) == ["a: missing"]
 
 
@@ -41,9 +53,9 @@ def test_wrong_types_are_named():
 
 def test_true_is_no_number():
     assert one("integer", True) == ["x: expected integer, got boolean"]
-    assert one("number", False) == ["x: expected number, got boolean"] and one("boolean", 1) == [
-        "x: expected boolean, got integer"
-    ]
+    assert one("number", False) == ["x: expected number, got boolean"] and one(
+        "boolean", 1
+    ) == ["x: expected boolean, got integer"]
 
 
 def test_choices_and_limits():
@@ -53,10 +65,20 @@ def test_choices_and_limits():
 
 
 def test_after_a_wrong_type_nothing_else_is_said():
-    assert one("integer", "two", min=1, max=5, choices=[1, 2]) == ["x: expected integer, got string"]
+    assert one("integer", "two", min=1, max=5, choices=[1, 2]) == [
+        "x: expected integer, got string"
+    ]
 
 
 def test_all_problems_come_at_once_and_sorted():
-    schema = {"a": {"type": "string", "required": True}, "z": {"type": "integer", "max": 3}}
+    schema = {
+        "a": {"type": "string", "required": True},
+        "z": {"type": "integer", "max": 3},
+    }
     got = check({"z": 9, "m": 1, "b": 2}, schema)
-    assert got == ["a: missing", "b: unknown, expected one of a, z", "m: unknown, expected one of a, z", "z: must be at most 3"]
+    assert got == [
+        "a: missing",
+        "b: unknown, expected one of a, z",
+        "m: unknown, expected one of a, z",
+        "z: must be at most 3",
+    ]

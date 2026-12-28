@@ -2,7 +2,8 @@ import numpy as np
 
 
 def refine(A: np.ndarray, colors: np.ndarray) -> np.ndarray:
-    """One round: new colors, (N,), from the old ones, (N,), and those of the neighbors."""
+    """One round: new colors, (N,), from the old ones, (N,),
+    and those of the neighbors."""
     ...
 
 

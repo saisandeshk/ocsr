@@ -34,7 +34,9 @@ def by_differences(Ws, X, Y, h=1e-6):
 
 def test_one_stage_by_hand():
     stage = Stage(np.array([[0.0], [0.0]]))
-    assert np.allclose(stage.forward(0, np.array([[1.0, 2.0], [3.0, 4.0]])), [[0.0], [0.0]])
+    assert np.allclose(
+        stage.forward(0, np.array([[1.0, 2.0], [3.0, 4.0]])), [[0.0], [0.0]]
+    )
     assert stage.backward(0, np.array([[1.0], [10.0]])).shape == (2, 2)
     assert np.allclose(stage.grad, [[31.0], [42.0]])
 
@@ -65,7 +67,10 @@ def test_any_number_of_pieces_gives_the_same():
 
 def test_the_pieces_can_come_back_in_any_order():
     W = np.random.default_rng(2).normal(size=(3, 2))
-    xs, ds = np.random.default_rng(3).normal(size=(3, 4, 3)), np.random.default_rng(4).normal(size=(3, 4, 2))
+    xs, ds = (
+        np.random.default_rng(3).normal(size=(3, 4, 3)),
+        np.random.default_rng(4).normal(size=(3, 4, 2)),
+    )
     stage, one = Stage(W), Stage(W)
     for i in (0, 1, 2):
         stage.forward(i, xs[i])

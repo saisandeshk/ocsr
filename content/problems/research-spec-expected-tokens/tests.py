@@ -13,7 +13,9 @@ def test_a_single_drafted_token():
 
 def test_three_places_by_hand():
     # 0.2 of the time 1 token, 0.8 * 0.2 of the time 2, 0.64 of the time 3.
-    assert expected_tokens_accepted(0.8, 2) == pytest.approx(0.2 * 1 + 0.16 * 2 + 0.64 * 3)
+    assert expected_tokens_accepted(0.8, 2) == pytest.approx(
+        0.2 * 1 + 0.16 * 2 + 0.64 * 3
+    )
 
 
 def test_if_nothing_is_kept_one_token_is_left():
@@ -49,7 +51,9 @@ def test_it_agrees_with_a_simulation():
             while kept < gamma and rng.random() < alpha:
                 kept += 1
             total += kept + 1
-        assert expected_tokens_accepted(alpha, gamma) == pytest.approx(total / 20000, rel=0.02)
+        assert expected_tokens_accepted(alpha, gamma) == pytest.approx(
+            total / 20000, rel=0.02
+        )
 
 
 def test_the_result_is_a_float():

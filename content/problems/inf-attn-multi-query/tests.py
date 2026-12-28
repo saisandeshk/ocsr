@@ -7,7 +7,9 @@ multi_query_attention = load_solution(__file__).multi_query_attention
 
 def some(T, D, H, d, seed=0):
     rng = np.random.default_rng(seed)
-    return [rng.normal(size=s) for s in ((T, D), (D, H * d), (D, d), (D, d), (H * d, D))]
+    return [
+        rng.normal(size=s) for s in ((T, D), (D, H * d), (D, d), (D, d), (H * d, D))
+    ]
 
 
 def by_loops(X, W_Q, W_K, W_V, W_O, H, mask=None):
@@ -18,7 +20,9 @@ def by_loops(X, W_Q, W_K, W_V, W_O, H, mask=None):
             q = X[t] @ W_Q[:, h * d : (h + 1) * d]
             seen = [j for j in range(T) if mask is None or mask[t][j]]
             e = [np.exp(q @ (X[j] @ W_K) / np.sqrt(d)) for j in seen]
-            out[t, h * d : (h + 1) * d] = sum(w * (X[j] @ W_V) for w, j in zip(e, seen)) / sum(e)
+            out[t, h * d : (h + 1) * d] = sum(
+                w * (X[j] @ W_V) for w, j in zip(e, seen)
+            ) / sum(e)
     return out @ W_O
 
 
@@ -31,7 +35,9 @@ def test_a_single_token_gives_the_shared_values_to_each_head():
 
 def test_each_head_asks_its_own_question():
     X, W_K, W_V = np.eye(2), np.array([[1.0], [-1.0]]), np.array([[10.0], [20.0]])
-    out = multi_query_attention(X, np.array([[50.0, -50.0], [50.0, -50.0]]), W_K, W_V, np.eye(2), 2)
+    out = multi_query_attention(
+        X, np.array([[50.0, -50.0], [50.0, -50.0]]), W_K, W_V, np.eye(2), 2
+    )
     assert np.allclose(out, [[10.0, 20.0], [10.0, 20.0]])
 
 
@@ -55,13 +61,17 @@ def test_what_the_mask_hides_is_not_seen():
     assert np.allclose(out, by_loops(*given, 3, mask))
     later = given[0].copy()
     later[3:] += 100.0
-    assert np.allclose(multi_query_attention(later, *given[1:], 3, mask=mask)[:3], out[:3])
+    assert np.allclose(
+        multi_query_attention(later, *given[1:], 3, mask=mask)[:3], out[:3]
+    )
 
 
 def test_a_mask_of_yes_and_no():
     mask = np.array([[True, False, True], [True, True, True], [False, False, True]])
     given = some(3, 4, 2, 2, seed=2)
-    assert np.allclose(multi_query_attention(*given, 2, mask=mask), by_loops(*given, 2, mask))
+    assert np.allclose(
+        multi_query_attention(*given, 2, mask=mask), by_loops(*given, 2, mask)
+    )
 
 
 def test_large_scores_do_not_overflow():

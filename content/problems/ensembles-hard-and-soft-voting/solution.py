@@ -2,7 +2,10 @@ import numpy as np
 
 
 def hard_vote(P: np.ndarray) -> np.ndarray:
-    """The class that most models like best, (N,). P: (M, N, K), models, rows and classes."""
+    """The class that most models like best, (N,).
+
+    P: (M, N, K), models, rows and classes.
+    """
     votes = np.eye(P.shape[2], dtype=int)[P.argmax(axis=2)]
     return votes.sum(axis=0).argmax(axis=1)
 

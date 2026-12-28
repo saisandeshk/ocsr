@@ -32,7 +32,9 @@ def test_each_row_is_on_one_side_with_its_own_label():
 def test_the_validation_rows_come_first_in_the_order():
     order = np.random.default_rng(7).permutation(10)
     _, y, _, y_val = train_val_split(ROWS, LABELS, 0.4, seed=7)
-    assert np.array_equal(y_val, LABELS[order[:4]]) and np.array_equal(y, LABELS[order[4:]])
+    assert np.array_equal(y_val, LABELS[order[:4]]) and np.array_equal(
+        y, LABELS[order[4:]]
+    )
 
 
 def test_the_model_never_sees_the_validation_rows():
@@ -44,7 +46,11 @@ def test_the_model_never_sees_the_validation_rows():
 
     errors(fit, ROWS, LABELS, 0.3, seed=2)
     X, y, _, _ = train_val_split(ROWS, LABELS, 0.3, seed=2)
-    assert len(seen) == 1 and np.array_equal(seen[0][0], X) and np.array_equal(seen[0][1], y)
+    assert (
+        len(seen) == 1
+        and np.array_equal(seen[0][0], X)
+        and np.array_equal(seen[0][1], y)
+    )
 
 
 def test_the_two_errors_come_in_their_order():
@@ -52,8 +58,12 @@ def test_the_two_errors_come_in_their_order():
     labels = np.ones(10, dtype=int)
     labels[4] = 0
     order = np.random.default_rng(3).permutation(10)
-    got = errors(lambda X, y: lambda new: np.ones(len(new), dtype=int), ROWS, labels, 0.2, seed=3)
-    assert got == ((0.0, 0.5) if 4 in order[:2] else (0.125, 0.0)) and [type(v) for v in got] == [float, float]
+    got = errors(
+        lambda X, y: lambda new: np.ones(len(new), dtype=int), ROWS, labels, 0.2, seed=3
+    )
+    assert got == ((0.0, 0.5) if 4 in order[:2] else (0.125, 0.0)) and [
+        type(v) for v in got
+    ] == [float, float]
 
 
 def test_by_heart_the_coin_looks_as_good_as_the_rule():

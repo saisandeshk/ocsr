@@ -35,7 +35,10 @@ def test_agrees_with_differences():
         assert got.shape == (len(widths),)
         for l in range(len(widths)):
             e = 1e-6 * np.eye(len(h))
-            g = [(output(weights[l:], h + d) - output(weights[l:], h - d)) / 2e-6 for d in e]
+            g = [
+                (output(weights[l:], h + d) - output(weights[l:], h - d)) / 2e-6
+                for d in e
+            ]
             assert np.isclose(got[l], np.linalg.norm(g), atol=1e-7), (widths, l)
             if l < len(weights):
                 h = np.tanh(weights[l] @ h)
@@ -55,11 +58,17 @@ def test_a_rotation_keeps_the_length_of_a_tiny_signal():
 
 
 def test_units_at_their_limit_let_nothing_pass():
-    got = gradient_sizes([np.array([[100.0, 0.0]]), np.array([[1.0], [1.0]])], np.array([1.0, 1.0]))
+    got = gradient_sizes(
+        [np.array([[100.0, 0.0]]), np.array([[1.0], [1.0]])], np.array([1.0, 1.0])
+    )
     assert got[0] == 0 and got[1] > 0.5
 
 
 def test_nothing_is_changed():
     weights, x = [np.array([[1.0, 2.0], [3.0, 4.0]])], np.array([0.1, 0.2])
     gradient_sizes(weights, x)
-    assert len(weights) == 1 and weights[0].tolist() == [[1, 2], [3, 4]] and x.tolist() == [0.1, 0.2]
+    assert (
+        len(weights) == 1
+        and weights[0].tolist() == [[1, 2], [3, 4]]
+        and x.tolist() == [0.1, 0.2]
+    )

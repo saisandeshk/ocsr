@@ -2,7 +2,8 @@ import math
 
 
 def collapse(shape: tuple, strides: tuple) -> tuple[tuple, tuple]:
-    """The same memory with as few axes as possible: neighbors that lie one behind the other are joined."""
+    """The same memory with as few axes as possible:
+    neighbors that lie one behind the other are joined."""
     joined = []
     for n, step in zip(shape, strides, strict=True):
         if n == 1:
@@ -15,7 +16,8 @@ def collapse(shape: tuple, strides: tuple) -> tuple[tuple, tuple]:
 
 
 def view_strides(shape: tuple, strides: tuple, new_shape: tuple) -> tuple | None:
-    """The strides with which the same memory has the new shape, or None if only a copy can have it."""
+    """The strides with which the same memory has the new shape,
+    or None if only a copy can have it."""
     pieces = list(zip(*collapse(shape, strides), strict=True)) or [(1, 0)]
     left, step = pieces.pop()
     result = []

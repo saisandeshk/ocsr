@@ -2,15 +2,19 @@ import numpy as np
 
 
 def leaf_numbers(X: np.ndarray, splits: list[tuple[int, float]]) -> np.ndarray:
-    """The number of the leaf for each row of X, (N, D): the answers to all splits as a binary number, (N,)."""
+    """The number of the leaf for each row of X, (N, D):
+    the answers to all splits as a binary number, (N,)."""
     leaves = np.zeros(len(X), dtype=int)
     for level, (feature, threshold) in enumerate(splits):
         leaves += (X[:, feature] > threshold) * 2**level
     return leaves
 
 
-def fit(X: np.ndarray, y: np.ndarray, depth: int) -> tuple[list[tuple[int, float]], np.ndarray]:
-    """An oblivious tree for y, (N,): one split for each level, and the values of its leaves, (2 ** depth,)."""
+def fit(
+    X: np.ndarray, y: np.ndarray, depth: int
+) -> tuple[list[tuple[int, float]], np.ndarray]:
+    """An oblivious tree for y, (N,): one split for each level,
+    and the values of its leaves, (2 ** depth,)."""
     splits, leaves, hair = [], np.zeros(len(X), dtype=int), 1e-9 * (y @ y)
     for level in range(depth):
         best = (-np.inf, 0, 0.0)

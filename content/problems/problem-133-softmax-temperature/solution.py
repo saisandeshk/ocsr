@@ -8,7 +8,8 @@ def softmax(logits: np.ndarray, temperature: float) -> np.ndarray:
 
 
 def temperature_for(logits: np.ndarray, choices: float) -> float:
-    """The temperature at which the softmax is worth this many equally likely choices."""
+    """The temperature at which the softmax is worth this many equally
+    likely choices."""
     low, high = 1e-4, 1e4
     for _ in range(80):
         middle = (low * high) ** 0.5

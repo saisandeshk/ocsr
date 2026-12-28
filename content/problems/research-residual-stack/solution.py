@@ -11,7 +11,10 @@ def run(x: np.ndarray, blocks: list[Callable[[np.ndarray], np.ndarray]]) -> np.n
 
 
 def by_length(x: np.ndarray, matrices: list[np.ndarray]) -> np.ndarray:
-    """What arrives through all paths with exactly k blocks, for k = 0, ..., L. x: (D,), returns (L + 1, D)."""
+    """What arrives through all paths with exactly k blocks, for k = 0, ..., L.
+
+    x: (D,), returns (L + 1, D).
+    """
     paths = np.zeros((len(matrices) + 1, len(x)))
     paths[0] = x
     for A in matrices:

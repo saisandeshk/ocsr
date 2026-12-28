@@ -3,11 +3,16 @@ import numpy as np
 from _load import load_solution
 
 split_heads = load_solution("seq-attention-mha-split-heads").split_heads
-scaled_dot_product_attention = load_solution("seq-attention-scaled-dot-product").scaled_dot_product_attention
+scaled_dot_product_attention = load_solution(
+    "seq-attention-scaled-dot-product"
+).scaled_dot_product_attention
 
 
 def repeat_kv_heads(x: np.ndarray, num_repeats: int) -> np.ndarray:
-    """Puts the copies of every head right after it. (B, K, T, d) -> (B, K * num_repeats, T, d)."""
+    """Puts the copies of every head right after it.
+
+    (B, K, T, d) -> (B, K * num_repeats, T, d).
+    """
     ...
 
 
@@ -21,7 +26,9 @@ def grouped_query_attention(
 ) -> tuple[np.ndarray, np.ndarray]:
     """Attention in which neighboring query heads share a head of keys and values.
 
-    With H query heads and K shared heads: query (B, T_q, H * d), key and value (B, T_k, K * d).
-    mask: fits (B, H, T_q, T_k), is added. Returns output (B, H, T_q, d) and weights (B, H, T_q, T_k).
+    With H query heads and K shared heads: query (B, T_q, H * d),
+    key and value (B, T_k, K * d).
+    mask: fits (B, H, T_q, T_k), is added.
+    Returns output (B, H, T_q, d) and weights (B, H, T_q, T_k).
     """
     ...

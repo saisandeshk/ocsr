@@ -45,14 +45,20 @@ def test_the_best_judge_measures_the_divergence():
 
 def test_every_summary_meets_every_piece():
     rng = np.random.default_rng(1)
-    pieces, summaries, W = rng.normal(size=(4, 3, 5)), rng.normal(size=(4, 2)), rng.normal(size=(5, 2))
+    pieces, summaries, W = (
+        rng.normal(size=(4, 3, 5)),
+        rng.normal(size=(4, 2)),
+        rng.normal(size=(5, 2)),
+    )
     same, other = [], []
     for i in range(4):
         for m in range(3):
             for j in range(4):
                 (same if i == j else other).append(pieces[i, m] @ W @ summaries[j])
     assert len(same) == 12 and len(other) == 36
-    assert np.isclose(infomax(pieces, summaries, W), jsd_estimate(np.array(same), np.array(other)))
+    assert np.isclose(
+        infomax(pieces, summaries, W), jsd_estimate(np.array(same), np.array(other))
+    )
 
 
 def test_as_many_pieces_as_pictures_are_no_problem():
@@ -65,7 +71,15 @@ def test_as_many_pieces_as_pictures_are_no_problem():
 
 def test_what_all_pieces_share_counts_more():
     rng = np.random.default_rng(3)
-    shared, own = np.sign(rng.normal(size=(50, 1, 10))), np.sign(rng.normal(size=(50, 5, 10)))
-    pieces, W = np.concatenate([np.repeat(shared, 5, axis=1), own], axis=2), np.concatenate([np.eye(10)] * 2) / 2
-    nothing, one, all_of_them = (infomax(pieces, g, W) for g in (np.zeros((50, 10)), own[:, 0], shared[:, 0]))
+    shared, own = (
+        np.sign(rng.normal(size=(50, 1, 10))),
+        np.sign(rng.normal(size=(50, 5, 10))),
+    )
+    pieces, W = (
+        np.concatenate([np.repeat(shared, 5, axis=1), own], axis=2),
+        np.concatenate([np.eye(10)] * 2) / 2,
+    )
+    nothing, one, all_of_them = (
+        infomax(pieces, g, W) for g in (np.zeros((50, 10)), own[:, 0], shared[:, 0])
+    )
     assert one < nothing < all_of_them

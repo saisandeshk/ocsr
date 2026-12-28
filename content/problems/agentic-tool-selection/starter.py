@@ -3,7 +3,8 @@ import re
 
 
 def choose(request: str, tools: dict[str, str], k: int) -> list[str]:
-    """The names of the k tools whose descriptions go best with the request, the best one first."""
+    """The names of the k tools whose descriptions go best with the request,
+    the best one first."""
     ...
 
 

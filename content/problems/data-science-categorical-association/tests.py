@@ -15,7 +15,10 @@ def test_the_table_counts_every_row():
 
 
 def test_the_values_stand_in_sorted_order():
-    assert count_pairs(np.array([10, 2, 10]), np.array(["b", "a", "a"])).tolist() == [[1, 0], [1, 1]]
+    assert count_pairs(np.array([10, 2, 10]), np.array(["b", "a", "a"])).tolist() == [
+        [1, 0],
+        [1, 1],
+    ]
 
 
 def test_independent_columns_give_nothing():
@@ -30,7 +33,8 @@ def test_a_column_that_gives_the_other_away():
 
 
 def test_a_table_by_hand():
-    # Counts [[8, 2], [4, 6]]: expected 6 and 4 in each row, chi2 = 4/6 + 4/4 + 4/6 + 4/4 = 10/3.
+    # Counts [[8, 2], [4, 6]]: expected 6 and 4 in each row,
+    # chi2 = 4/6 + 4/4 + 4/6 + 4/4 = 10/3.
     a = np.repeat(["m", "n"], 10)
     b = np.array(["s"] * 8 + ["t"] * 2 + ["s"] * 4 + ["t"] * 6)
     assert math.isclose(cramers_v(a, b), math.sqrt(10 / 3 / 20))

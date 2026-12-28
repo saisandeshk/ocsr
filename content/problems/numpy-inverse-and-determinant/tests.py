@@ -18,7 +18,8 @@ def test_two_rows_by_hand():
 
 
 def test_rows_are_added_and_not_columns():
-    # The largest row adds up to 11, in the inverse too. The largest column would give 21.
+    # The largest row adds up to 11, in the inverse too.
+    # The largest column would give 21.
     A = np.array([[1.0, 0.0, 0.0], [10.0, 1.0, 0.0], [10.0, 0.0, 1.0]])
     assert np.isclose(condition_number(A), 121)
 
@@ -55,7 +56,9 @@ def test_no_solution_moves_farther_than_it_says():
             b = rng.normal(size=len(A))
             db = 1e-6 * rng.choice([-1, 1], size=len(A))
             x, dx = np.linalg.solve(A, b), np.linalg.solve(A, db)
-            assert np.abs(dx).max() / np.abs(x).max() <= kappa * 1e-6 / np.abs(b).max() * (1 + 1e-6)
+            assert np.abs(dx).max() / np.abs(x).max() <= kappa * 1e-6 / np.abs(
+                b
+            ).max() * (1 + 1e-6)
 
 
 def test_the_matrix_stays_as_it_was():

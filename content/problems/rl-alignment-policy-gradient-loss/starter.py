@@ -6,9 +6,12 @@ def advantages(rewards: np.ndarray) -> np.ndarray:
     ...
 
 
-def policy_gradient_loss(logprobs: np.ndarray, written: np.ndarray, rewards: np.ndarray) -> float:
+def policy_gradient_loss(
+    logprobs: np.ndarray, written: np.ndarray, rewards: np.ndarray
+) -> float:
     """The loss whose gradient makes answers that beat the others more likely.
 
-    logprobs: (G, T), one for each token. written: (G, T), True where the model wrote the token. rewards: (G,).
+    logprobs: (G, T), one for each token.
+    written: (G, T), True where the model wrote the token. rewards: (G,).
     """
     ...

@@ -19,7 +19,11 @@ def tree(folder, files):
 
 def test_every_file_in_every_folder_is_listed(tmp_path):
     tree(tmp_path, {"b.txt": b"1", "x/a.txt": b"2", "x/y/z/deep": b""})
-    assert manifest(tmp_path) == {"b.txt": sha(b"1"), "x/a.txt": sha(b"2"), "x/y/z/deep": sha(b"")}
+    assert manifest(tmp_path) == {
+        "b.txt": sha(b"1"),
+        "x/a.txt": sha(b"2"),
+        "x/y/z/deep": sha(b""),
+    }
 
 
 def test_folders_are_no_files(tmp_path):
@@ -39,7 +43,10 @@ def test_the_fingerprint_is_that_of_the_listed_lines():
 
 
 def test_the_order_of_the_entries_does_not_matter():
-    a, b = {"x": "1" * 64, "y": "2" * 64, "z": "3" * 64}, {"z": "3" * 64, "x": "1" * 64, "y": "2" * 64}
+    a, b = (
+        {"x": "1" * 64, "y": "2" * 64, "z": "3" * 64},
+        {"z": "3" * 64, "x": "1" * 64, "y": "2" * 64},
+    )
     assert fingerprint(a) == fingerprint(b)
 
 
@@ -55,11 +62,21 @@ def test_two_copies_have_the_same_number_wherever_they_lie(tmp_path):
 
 
 def test_names_and_borders_are_part_of_it(tmp_path):
-    kinds = [{"a": b"ab", "b": b"c"}, {"a": b"a", "b": b"bc"}, {"a": b"c", "b": b"ab"}, {"cats/1": b"ab", "b": b"c"}]
-    numbers = {fingerprint(manifest(tree(tmp_path / str(k), files))) for k, files in enumerate(kinds)}
+    kinds = [
+        {"a": b"ab", "b": b"c"},
+        {"a": b"a", "b": b"bc"},
+        {"a": b"c", "b": b"ab"},
+        {"cats/1": b"ab", "b": b"c"},
+    ]
+    numbers = {
+        fingerprint(manifest(tree(tmp_path / str(k), files)))
+        for k, files in enumerate(kinds)
+    }
     assert len(numbers) == 4
 
 
 def test_names_from_other_languages_work(tmp_path):
     tree(tmp_path, {"größe/日本.txt": b"1"})
-    assert fingerprint(manifest(tmp_path)) == sha(f"{sha(b'1')}  größe/日本.txt\n".encode())
+    assert fingerprint(manifest(tmp_path)) == sha(
+        f"{sha(b'1')}  größe/日本.txt\n".encode()
+    )

@@ -13,7 +13,9 @@ def test_the_state_has_a_matrix_for_each_side():
 
 def test_one_number_is_divided_by_its_size():
     # L = R = 16 with eps 0: 16 ** -0.25 is a half on each side
-    W, _ = shampoo_step(np.array([[1.0]]), np.array([[4.0]]), start((1, 1), eps=0.0), lr=0.1)
+    W, _ = shampoo_step(
+        np.array([[1.0]]), np.array([[4.0]]), start((1, 1), eps=0.0), lr=0.1
+    )
     np.testing.assert_allclose(W, [[1 - 0.1]])
 
 
@@ -35,7 +37,12 @@ def test_the_first_step_makes_all_directions_equal():
 
 
 def test_earlier_gradients_make_later_steps_smaller():
-    G, W, state, moves = rng.normal(size=(4, 4)), np.zeros((4, 4)), start((4, 4), eps=1e-9), []
+    G, W, state, moves = (
+        rng.normal(size=(4, 4)),
+        np.zeros((4, 4)),
+        start((4, 4), eps=1e-9),
+        [],
+    )
     for _ in range(4):
         new, state = shampoo_step(W, G, state, lr=1.0)
         moves.append(np.linalg.norm(new - W))
@@ -44,7 +51,12 @@ def test_earlier_gradients_make_later_steps_smaller():
 
 
 def test_it_finds_the_bottom_of_a_lopsided_valley():
-    A, target, W, state = np.diag([1.0, 0.01]), rng.normal(size=(2, 3)), np.zeros((2, 3)), start((2, 3))
+    A, target, W, state = (
+        np.diag([1.0, 0.01]),
+        rng.normal(size=(2, 3)),
+        np.zeros((2, 3)),
+        start((2, 3)),
+    )
     for _ in range(300):
         W, state = shampoo_step(W, A @ (W - target), state, lr=1.0)
     np.testing.assert_allclose(W, target, atol=0.05)

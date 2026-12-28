@@ -10,7 +10,10 @@ kernel_pegasos, scores = mod.kernel_pegasos, mod.scores
 def ring(seed, n=80):
     rng = np.random.default_rng(seed)
     y = rng.permutation(np.repeat([-1, 1], n // 2))
-    angle, radius = rng.uniform(0, 2 * np.pi, n), np.where(y == 1, 1.0, 3.0) + 0.2 * rng.normal(size=n)
+    angle, radius = (
+        rng.uniform(0, 2 * np.pi, n),
+        np.where(y == 1, 1.0, 3.0) + 0.2 * rng.normal(size=n),
+    )
     return radius[:, None] * np.column_stack([np.cos(angle), np.sin(angle)]), y
 
 
@@ -28,12 +31,15 @@ def test_no_steps_give_zeros():
 
 
 def test_six_steps_followed_by_hand():
-    # Three rows that do not see each other, with lam = 0.5. The score of row i is a_i * y_i / (t / 2).
-    # t = 1, 2, 3: all zero, count. t = 4: 1 / 2 < 1, count. t = 5: 1 / 2.5. t = 6: 1 / 3.
+    # Three rows that do not see each other, with lam = 0.5.
+    # The score of row i is a_i * y_i / (t / 2).
+    # t = 1, 2, 3: all zero, count. t = 4: 1 / 2 < 1, count. t = 5: 1 / 2.5.
+    # t = 6: 1 / 3.
     y = np.array([1, -1, 1])
     assert kernel_pegasos(np.eye(3), y, 0.5, 4).tolist() == [2, 1, 1]
     assert kernel_pegasos(np.eye(3), y, 0.5, 6).tolist() == [2, 2, 2]
-    # With a kernel of 4 on the diagonal: 4 * 1 / 2 is 2 at t = 4, and so on. Nobody is in trouble again.
+    # With a kernel of 4 on the diagonal: 4 * 1 / 2 is 2 at t = 4, and so on.
+    # Nobody is in trouble again.
     assert kernel_pegasos(4 * np.eye(3), y, 0.5, 6).tolist() == [1, 1, 1]
 
 
@@ -48,7 +54,9 @@ def test_it_follows_gradient_descent_on_the_weights():
     w = np.zeros(3)
     for t in range(1, 101):
         i = (t - 1) % 12
-        trouble = y[i] * (w * (t - 1) / t) @ X[i] < 1  # the counts are divided by lam * t, and not lam * (t - 1)
+        trouble = (
+            y[i] * (w * (t - 1) / t) @ X[i] < 1
+        )  # the counts are divided by lam * t, and not lam * (t - 1)
         w = (1 - 1 / t) * w + trouble * y[i] * X[i] / (lam * t)
     a = kernel_pegasos(X @ X.T, y, lam, 100)
     new = rng.normal(size=(5, 3))
@@ -57,7 +65,9 @@ def test_it_follows_gradient_descent_on_the_weights():
 
 def test_the_scores_have_one_entry_for_each_new_point():
     a, y = np.array([2.0, 0.0, 1.0]), np.array([1, -1, -1])
-    got = scores(np.array([[1.0, 9.0, 0.5], [0.0, 9.0, 1.0]]), a, y, lam=0.5, iterations=4)
+    got = scores(
+        np.array([[1.0, 9.0, 0.5], [0.0, 9.0, 1.0]]), a, y, lam=0.5, iterations=4
+    )
     assert np.allclose(got, [0.75, -0.5])
 
 
@@ -75,7 +85,9 @@ def test_rows_that_were_never_in_trouble_can_go():
     assert 0 < keep.sum() < 70
     X_new = ring(4)[0]
     all_rows = scores(rbf(X_new, X), a, y, 0.01, 1500)
-    assert np.allclose(scores(rbf(X_new, X[keep]), a[keep], y[keep], 0.01, 1500), all_rows)
+    assert np.allclose(
+        scores(rbf(X_new, X[keep]), a[keep], y[keep], 0.01, 1500), all_rows
+    )
 
 
 def test_it_draws_nearly_the_same_border_as_scikit_learn():
@@ -84,7 +96,9 @@ def test_it_draws_nearly_the_same_border_as_scikit_learn():
     a = kernel_pegasos(rbf(X, X), y, 0.01, 4000)
     model = svm.SVC(gamma=1.0, C=1 / (0.01 * len(y))).fit(X, y)
     grid = np.random.default_rng(6).uniform(-3, 3, size=(500, 2))
-    assert (np.sign(scores(rbf(grid, X), a, y, 0.01, 4000)) == model.predict(grid)).mean() > 0.9
+    assert (
+        np.sign(scores(rbf(grid, X), a, y, 0.01, 4000)) == model.predict(grid)
+    ).mean() > 0.9
 
 
 def test_the_kernel_and_the_labels_stay():

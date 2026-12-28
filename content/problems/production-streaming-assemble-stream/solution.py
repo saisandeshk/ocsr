@@ -11,7 +11,11 @@ class Stream:
         *events, self.waiting = (self.waiting + piece).split(b"\n\n")
         texts = []
         for event in events:
-            lines = [x[5:].removeprefix(" ") for x in event.decode().split("\n") if x.startswith("data:")]
+            lines = [
+                x[5:].removeprefix(" ")
+                for x in event.decode().split("\n")
+                if x.startswith("data:")
+            ]
             text = "\n".join(lines)
             if text == "[DONE]":
                 self.done = True

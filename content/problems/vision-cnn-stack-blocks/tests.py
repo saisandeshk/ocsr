@@ -33,7 +33,8 @@ def test_without_blocks_the_image_comes_back():
 
 
 def test_the_field_by_hand():
-    # One number, 2 before the pooling, 4 before the convolution, 8 before the pooling, 10 before the convolution.
+    # One number, 2 before the pooling, 4 before the convolution, 8 before the pooling,
+    # 10 before the convolution.
     assert receptive_field([3]) == 4
     assert receptive_field([3, 3]) == 10
 
@@ -50,9 +51,13 @@ def test_the_order_of_the_sizes_counts():
     assert receptive_field([1, 5]) == 12
 
 
-@pytest.mark.parametrize("sizes, pool", [([3], 2), ([3, 2], 2), ([2, 4], 2), ([2, 2, 2], 2), ([4, 2], 3), ([3, 5], 1)])
+@pytest.mark.parametrize(
+    "sizes, pool",
+    [([3], 2), ([3, 2], 2), ([2, 4], 2), ([2, 2, 2], 2), ([4, 2], 3), ([3, 5], 1)],
+)
 def test_the_field_is_the_one_you_can_measure(sizes, pool):
-    # All patterns are ones and all pixels positive. Then a very bright pixel is noticed wherever the number looks.
+    # All patterns are ones and all pixels positive.
+    # Then a very bright pixel is noticed wherever the number looks.
     kernels = [np.ones((1, 1, k, k)) for k in sizes]
     side = receptive_field(sizes, pool)
     image = np.ones((1, side + 3, side + 3))

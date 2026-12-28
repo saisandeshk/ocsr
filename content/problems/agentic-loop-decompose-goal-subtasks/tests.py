@@ -22,12 +22,22 @@ def test_a_chain_that_is_listed_backwards():
 
 def test_a_plan_shaped_like_a_diamond():
     pairs = [("start", "right"), ("start", "left"), ("left", "end"), ("right", "end")]
-    assert order_subtasks(["end", "left", "right", "start"], pairs) == ["start", "left", "right", "end"]
-    assert parallel_waves(["end", "left", "right", "start"], pairs) == [["start"], ["left", "right"], ["end"]]
+    assert order_subtasks(["end", "left", "right", "start"], pairs) == [
+        "start",
+        "left",
+        "right",
+        "end",
+    ]
+    assert parallel_waves(["end", "left", "right", "start"], pairs) == [
+        ["start"],
+        ["left", "right"],
+        ["end"],
+    ]
 
 
 def test_one_worker_looks_from_the_front_again():
-    # After b, a is ready and stands before c in the list, although c was ready all the time.
+    # After b, a is ready and stands before c in the list,
+    # although c was ready all the time.
     assert order_subtasks(["a", "b", "c"], [("b", "a")]) == ["b", "a", "c"]
     assert parallel_waves(["a", "b", "c"], [("b", "a")]) == [["b", "c"], ["a"]]
 
@@ -66,14 +76,26 @@ def test_random_plans_keep_every_promise():
     rng = random.Random(0)
     for _ in range(50):
         hidden = [f"t{i}" for i in range(12)]
-        pairs = [(hidden[i], hidden[j]) for i in range(12) for j in range(i + 1, 12) if rng.random() < 0.2]
+        pairs = [
+            (hidden[i], hidden[j])
+            for i in range(12)
+            for j in range(i + 1, 12)
+            if rng.random() < 0.2
+        ]
         names = rng.sample(hidden, 12)
         order, waves = order_subtasks(names, pairs), parallel_waves(names, pairs)
         level = {name: w for w, wave in enumerate(waves) for name in wave}
         assert sorted(order) == sorted(names) == sorted(level)
-        assert all(order.index(a) < order.index(b) and level[a] < level[b] for a, b in pairs)
-        # Nobody waits longer than needed: each wave needs something from the one before it.
-        assert all(any(b == name and level[a] == level[name] - 1 for a, b in pairs) for name in names if level[name])
+        assert all(
+            order.index(a) < order.index(b) and level[a] < level[b] for a, b in pairs
+        )
+        # Nobody waits longer than needed: each wave needs something
+        # from the one before it.
+        assert all(
+            any(b == name and level[a] == level[name] - 1 for a, b in pairs)
+            for name in names
+            if level[name]
+        )
 
 
 def test_both_arguments_stay_as_they_were():

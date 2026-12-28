@@ -24,7 +24,10 @@ def test_a_row_and_a_column_for_each_thing():
 
 def test_agrees_with_counting_the_orders():
     T = some(30, 6, seed=1)
-    want = [[sum(1 for order in T if order[i] and order[j]) for j in range(6)] for i in range(6)]
+    want = [
+        [sum(1 for order in T if order[i] and order[j]) for j in range(6)]
+        for i in range(6)
+    ]
     got = bought_together(T)
     assert got.tolist() == want and np.issubdtype(got.dtype, np.integer)
 

@@ -43,8 +43,15 @@ def test_any_order_agrees_with_two_clocks():
 
 def test_the_mean_stays_and_the_shortest_becomes_one():
     for S in (2, 7, 30):
-        plain, turned = distances(np.arange(S), S, False), distances(np.arange(S), S, True)
-        assert plain.mean() == turned.mean() == S and turned.min() == 1 and turned.max() == 2 * S - 1
+        plain, turned = (
+            distances(np.arange(S), S, False),
+            distances(np.arange(S), S, True),
+        )
+        assert (
+            plain.mean() == turned.mean() == S
+            and turned.min() == 1
+            and turned.max() == 2 * S - 1
+        )
 
 
 def test_the_sentences_stay_as_they_are():

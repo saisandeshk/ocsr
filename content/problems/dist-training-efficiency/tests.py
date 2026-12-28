@@ -7,7 +7,10 @@ alone_share, step_time, fewest_cards = mod.alone_share, mod.step_time, mod.fewes
 
 
 def test_perfect_sharing_has_nothing_left_alone():
-    assert math.isclose(alone_share(80, 10, 8), 0, abs_tol=1e-12) and alone_share(80, 80, 8) == 1
+    assert (
+        math.isclose(alone_share(80, 10, 8), 0, abs_tol=1e-12)
+        and alone_share(80, 80, 8) == 1
+    )
 
 
 def test_the_share_from_two_measurements():
@@ -23,7 +26,11 @@ def test_the_time_of_a_step():
 def test_the_two_belong_together():
     for share in (0.0, 0.03, 0.4, 1.0):
         for cards in (2, 7, 64):
-            assert math.isclose(alone_share(12.5, step_time(12.5, share, cards), cards), share, abs_tol=1e-12)
+            assert math.isclose(
+                alone_share(12.5, step_time(12.5, share, cards), cards),
+                share,
+                abs_tol=1e-12,
+            )
 
 
 def test_the_fewest_cards_are_just_enough():
@@ -42,7 +49,8 @@ def test_one_card_can_be_enough():
 
 
 def test_rounding_does_not_cost_a_card():
-    # 0.1 + 0.9 / 3 = 0.4 of the time: exactly three cards, whatever the last digits say.
+    # 0.1 + 0.9 / 3 = 0.4 of the time: exactly three cards,
+    # whatever the last digits say.
     for one in (1.0, 0.7, 3.3, 100.0, 1e-3):
         assert fewest_cards(one, 0.1, one * 0.4) == 3
         assert fewest_cards(one, 0.0, one / 7) == 7

@@ -16,17 +16,23 @@ def full_cnn_classifier(
     labels: np.ndarray | None = None,
     pool_size: int = 2,
 ) -> np.ndarray | tuple[np.ndarray, float]:
-    """The probabilities (N, classes) for a batch of images, and with labels also the mean cross-entropy.
+    """The probabilities (N, classes) for a batch of images,
+    and with labels also the mean cross-entropy.
 
-    images: (N, C, H, W). kernels: one (F, C, k, k) for each block. fc_weight: (classes, features).
+    images: (N, C, H, W). kernels: one (F, C, k, k) for each block.
+    fc_weight: (classes, features).
     fc_bias: (classes,). labels: (N,), whole numbers.
     """
-    features = np.stack([flatten(stack_cnn_blocks(image, kernels, pool_size)) for image in images])
+    features = np.stack(
+        [flatten(stack_cnn_blocks(image, kernels, pool_size)) for image in images]
+    )
     logits = linear_forward(features, fc_weight, fc_bias)
     probs = softmax_forward(logits)
     if labels is None:
         return probs
 
-    shifted = logits - logits.max(axis=1, keepdims=True)  # from the scores: a probability may have rounded to 0
+    shifted = logits - logits.max(
+        axis=1, keepdims=True
+    )  # from the scores: a probability may have rounded to 0
     log_probs = shifted - np.log(np.exp(shifted).sum(axis=1, keepdims=True))
     return probs, float(-log_probs[np.arange(len(labels)), labels].mean())

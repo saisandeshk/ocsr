@@ -19,7 +19,10 @@ def test_two_columns_by_hand():
 
 
 def test_a_row_and_a_column_for_each_feature():
-    assert covariance(some(9, 4)).shape == (4, 4) and covariance(some(2, 5)).shape == (5, 5)
+    assert covariance(some(9, 4)).shape == (4, 4) and covariance(some(2, 5)).shape == (
+        5,
+        5,
+    )
 
 
 def test_agrees_with_numpy():
@@ -57,4 +60,8 @@ def test_whole_numbers_and_unchanged_inputs():
     C = covariance(X)
     before = C.copy()
     assert np.allclose(C, [[2, 4], [4, 8]]) and np.isclose(risk(C, w), 18**0.5)
-    assert X.tolist() == [[1, 2], [3, 6]] and w.tolist() == [1, 1] and np.array_equal(C, before)
+    assert (
+        X.tolist() == [[1, 2], [3, 6]]
+        and w.tolist() == [1, 1]
+        and np.array_equal(C, before)
+    )

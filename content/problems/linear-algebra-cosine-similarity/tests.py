@@ -11,7 +11,9 @@ most_similar = _module.most_similar
 
 def test_same_opposite_and_right_angle():
     rows = np.array([[2.0, 0.0], [-5.0, 0.0], [0.0, 3.0], [1.0, 1.0]])
-    assert np.allclose(cosine_to_all(np.array([7.0, 0.0]), rows), [1, -1, 0, np.sqrt(0.5)])
+    assert np.allclose(
+        cosine_to_all(np.array([7.0, 0.0]), rows), [1, -1, 0, np.sqrt(0.5)]
+    )
 
 
 def test_the_length_plays_no_part():

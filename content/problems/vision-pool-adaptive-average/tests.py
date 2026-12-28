@@ -22,7 +22,10 @@ def test_windows_that_do_not_fit_evenly():
 def test_the_borders_are_exact_for_every_size():
     for n in range(1, 40):
         for m in range(1, 40):
-            want = [(math.floor(Fraction(i * n, m)), math.ceil(Fraction((i + 1) * n, m))) for i in range(m)]
+            want = [
+                (math.floor(Fraction(i * n, m)), math.ceil(Fraction((i + 1) * n, m)))
+                for i in range(m)
+            ]
             assert [tuple(w) for w in windows(n, m)] == want
             assert {p for a, b in want for p in range(a, b)} == set(range(n))
 

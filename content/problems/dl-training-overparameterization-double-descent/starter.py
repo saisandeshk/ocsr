@@ -6,7 +6,8 @@ import numpy as np
 def errors(
     W: np.ndarray, X: np.ndarray, y: np.ndarray, X_new: np.ndarray, y_new: np.ndarray
 ) -> tuple[float, float]:
-    """The mean squared errors on the examples that the output weights were fitted to, and on new ones.
+    """The mean squared errors on the examples that the output weights were fitted to,
+    and on new ones.
 
     W: (d, width). X: (n, d). y: (n,).
     """

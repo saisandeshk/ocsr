@@ -14,7 +14,9 @@ def two(p):
 def views(seed, N=200, D=4, apart=0.9):
     rng = np.random.default_rng(seed)
     truth = np.arange(N) % 2
-    A, B = rng.normal(size=(2, N, D)) + np.where(truth, apart, -apart)[:, None] * (np.arange(D) < 2)
+    A, B = rng.normal(size=(2, N, D)) + np.where(truth, apart, -apart)[:, None] * (
+        np.arange(D) < 2
+    )
     return A, B, truth
 
 
@@ -48,7 +50,8 @@ def test_the_second_view_learns_from_the_first():
     A = np.array([[0.0], [10.0], [-9.0], [5.0], [5.0]])
     B = np.array([[0.0], [10.0], [9.0], [5.4], [30.0]])
     y = np.array([0, 1, -1, -1, -1])
-    # A labels row 2 with 0 and the first of the two at 5 with 1. B has the last one left.
+    # A labels row 2 with 0 and the first of the two at 5 with 1.
+    # B has the last one left.
     assert co_train(A, B, y, 1, 1).tolist() == [0, 1, 0, 1, 1]
 
 
@@ -57,7 +60,11 @@ def test_given_labels_stay_and_the_array_too():
     y = np.where(np.arange(200) < 10, 1 - truth, -1)
     copy = y.copy()
     got = co_train(A, B, y, 5, 3)
-    assert np.array_equal(got[:10], y[:10]) and np.array_equal(y, copy) and (got >= 0).sum() == 10 + 5 * 2 * 6
+    assert (
+        np.array_equal(got[:10], y[:10])
+        and np.array_equal(y, copy)
+        and (got >= 0).sum() == 10 + 5 * 2 * 6
+    )
 
 
 def test_it_stops_when_every_row_has_a_label():

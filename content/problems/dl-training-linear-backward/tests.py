@@ -24,7 +24,8 @@ def slope(loss, array, h=1e-5):
 
 
 def test_one_item_by_hand():
-    # The weight gets grad_output times x, as an outer product. x gets 1 * (1, 0, -1) + 2 * (0.5, 0.5, 0.5).
+    # The weight gets grad_output times x, as an outer product.
+    # x gets 1 * (1, 0, -1) + 2 * (0.5, 0.5, 0.5).
     x = np.array([[0.5, -1.0, 2.0]])
     weight = np.array([[1.0, 0.0, -1.0], [0.5, 0.5, 0.5]])
     grad_x, grad_weight, grad_bias = linear_backward(np.array([[1.0, 2.0]]), x, weight)
@@ -50,14 +51,21 @@ def test_the_gradient_for_x_keeps_the_items_apart():
 
 def test_a_square_layer_is_not_turned():
     x, weight = np.array([[1.0, 2.0], [3.0, 4.0]]), np.array([[0.0, 1.0], [0.0, 0.0]])
-    grad_x, grad_weight, _ = linear_backward(np.array([[1.0, 0.0], [1.0, 0.0]]), x, weight)
+    grad_x, grad_weight, _ = linear_backward(
+        np.array([[1.0, 0.0], [1.0, 0.0]]), x, weight
+    )
     assert np.allclose(grad_x, [[0, 1], [0, 1]])
     assert np.allclose(grad_weight, [[4, 6], [0, 0]])
 
 
 def test_all_three_are_the_measured_slopes():
     rng = np.random.default_rng(0)
-    x, weight, bias, g = rng.normal(size=(4, 3)), rng.normal(size=(2, 3)), rng.normal(size=2), rng.normal(size=(4, 2))
+    x, weight, bias, g = (
+        rng.normal(size=(4, 3)),
+        rng.normal(size=(2, 3)),
+        rng.normal(size=2),
+        rng.normal(size=(4, 2)),
+    )
     loss = lambda: (g * forward(x, weight, bias)).sum()
     got = linear_backward(g, x, weight)
     for grad, array in zip(got, (x, weight, bias)):
@@ -67,7 +75,11 @@ def test_all_three_are_the_measured_slopes():
 
 def test_a_batch_of_sentences():
     rng = np.random.default_rng(1)
-    x, weight, bias = rng.normal(size=(2, 5, 3)), rng.normal(size=(4, 3)), rng.normal(size=4)
+    x, weight, bias = (
+        rng.normal(size=(2, 5, 3)),
+        rng.normal(size=(4, 3)),
+        rng.normal(size=4),
+    )
     g = rng.normal(size=(2, 5, 4))
     loss = lambda: (g * forward(x, weight, bias)).sum()
     got = linear_backward(g, x, weight)

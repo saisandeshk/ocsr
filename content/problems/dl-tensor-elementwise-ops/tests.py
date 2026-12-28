@@ -4,7 +4,13 @@ import pytest
 from _load import load_solution
 
 _module = load_solution(__file__)
-add, sub, mul, div, power = _module.add, _module.sub, _module.mul, _module.div, _module.power
+add, sub, mul, div, power = (
+    _module.add,
+    _module.sub,
+    _module.mul,
+    _module.div,
+    _module.power,
+)
 
 
 def same(got, want, dtype):

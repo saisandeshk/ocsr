@@ -3,7 +3,11 @@ import numpy as np
 from _load import load_solution
 
 _module = load_solution(__file__)
-dropout_mask, dropout_forward, dropout_backward = _module.dropout_mask, _module.dropout_forward, _module.dropout_backward
+dropout_mask, dropout_forward, dropout_backward = (
+    _module.dropout_mask,
+    _module.dropout_forward,
+    _module.dropout_backward,
+)
 
 
 def test_what_is_kept_is_scaled_up():
@@ -13,7 +17,9 @@ def test_what_is_kept_is_scaled_up():
 
 
 def test_gradients_pass_where_the_input_was_kept():
-    got = dropout_backward(np.array([1.0, 2.0, -3.0]), np.array([True, False, True]), p=0.25)
+    got = dropout_backward(
+        np.array([1.0, 2.0, -3.0]), np.array([True, False, True]), p=0.25
+    )
     assert np.allclose(got, [4 / 3, 0, -4])
 
 
@@ -24,7 +30,8 @@ def test_a_mask_of_numbers_works_too():
 
 
 def test_the_mask_drops_with_probability_p():
-    # Of 100,000 draws with p = 0.2, the share that is kept lies within 0.8 +- 0.005 (four standard deviations).
+    # Of 100,000 draws with p = 0.2, the share that is kept lies within
+    # 0.8 +- 0.005 (four standard deviations).
     mask = dropout_mask(np.random.default_rng(0), (400, 250), 0.2)
     assert mask.shape == (400, 250)
     assert mask.dtype == bool
@@ -57,7 +64,9 @@ def test_on_average_nothing_changes():
     rng = np.random.default_rng(4)
     x = np.array([1.0, -2.0, 4.0])
     x_many = np.tile(x, (50_000, 1))
-    got = dropout_forward(x_many, dropout_mask(rng, x_many.shape, 0.3), 0.3).mean(axis=0)
+    got = dropout_forward(x_many, dropout_mask(rng, x_many.shape, 0.3), 0.3).mean(
+        axis=0
+    )
     assert np.allclose(got, x, rtol=0.02)
 
 

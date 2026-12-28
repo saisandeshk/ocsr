@@ -1,6 +1,8 @@
 def only(sql, pages, total, found):
     """The result for a single search with these numbers."""
-    return sql.with_data(f"DELETE FROM searches; INSERT INTO searches VALUES (9, 'x', {pages}, {total}, {found});").rows
+    return sql.with_data(
+        f"DELETE FROM searches; INSERT INTO searches VALUES (9, 'x', {pages}, {total}, {found});"
+    ).rows
 
 
 def test_the_columns_have_the_right_names(sql):

@@ -9,7 +9,9 @@ parse_settings = load_solution(__file__).parse_settings
 def fails_in_line(number, text):
     with pytest.raises(ValueError) as problem:
         parse_settings(text)
-    assert re.match(rf"line {number}\b", str(problem.value)), f"the message was: {problem.value}"
+    assert re.match(rf"line {number}\b", str(problem.value)), (
+        f"the message was: {problem.value}"
+    )
     return problem.value
 
 
@@ -18,7 +20,10 @@ def test_names_and_numbers():
 
 
 def test_blanks_do_not_matter():
-    assert parse_settings("  rate=1e-3 \n\tepochs   =   20") == {"rate": 0.001, "epochs": 20.0}
+    assert parse_settings("  rate=1e-3 \n\tepochs   =   20") == {
+        "rate": 0.001,
+        "epochs": 20.0,
+    }
 
 
 def test_empty_lines_and_remarks_are_passed_over():
@@ -52,5 +57,7 @@ def test_the_first_bad_line_is_named():
 
 def test_the_original_error_is_the_cause():
     problem = fails_in_line(1, "rate = fast")
-    assert isinstance(problem.__cause__, ValueError) and "float" in str(problem.__cause__)
+    assert isinstance(problem.__cause__, ValueError) and "float" in str(
+        problem.__cause__
+    )
     assert fails_in_line(1, "rate 5").__cause__ is None

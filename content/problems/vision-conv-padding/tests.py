@@ -13,7 +13,10 @@ def test_without_a_frame_the_image_shrinks():
 
 def test_with_a_frame_it_keeps_its_size():
     for kernel in ((1, 1), (3, 3), (5, 5), (3, 1), (1, 5), (7, 3)):
-        assert conv2d_with_padding(np.ones((6, 8)), np.ones(kernel), "same").shape == (6, 8), kernel
+        assert conv2d_with_padding(np.ones((6, 8)), np.ones(kernel), "same").shape == (
+            6,
+            8,
+        ), kernel
 
 
 def test_the_frame_is_made_of_zeros():
@@ -23,9 +26,13 @@ def test_the_frame_is_made_of_zeros():
 
 def test_a_filter_that_is_not_square():
     # Only the row counts: three neighbors side by side.
-    got = conv2d_with_padding(np.array([[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]]), np.ones((1, 3)), "same")
+    got = conv2d_with_padding(
+        np.array([[1.0, 2.0, 3.0], [4.0, 5.0, 6.0]]), np.ones((1, 3)), "same"
+    )
     assert got.tolist() == [[3, 6, 5], [9, 15, 11]]
-    got = conv2d_with_padding(np.array([[1.0, 2.0], [3.0, 4.0], [5.0, 6.0]]), np.ones((3, 1)), "same")
+    got = conv2d_with_padding(
+        np.array([[1.0, 2.0], [3.0, 4.0], [5.0, 6.0]]), np.ones((3, 1)), "same"
+    )
     assert got.tolist() == [[4, 6], [9, 12], [8, 10]]
 
 
@@ -44,14 +51,20 @@ def test_the_inside_is_the_same_as_without_a_frame():
 
 
 def test_a_filter_larger_than_the_image():
-    assert conv2d_with_padding(np.ones((2, 2)), np.ones((5, 5)), "same").tolist() == [[4, 4], [4, 4]]
+    assert conv2d_with_padding(np.ones((2, 2)), np.ones((5, 5)), "same").tolist() == [
+        [4, 4],
+        [4, 4],
+    ]
 
 
 def test_an_even_filter_has_no_middle():
     for kernel in ((2, 2), (3, 4), (2, 3)):
         with pytest.raises(ValueError):
             conv2d_with_padding(np.ones((5, 5)), np.ones(kernel), "same")
-    assert conv2d_with_padding(np.ones((5, 5)), np.ones((2, 2)), "valid").shape == (4, 4)
+    assert conv2d_with_padding(np.ones((5, 5)), np.ones((2, 2)), "valid").shape == (
+        4,
+        4,
+    )
 
 
 def test_an_unknown_word_is_an_error():

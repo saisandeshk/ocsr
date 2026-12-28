@@ -3,7 +3,11 @@ import numpy as np
 from _load import load_solution
 
 _module = load_solution(__file__)
-loss, gradient, train = _module.bigram_net_loss, _module.bigram_net_gradient, _module.train_bigram_net
+loss, gradient, train = (
+    _module.bigram_net_loss,
+    _module.bigram_net_gradient,
+    _module.train_bigram_net,
+)
 
 
 def softmax(W):
@@ -18,7 +22,10 @@ def test_a_network_that_knows_nothing():
 def test_the_loss_by_hand():
     # The rows have the probabilities (1/4, 3/4) and (1/2, 1/2).
     W = np.log(np.array([[1.0, 3.0], [2.0, 2.0]]))
-    assert np.isclose(loss(W, np.array([0, 1]), np.array([1, 0])), -(np.log(3 / 4) + np.log(1 / 2)) / 2)
+    assert np.isclose(
+        loss(W, np.array([0, 1]), np.array([1, 0])),
+        -(np.log(3 / 4) + np.log(1 / 2)) / 2,
+    )
 
 
 def test_large_scores_do_not_overflow():
@@ -41,19 +48,28 @@ def test_a_symbol_that_comes_often_gets_all_of_its_shares():
 
 def test_the_gradient_is_the_measured_slope():
     rng = np.random.default_rng(0)
-    W, xs, ys, h = rng.normal(size=(4, 4)), rng.integers(0, 4, size=30), rng.integers(0, 4, size=30), 1e-5
+    W, xs, ys, h = (
+        rng.normal(size=(4, 4)),
+        rng.integers(0, 4, size=30),
+        rng.integers(0, 4, size=30),
+        1e-5,
+    )
     got = gradient(W, xs, ys)
     assert got.shape == (4, 4)
     for i in np.ndindex(4, 4):
         step = np.zeros((4, 4))
         step[i] = h
-        assert np.isclose(got[i], (loss(W + step, xs, ys) - loss(W - step, xs, ys)) / (2 * h))
+        assert np.isclose(
+            got[i], (loss(W + step, xs, ys) - loss(W - step, xs, ys)) / (2 * h)
+        )
 
 
 def test_no_steps_leave_it_at_zero_and_one_step_is_the_gradient():
     xs, ys = np.array([0, 1]), np.array([1, 1])
     assert np.array_equal(train(xs, ys, 3, 0, 1.0), np.zeros((3, 3)))
-    assert np.allclose(train(xs, ys, 3, 1, 0.5), -0.5 * gradient(np.zeros((3, 3)), xs, ys))
+    assert np.allclose(
+        train(xs, ys, 3, 1, 0.5), -0.5 * gradient(np.zeros((3, 3)), xs, ys)
+    )
 
 
 def test_it_learns_what_one_could_have_counted():

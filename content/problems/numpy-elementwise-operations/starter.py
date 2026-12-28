@@ -7,5 +7,8 @@ def growth(prices: np.ndarray) -> np.ndarray:
 
 
 def drawdown(prices: np.ndarray) -> np.ndarray:
-    """How far each price is below the highest one so far, as a share of it. prices: (N,). Returns (N,)."""
+    """How far each price is below the highest one so far, as a share of it.
+
+    prices: (N,). Returns (N,).
+    """
     ...

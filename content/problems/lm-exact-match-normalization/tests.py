@@ -23,7 +23,10 @@ def test_an_exact_match_ignores_the_style():
 
 
 def test_one_of_several_references_is_enough():
-    assert exact("1889", ["in 1889", "1889!", "the year 1889"]) == 1.0 and exact("1889", []) == 0.0
+    assert (
+        exact("1889", ["in 1889", "1889!", "the year 1889"]) == 1.0
+        and exact("1889", []) == 0.0
+    )
 
 
 def test_words_in_common_are_counted():
@@ -41,8 +44,15 @@ def test_the_order_of_the_words_is_not_seen():
 
 
 def test_answers_without_any_words():
-    assert f1("", "the") == 1.0 and f1("the!", "yes") == 0.0 and f1("yes", "") == 0.0 and f1("yes", "no") == 0.0
+    assert (
+        f1("", "the") == 1.0
+        and f1("the!", "yes") == 0.0
+        and f1("yes", "") == 0.0
+        and f1("yes", "no") == 0.0
+    )
 
 
 def test_the_scores_are_floats():
-    assert [type(x) for x in (exact("a", ["b"]), f1("x", "x"), f1("x", "y"), f1("", ""))] == [float] * 4
+    assert [
+        type(x) for x in (exact("a", ["b"]), f1("x", "x"), f1("x", "y"), f1("", ""))
+    ] == [float] * 4

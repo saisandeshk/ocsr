@@ -13,7 +13,9 @@ def test_equal_scores_give_the_logarithm_of_the_number_of_classes():
 def test_probabilities_that_one_can_see():
     # Scores log 1, log 2 and log 5 have the probabilities 1/8, 2/8 and 5/8.
     logits = np.log([[1.0, 2.0, 5.0], [1.0, 2.0, 5.0]])
-    assert np.allclose(forward(logits, np.array([2, 0]), "none"), [np.log(8 / 5), np.log(8)])
+    assert np.allclose(
+        forward(logits, np.array([2, 0]), "none"), [np.log(8 / 5), np.log(8)]
+    )
 
 
 def test_the_sum_and_the_mean_over_the_rows():
@@ -26,8 +28,12 @@ def test_the_sum_and_the_mean_over_the_rows():
 def test_large_scores_do_not_overflow():
     logits = np.array([[1000.0, 0.0], [1000.0, 0.0], [-1000.0, 0.0]])
     with np.errstate(over="raise", invalid="raise", divide="raise"):
-        assert np.allclose(forward(logits, np.array([1, 0, 0]), "none"), [1000, 0, 1000])
-        assert np.allclose(backward(logits, np.array([1, 0, 0]), "sum"), [[1, -1], [0, 0], [-1, 1]])
+        assert np.allclose(
+            forward(logits, np.array([1, 0, 0]), "none"), [1000, 0, 1000]
+        )
+        assert np.allclose(
+            backward(logits, np.array([1, 0, 0]), "sum"), [[1, -1], [0, 0], [-1, 1]]
+        )
 
 
 def test_the_gradient_is_the_probability_less_1_at_the_right_class():
@@ -53,11 +59,14 @@ def test_every_row_can_have_a_gradient_of_its_own():
 
 
 def test_the_scores_of_a_language_model():
-    # Two texts of three tokens and a vocabulary of four. The mean is over all six tokens.
+    # Two texts of three tokens and a vocabulary of four.
+    # The mean is over all six tokens.
     rng = np.random.default_rng(0)
     logits, target = rng.normal(size=(2, 3, 4)), rng.integers(0, 4, size=(2, 3))
     assert forward(logits, target, "none").shape == (2, 3)
-    assert np.isclose(forward(logits, target), forward(logits.reshape(6, 4), target.reshape(6)))
+    assert np.isclose(
+        forward(logits, target), forward(logits.reshape(6, 4), target.reshape(6))
+    )
     got = backward(logits, target)
     assert got.shape == (2, 3, 4)
     for i in np.ndindex(logits.shape):

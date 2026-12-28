@@ -30,7 +30,9 @@ def test_nobody_beats_the_truth():
 
 
 def test_what_never_happens_costs_nothing():
-    assert np.isclose(cross_entropy(np.array([0.0, 0.5, 0.5]), np.array([0.0, 0.5, 0.5])), 1)
+    assert np.isclose(
+        cross_entropy(np.array([0.0, 0.5, 0.5]), np.array([0.0, 0.5, 0.5])), 1
+    )
     assert np.isclose(cross_entropy(np.array([0.0, 1.0]), np.array([0.75, 0.25])), 2)
 
 
@@ -56,7 +58,10 @@ def test_the_price_of_four_days_by_hand():
 
 def test_sure_and_right_is_free_and_sure_and_wrong_is_infinite():
     rain = np.array([True, False])
-    assert mean_price(rain, np.array([1.0, 0.0])) == 0 and mean_price(rain, np.array([1.0, 1.0])) == math.inf
+    assert (
+        mean_price(rain, np.array([1.0, 0.0])) == 0
+        and mean_price(rain, np.array([1.0, 1.0])) == math.inf
+    )
 
 
 def test_many_days_come_close_to_the_formula():

@@ -17,7 +17,9 @@ def test_a_word_by_hand():
 
 
 def test_a_model_that_knows_nothing_has_the_logarithm_of_the_vocabulary():
-    assert np.isclose(average_nll(["ab", "ba", "a"], np.full((3, 3), 1 / 3), ITOS), np.log(3))
+    assert np.isclose(
+        average_nll(["ab", "ba", "a"], np.full((3, 3), 1 / 3), ITOS), np.log(3)
+    )
 
 
 def test_a_sure_and_right_model_has_no_loss():

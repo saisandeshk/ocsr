@@ -19,7 +19,12 @@ def test_the_short_form_has_the_right_shape():
 def test_pictures_of_another_size_fit_as_well():
     coder = PatchCoder(noisy((5, 8, 8, 1)), f=4, c=3)
     latents = coder.encode(noisy((1, 16, 4, 1)))
-    assert latents.shape == (1, 4, 1, 3) and coder.decode(latents).shape == (1, 16, 4, 1)
+    assert latents.shape == (1, 4, 1, 3) and coder.decode(latents).shape == (
+        1,
+        16,
+        4,
+        1,
+    )
 
 
 def test_with_all_directions_nothing_is_lost():
@@ -46,7 +51,16 @@ def test_patches_made_of_two_patterns_need_two_numbers():
     rng = np.random.default_rng(3)
     patterns = rng.normal(size=(2, 4, 4, 3))
     amounts = rng.normal(size=(10, 2, 2))
-    x = np.concatenate([np.einsum("nk,kijc->nijc", amounts[:, side], patterns) for side in range(2)], axis=2) + 5
+    x = (
+        np.concatenate(
+            [
+                np.einsum("nk,kijc->nijc", amounts[:, side], patterns)
+                for side in range(2)
+            ],
+            axis=2,
+        )
+        + 5
+    )
     coder = PatchCoder(x, f=4, c=2)
     assert x.shape == (10, 4, 8, 3) and np.allclose(coder.decode(coder.encode(x)), x)
 
@@ -64,7 +78,9 @@ def test_no_other_two_directions_lose_less():
 def test_an_empty_short_form_is_the_mean_patch():
     x = noisy((9, 4, 4, 2)) + 3
     got = PatchCoder(x, f=2, c=3).decode(np.zeros((1, 1, 1, 3)))
-    assert np.allclose(got, mod.join(mod.cut(x, 2).mean(axis=(0, 1, 2)).reshape(1, 1, 1, 8), 2))
+    assert np.allclose(
+        got, mod.join(mod.cut(x, 2).mean(axis=(0, 1, 2)).reshape(1, 1, 1, 8), 2)
+    )
 
 
 def test_the_pictures_stay_as_they_were():

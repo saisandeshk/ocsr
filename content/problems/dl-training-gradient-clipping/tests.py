@@ -3,7 +3,10 @@ import numpy as np
 from _load import load_solution
 
 _module = load_solution(__file__)
-compute_global_norm, clip_grad_norm = _module.compute_global_norm, _module.clip_grad_norm
+compute_global_norm, clip_grad_norm = (
+    _module.compute_global_norm,
+    _module.clip_grad_norm,
+)
 
 
 def test_the_length_of_one_vector():

@@ -28,13 +28,19 @@ def test_what_its_class_has():
 
 
 def test_what_a_class_further_up_has():
-    assert where(Linear(), "rate") == ("Module", 0.1) and where(Linear(), "train")[0] == "Module"
+    assert (
+        where(Linear(), "rate") == ("Module", 0.1)
+        and where(Linear(), "train")[0] == "Module"
+    )
 
 
 def test_the_object_hides_the_class():
     model, other = Linear(), Linear()
     model.rate = 0.5
-    assert where(model, "rate") == ("object", 0.5) and where(other, "rate") == ("Module", 0.1)
+    assert where(model, "rate") == ("object", 0.5) and where(other, "rate") == (
+        "Module",
+        0.1,
+    )
     del model.rate
     assert where(model, "rate") == ("Module", 0.1)
 
@@ -69,7 +75,10 @@ def test_several_parents_in_the_order_of_python():
 
 
 def test_what_every_object_has():
-    assert where(Linear(), "__repr__")[0] == "object" and where(Linear(), "__init__")[0] == "Linear"
+    assert (
+        where(Linear(), "__repr__")[0] == "object"
+        and where(Linear(), "__init__")[0] == "Linear"
+    )
 
 
 def test_it_only_looks_and_calls_nothing():

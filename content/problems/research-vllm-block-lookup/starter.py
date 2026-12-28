@@ -1,7 +1,9 @@
 import numpy as np
 
 
-def block_table_lookup(block_table: list[int], token_idx: int, block_size: int) -> tuple[int, int]:
+def block_table_lookup(
+    block_table: list[int], token_idx: int, block_size: int
+) -> tuple[int, int]:
     """The number of the block in which a token lies, and its place there."""
     ...
 

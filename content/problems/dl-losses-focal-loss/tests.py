@@ -15,7 +15,9 @@ def score(p):
 
 def test_gamma_zero_is_the_usual_loss():
     logits = np.array([score(0.8), score(0.3)])
-    assert np.isclose(focal_loss(logits, np.array([1, 0]), 0.0), -(math.log(0.8) + math.log(0.7)) / 2)
+    assert np.isclose(
+        focal_loss(logits, np.array([1, 0]), 0.0), -(math.log(0.8) + math.log(0.7)) / 2
+    )
 
 
 def test_solved_cases_count_a_hundredth():
@@ -26,7 +28,10 @@ def test_solved_cases_count_a_hundredth():
 
 
 def test_the_mean_goes_over_all_cases():
-    logits, labels = np.array([[score(0.5), score(0.5)], [score(0.9), 100.0]]), np.array([[1, 0], [1, 1]])
+    logits, labels = (
+        np.array([[score(0.5), score(0.5)], [score(0.9), 100.0]]),
+        np.array([[1, 0], [1, 1]]),
+    )
     want = (2 * 0.25 * math.log(2) - 0.01 * math.log(0.9)) / 4
     got = focal_loss(logits, labels)
     assert np.isclose(got, want) and type(got) is float
@@ -35,15 +40,23 @@ def test_the_mean_goes_over_all_cases():
 def test_huge_scores_stay_exact():
     with np.errstate(all="raise", under="ignore"):
         for gamma in (0.0, 2.0):
-            assert np.isclose(focal_loss(np.array([-1000.0, 1000.0]), np.array([1, 0]), gamma), 1000)
+            assert np.isclose(
+                focal_loss(np.array([-1000.0, 1000.0]), np.array([1, 0]), gamma), 1000
+            )
             assert focal_loss(np.array([1000.0, -1000.0]), np.array([1, 0]), gamma) == 0
-            grad = focal_gradient(np.array([-1000.0, 1000.0, 1000.0, -1000.0]), np.array([1, 0, 1, 0]), gamma)
+            grad = focal_gradient(
+                np.array([-1000.0, 1000.0, 1000.0, -1000.0]),
+                np.array([1, 0, 1, 0]),
+                gamma,
+            )
             assert np.allclose(grad, [-0.25, 0.25, 0, 0])
 
 
 def test_the_gradient_without_gamma_is_prediction_minus_truth():
     logits, labels = np.array([score(0.8), score(0.3), score(0.6)]), np.array([1, 0, 0])
-    assert np.allclose(focal_gradient(logits, labels, 0.0), np.array([-0.2, 0.3, 0.6]) / 3)
+    assert np.allclose(
+        focal_gradient(logits, labels, 0.0), np.array([-0.2, 0.3, 0.6]) / 3
+    )
 
 
 def test_the_gradient_agrees_with_small_differences():
@@ -55,7 +68,10 @@ def test_the_gradient_agrees_with_small_differences():
         for index in np.ndindex(3, 4):
             step = np.zeros((3, 4))
             step[index] = 1e-5
-            slope = (focal_loss(logits + step, labels, gamma) - focal_loss(logits - step, labels, gamma)) / 2e-5
+            slope = (
+                focal_loss(logits + step, labels, gamma)
+                - focal_loss(logits - step, labels, gamma)
+            ) / 2e-5
             assert np.isclose(grad[index], slope, atol=1e-8)
 
 

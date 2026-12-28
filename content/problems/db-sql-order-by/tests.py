@@ -16,12 +16,21 @@ def test_the_whole_list_in_order(sql):
 
 
 def test_tasks_without_a_date_come_after_all_others(sql):
-    more = sql.with_data("INSERT INTO tasks VALUES (20, 'Someday', NULL, 99), (21, 'Far away', '2099-01-01', 1);")
-    assert [row[0] for row in more.rows][-4:] == ["Far away", "Someday", "Learn Norwegian", "Tidy the archive"]
+    more = sql.with_data(
+        "INSERT INTO tasks VALUES (20, 'Someday', NULL, 99), (21, 'Far away', '2099-01-01', 1);"
+    )
+    assert [row[0] for row in more.rows][-4:] == [
+        "Far away",
+        "Someday",
+        "Learn Norwegian",
+        "Tidy the archive",
+    ]
 
 
 def test_the_date_counts_more_than_the_priority(sql):
-    more = sql.with_data("INSERT INTO tasks VALUES (20, 'Small but soon', '2026-03-30', 1);")
+    more = sql.with_data(
+        "INSERT INTO tasks VALUES (20, 'Small but soon', '2026-03-30', 1);"
+    )
     assert more.rows[0] == ("Small but soon", "2026-03-30", 1)
 
 

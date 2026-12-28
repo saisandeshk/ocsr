@@ -18,7 +18,9 @@ def test_the_last_value():
 
 def test_the_best_value_and_its_step():
     history = filled(loss=[0.9, 0.4, 0.6], accuracy=[0.5, 0.8, 0.7])
-    assert history.best("loss") == (1, 0.4) and history.best("accuracy", mode="max") == (1, 0.8)
+    assert history.best("loss") == (1, 0.4) and history.best(
+        "accuracy", mode="max"
+    ) == (1, 0.8)
 
 
 def test_the_first_of_equally_good_ones():

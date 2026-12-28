@@ -36,19 +36,25 @@ def test_an_overlap_that_can_be_counted():
 
 
 def test_a_box_inside_another_gives_the_share_of_the_areas():
-    assert np.allclose(box_iou(np.array([[0, 0, 10, 10]]), np.array([[4, 4, 6, 9]])), [[0.1]])
+    assert np.allclose(
+        box_iou(np.array([[0, 0, 10, 10]]), np.array([[4, 4, 6, 9]])), [[0.1]]
+    )
 
 
 def test_boxes_that_lie_apart_share_nothing():
     a = np.array([[0.0, 0.0, 4.0, 4.0]])
-    # To the right, below, and both: there, two negative lengths have a positive product.
+    # To the right, below, and both: there, two negative lengths have
+    # a positive product.
     b = np.array([[6.0, 0.0, 9.0, 4.0], [0.0, 7.0, 4.0, 9.0], [6.0, 7.0, 9.0, 9.0]])
     assert np.array_equal(box_iou(a, b), np.zeros((1, 3)))
     assert np.array_equal(box_iou(b, a), np.zeros((3, 1)))
 
 
 def test_boxes_that_only_touch_share_nothing():
-    assert np.array_equal(box_iou(np.array([[0, 0, 4, 4]]), np.array([[4, 0, 8, 4], [4, 4, 5, 5]])), [[0, 0]])
+    assert np.array_equal(
+        box_iou(np.array([[0, 0, 4, 4]]), np.array([[4, 0, 8, 4], [4, 4, 5, 5]])),
+        [[0, 0]],
+    )
 
 
 def test_every_box_with_every_other_as_on_squared_paper():
@@ -73,7 +79,9 @@ def test_boxes_without_area_give_zero_and_no_warning():
 
 def test_no_boxes_give_an_empty_table():
     some = np.array([[0.0, 0.0, 1.0, 1.0]] * 3)
-    assert box_iou(np.zeros((0, 4)), some).shape == (0, 3) and box_iou(some, np.zeros((0, 4))).shape == (3, 0)
+    assert box_iou(np.zeros((0, 4)), some).shape == (0, 3) and box_iou(
+        some, np.zeros((0, 4))
+    ).shape == (3, 0)
 
 
 def test_the_boxes_stay_as_they_were():

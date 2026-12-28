@@ -25,21 +25,36 @@ def test_zeros_fill_up_the_end():
 def test_a_matrix_is_laid_out_row_by_row():
     got = flatten_and_shard([np.array([[1, 2], [3, 4], [5, 6]])], 2)
     assert got.tolist() == [[1, 2, 3], [4, 5, 6]]
-    turned = np.array([[1, 3, 5], [2, 4, 6]]).T  # the same matrix, but it lies in memory by columns
+    turned = np.array(
+        [[1, 3, 5], [2, 4, 6]]
+    ).T  # the same matrix, but it lies in memory by columns
     assert flatten_and_shard([turned], 2).tolist() == [[1, 2, 3], [4, 5, 6]]
 
 
 def test_one_gpu_gets_the_whole_row():
-    assert flatten_and_shard([np.array([[1, 2]]), np.array([3])], 1).tolist() == [[1, 2, 3]]
+    assert flatten_and_shard([np.array([[1, 2]]), np.array([3])], 1).tolist() == [
+        [1, 2, 3]
+    ]
 
 
 def test_more_gpus_than_numbers():
-    assert flatten_and_shard([np.array([8, 9])], 5).tolist() == [[8], [9], [0], [0], [0]]
+    assert flatten_and_shard([np.array([8, 9])], 5).tolist() == [
+        [8],
+        [9],
+        [0],
+        [0],
+        [0],
+    ]
 
 
 def test_putting_together_from_shards_written_by_hand():
     a, b, c = rebuild(np.array([[1, 2, 3], [4, 5, 6], [7, 8, 0]]), [(2, 2), (), (3, 1)])
-    assert a.tolist() == [[1, 2], [3, 4]] and b.shape == () and b == 5 and c.tolist() == [[6], [7], [8]]
+    assert (
+        a.tolist() == [[1, 2], [3, 4]]
+        and b.shape == ()
+        and b == 5
+        and c.tolist() == [[6], [7], [8]]
+    )
 
 
 def test_there_and_back_for_many_shapes():
@@ -50,11 +65,19 @@ def test_there_and_back_for_many_shapes():
         total = 12 + 4 + 1 + 12 + 7
         assert shards.shape == (world, -(-total // world))
         back = rebuild(shards, shapes)
-        assert all(a.shape == s and np.array_equal(a, t) for a, s, t in zip(back, shapes, tensors, strict=True))
+        assert all(
+            a.shape == s and np.array_equal(a, t)
+            for a, s, t in zip(back, shapes, tensors, strict=True)
+        )
 
 
 def test_the_type_of_the_numbers_is_kept():
-    assert flatten_and_shard([np.ones(3, dtype=np.float32), np.ones(2, dtype=np.float32)], 2).dtype == np.float32
+    assert (
+        flatten_and_shard(
+            [np.ones(3, dtype=np.float32), np.ones(2, dtype=np.float32)], 2
+        ).dtype
+        == np.float32
+    )
 
 
 def test_the_tensors_are_left_as_they_were():

@@ -9,7 +9,8 @@ def solve(
     tries: int,
     remember: int,
 ) -> tuple[object | None, int, list[str]]:
-    """The attempt that was right, or None, the number of tries, and the lessons at the end."""
+    """The attempt that was right, or None, the number of tries,
+    and the lessons at the end."""
     lessons: list[str] = []
     for n in range(1, tries + 1):
         attempt = act(task, list(lessons))

@@ -1,5 +1,6 @@
 def fold(sizes: list[int], low: int, summary: int) -> int:
-    """How many of the oldest messages a summary has to replace, so that at most `low` tokens are left."""
+    """How many of the oldest messages a summary has to replace,
+    so that at most `low` tokens are left."""
     ...
 
 

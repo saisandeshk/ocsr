@@ -29,7 +29,9 @@ def test_two_numbers_give_a_float():
 
 
 def test_a_whole_draft_at_once():
-    got = acceptance_prob(np.array([0.6, 0.2, 0.09, 0.0]), np.array([0.3, 0.4, 0.9, 0.1]))
+    got = acceptance_prob(
+        np.array([0.6, 0.2, 0.09, 0.0]), np.array([0.3, 0.4, 0.9, 0.1])
+    )
     assert isinstance(got, np.ndarray) and got.shape == (4,)
     assert np.allclose(got, [1.0, 0.5, 0.1, 0.0])
 

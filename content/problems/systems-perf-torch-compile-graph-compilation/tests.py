@@ -47,8 +47,13 @@ def test_random_programs_against_a_count_of_borders():
     for _ in range(200):
         kinds = "".join(rng.choices("eeemp", k=rng.randint(1, 30)))
         got = kernels(program(kinds))
-        assert [name for kernel in got for name in kernel] == [n for n, k in program(kinds) if k != "python"]
-        starts = sum(k == "m" or (k == "e" and before != "e") for before, k in zip("p" + kinds, kinds))
+        assert [name for kernel in got for name in kernel] == [
+            n for n, k in program(kinds) if k != "python"
+        ]
+        starts = sum(
+            k == "m" or (k == "e" and before != "e")
+            for before, k in zip("p" + kinds, kinds)
+        )
         assert len(got) == starts
 
 

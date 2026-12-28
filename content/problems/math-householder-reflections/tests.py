@@ -43,14 +43,20 @@ def test_a_vector_that_is_nearly_on_the_axis():
 
 def test_the_matrix_is_its_own_inverse_and_symmetric():
     H = householder_matrix(some(5, seed=1))
-    assert np.allclose(H @ H, np.eye(5)) and np.allclose(H, H.T) and np.isclose(np.linalg.det(H), -1)
+    assert (
+        np.allclose(H @ H, np.eye(5))
+        and np.allclose(H, H.T)
+        and np.isclose(np.linalg.det(H), -1)
+    )
 
 
 def test_a_vector_or_a_matrix_with_any_number_of_columns():
     v = some(4, seed=2)
     for a in (some(4), some(4, 1), some(4, 3), some(4, 4), some(4, 7)):
         got = apply_householder(v, a)
-        assert got.shape == a.shape and np.allclose(got, householder_matrix(v) @ a), a.shape
+        assert got.shape == a.shape and np.allclose(got, householder_matrix(v) @ a), (
+            a.shape
+        )
 
 
 def test_the_mirror_of_the_zero_vector_changes_nothing():

@@ -3,10 +3,14 @@ from typing import Any
 
 
 def my_map(function: Callable[..., Any], *sources: Iterable) -> Iterator:
-    """Hands out function(x, y, …) for the items of all sources, side by side, until the shortest one ends."""
+    """Hands out function(x, y, …) for the items of all sources, side by side,
+    until the shortest one ends."""
     ...
 
 
 def my_filter(predicate: Callable[[Any], Any] | None, items: Iterable) -> Iterator:
-    """Hands out the items for which the predicate is true. With None, those that count as true themselves."""
+    """Hands out the items for which the predicate is true.
+
+    With None, those that count as true themselves.
+    """
     ...

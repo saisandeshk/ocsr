@@ -6,7 +6,8 @@ Chip, Model = _module.Chip, _module.Model
 request_seconds = _module.request_seconds
 better_upgrade = _module.better_upgrade
 
-# 100 operations and 10 bytes in a second. Weights of 40 bytes, 50 operations and 2 bytes of cache for a token.
+# 100 operations and 10 bytes in a second.
+# Weights of 40 bytes, 50 operations and 2 bytes of cache for a token.
 CHIP, MODEL = Chip(100.0, 10.0), Model(40.0, 50.0, 2.0)
 
 
@@ -39,10 +40,13 @@ def test_a_step_can_be_limited_by_arithmetic_too():
 
 
 def test_the_steps_can_change_from_one_limit_to_the_other():
-    # Arithmetic takes 0.5 s for a token. Reading takes 0.4 s with 20 tokens in the cache, and 0.6 s with 40.
+    # Arithmetic takes 0.5 s for a token.
+    # Reading takes 0.4 s with 20 tokens in the cache, and 0.6 s with 40.
     chip = Chip(100.0, 200.0)
     got = request_seconds(chip, MODEL, 20, 22)[1]
-    assert got == pytest.approx(sum(max(0.5, (40 + 2 * n) / 200) for n in range(20, 41)))
+    assert got == pytest.approx(
+        sum(max(0.5, (40 + 2 * n) / 200) for n in range(20, 41))
+    )
     assert got > 21 * 0.5
 
 

@@ -19,7 +19,12 @@ def test_two_events_in_one_piece():
 
 def test_an_event_waits_for_its_empty_line():
     s = Stream()
-    assert s.feed(b"data: on") == [] and s.feed(b"e\n") == [] and s.feed(b"\ndata: t") == ["one"] and s.feed(b"") == []
+    assert (
+        s.feed(b"data: on") == []
+        and s.feed(b"e\n") == []
+        and s.feed(b"\ndata: t") == ["one"]
+        and s.feed(b"") == []
+    )
 
 
 def test_a_letter_that_is_cut_is_put_together():
@@ -34,7 +39,10 @@ def test_several_lines_are_one_text():
 
 
 def test_other_lines_do_not_count():
-    assert read(b": ping\n\nevent: word\ndata: hi\nid: 7\n\nretry: 5\n\n") == (["hi"], False)
+    assert read(b": ping\n\nevent: word\ndata: hi\nid: 7\n\nretry: 5\n\n") == (
+        ["hi"],
+        False,
+    )
 
 
 def test_the_end_is_noticed_and_nothing_comes_after_it():

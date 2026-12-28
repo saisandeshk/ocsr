@@ -14,7 +14,11 @@ def test_a_clean_table_has_none():
 
 
 def test_one_value_only():
-    assert of([5, 5, 5]) == ["constant"] and of(["a", None, "a"]) == ["constant"] and of([5, 5, 6]) == []
+    assert (
+        of([5, 5, 5]) == ["constant"]
+        and of(["a", None, "a"]) == ["constant"]
+        and of([5, 5, 6]) == []
+    )
 
 
 def test_an_empty_column_is_constant_and_nothing_else():
@@ -28,12 +32,16 @@ def test_numbers_that_are_texts():
 
 
 def test_the_same_word_in_two_spellings():
-    assert of(["Oslo", "oslo", "Rome"]) == ["spellings"] and of(["Oslo", "Oslo ", "Rome"]) == ["spellings"]
+    assert of(["Oslo", "oslo", "Rome"]) == ["spellings"] and of(
+        ["Oslo", "Oslo ", "Rome"]
+    ) == ["spellings"]
     assert of(["Oslo", "Oslo", "Rome"]) == []
 
 
 def test_a_code_has_to_come_up_twice():
-    assert of([20, -1, 30, -1]) == ["a number for missing"] and of([20, -1, 30, 31]) == []
+    assert (
+        of([20, -1, 30, -1]) == ["a number for missing"] and of([20, -1, 30, 31]) == []
+    )
     assert of([999.0, 3.5, None, 999.0]) == ["a number for missing"]
     # Two different codes, each of them once.
     assert of([-1, -99, 5, 6]) == []
@@ -47,4 +55,7 @@ def test_several_findings_keep_their_order():
 
 def test_columns_keep_their_order():
     df = pd.DataFrame({"z": [1, 1], "fine": [1, 2], "a": ["1", "2"]})
-    assert list(suspicions(df).items()) == [("z", ["constant"]), ("a", ["numbers as text"])]
+    assert list(suspicions(df).items()) == [
+        ("z", ["constant"]),
+        ("a", ["numbers as text"]),
+    ]

@@ -4,7 +4,8 @@ import numpy as np
 
 
 def r_squared(X: np.ndarray, y: np.ndarray) -> float:
-    """The share of the variance of y, (N,), that the best linear fit with a constant explains. X: (N, D)."""
+    """The share of the variance of y, (N,), that the best linear fit with a constant
+    explains. X: (N, D)."""
     A = np.column_stack([np.ones(len(y)), X])
     rest = y - A @ np.linalg.lstsq(A, y, rcond=None)[0]
     return float(1 - rest @ rest / ((y - y.mean()) ** 2).sum())
@@ -24,7 +25,9 @@ def forward_selection(X: np.ndarray, y: np.ndarray, k: int) -> list[int]:
     """The numbers of k columns, each chosen as the best addition to those before it."""
     chosen: list[int] = []
     for _ in range(k):
-        chosen = _best([chosen + [j] for j in range(X.shape[1]) if j not in chosen], X, y)
+        chosen = _best(
+            [chosen + [j] for j in range(X.shape[1]) if j not in chosen], X, y
+        )
     return chosen
 
 

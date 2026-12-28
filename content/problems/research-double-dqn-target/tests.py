@@ -22,7 +22,13 @@ def test_at_the_end_only_the_reward_counts():
 
 
 def test_the_first_of_equal_actions_is_chosen():
-    got = double_targets(np.zeros(1), np.zeros(1), np.array([[0.0, 3.0, 3.0]]), np.array([[1.0, 2.0, 7.0]]), 1.0)
+    got = double_targets(
+        np.zeros(1),
+        np.zeros(1),
+        np.array([[0.0, 3.0, 3.0]]),
+        np.array([[1.0, 2.0, 7.0]]),
+        1.0,
+    )
     np.testing.assert_allclose(got, [2.0])
 
 
@@ -35,7 +41,9 @@ def test_the_gap_by_hand():
 def test_the_same_network_twice_has_no_gap():
     q = np.random.default_rng(0).normal(size=(50, 6))
     assert gap(q, q) == 0
-    np.testing.assert_allclose(double_targets(np.zeros(50), np.zeros(50), q, q, 0.9), 0.9 * q.max(axis=1))
+    np.testing.assert_allclose(
+        double_targets(np.zeros(50), np.zeros(50), q, q, 0.9), 0.9 * q.max(axis=1)
+    )
 
 
 def test_a_large_batch_against_a_plain_loop():

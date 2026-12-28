@@ -3,7 +3,9 @@ from solution import attention_share, days, training_operations
 
 
 def test_a_token_costs_six_for_each_weight_and_the_comparisons():
-    assert training_operations(1000, 2, 10, 5, 1) == pytest.approx(6000 + 12 * 2 * 10 * 5)
+    assert training_operations(1000, 2, 10, 5, 1) == pytest.approx(
+        6000 + 12 * 2 * 10 * 5
+    )
 
 
 def test_every_token_costs_the_same():

@@ -9,5 +9,6 @@ def tight(fields: list[tuple[str, int]]) -> list[tuple[str, int]]:
 
 
 def lines_read(n: int, size: int, at: int, line: int = 64) -> int:
-    """How many lines of the cache hold the field at byte `at` in n structs that stand one after the other."""
+    """How many lines of the cache hold the field at byte `at` in n structs that stand
+    one after the other."""
     ...

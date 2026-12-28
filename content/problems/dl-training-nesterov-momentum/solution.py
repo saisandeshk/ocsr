@@ -4,9 +4,14 @@ import numpy as np
 
 
 def look_ahead(
-    grad: Callable[[np.ndarray], np.ndarray], w: np.ndarray, lr: float, momentum: float, steps: int
+    grad: Callable[[np.ndarray], np.ndarray],
+    w: np.ndarray,
+    lr: float,
+    momentum: float,
+    steps: int,
 ) -> np.ndarray:
-    """The points at which Nesterov's method measures the gradient, (steps, D), from w, (D,), and v = 0."""
+    """The points at which Nesterov's method measures the gradient, (steps, D),
+    from w, (D,), and v = 0."""
     v = np.zeros(len(w))
     points = np.empty((steps, len(w)))
     for t in range(steps):

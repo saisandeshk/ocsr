@@ -9,7 +9,12 @@ forward, backward, td_step = mod.forward, mod.backward, mod.td_step
 
 def network(D, H, O, seed=0):
     rng = np.random.default_rng(seed)
-    return [rng.normal(size=(D, H)), rng.normal(size=H), rng.normal(size=(H, O)), rng.normal(size=O)]
+    return [
+        rng.normal(size=(D, H)),
+        rng.normal(size=H),
+        rng.normal(size=(H, O)),
+        rng.normal(size=O),
+    ]
 
 
 def slopes(net, loss, h=1e-6):
@@ -28,7 +33,12 @@ def slopes(net, loss, h=1e-6):
 
 
 def test_forward_by_hand():
-    net = [np.array([[1.0, -1.0], [2.0, 0.0]]), np.array([0.0, 1.0]), np.array([[3.0], [10.0]]), np.array([0.5])]
+    net = [
+        np.array([[1.0, -1.0], [2.0, 0.0]]),
+        np.array([0.0, 1.0]),
+        np.array([[3.0], [10.0]]),
+        np.array([0.5]),
+    ]
     h, y = forward(net, np.array([[1.0, 1.0], [3.0, -1.0]]))
     # First row: 3 and 0. Second row: 1 and -2, which becomes 0.
     np.testing.assert_allclose(h, [[3, 0], [1, 0]])
@@ -49,7 +59,12 @@ def test_backward_against_small_changes():
 
 def batch():
     rng = np.random.default_rng(2)
-    return rng.normal(size=(6, 4)), rng.normal(size=6), rng.normal(size=(6, 4)), np.array([0.0, 1.0, 0.0, 0.0, 1.0, 0.0])
+    return (
+        rng.normal(size=(6, 4)),
+        rng.normal(size=6),
+        rng.normal(size=(6, 4)),
+        np.array([0.0, 1.0, 0.0, 0.0, 1.0, 0.0]),
+    )
 
 
 @pytest.mark.parametrize("through", [False, True])
@@ -59,7 +74,9 @@ def test_a_step_goes_along_the_right_gradient(through):
 
     def loss():
         after = forward(net, x_next)[1][:, 0] if through else fixed
-        return ((r + 0.8 * (1 - done) * after - forward(net, x)[1][:, 0]) ** 2).mean() / 2
+        return (
+            (r + 0.8 * (1 - done) * after - forward(net, x)[1][:, 0]) ** 2
+        ).mean() / 2
 
     want, start = slopes(net, loss), loss()
     before = [w.copy() for w in net]
@@ -86,7 +103,16 @@ def split(through, seed):
     net = [w * 0.5 for w in net]
     x, x_next = np.array([A, A, B, C]), np.array([B, C, A, A])
     for _ in range(4000):
-        td_step(net, x, np.array([0.0, 0, 1, 0]), x_next, np.array([0.0, 0, 1, 1]), 1.0, 0.1, through)
+        td_step(
+            net,
+            x,
+            np.array([0.0, 0, 1, 0]),
+            x_next,
+            np.array([0.0, 0, 1, 1]),
+            1.0,
+            0.1,
+            through,
+        )
     return forward(net, np.eye(3))[1][:, 0]
 
 

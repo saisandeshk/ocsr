@@ -36,11 +36,15 @@ def test_a_group_takes_its_positions_together():
     for i in range(2):
         for start in (0, 2, 4):
             block = x[i, start : start + 2]
-            assert np.allclose(got[i, start : start + 2], (block - block.mean()) / block.std())
+            assert np.allclose(
+                got[i, start : start + 2], (block - block.mean()) / block.std()
+            )
 
 
 def test_every_channel_has_its_own_scale_and_shift():
-    x = np.random.default_rng(1).normal(size=(3, 4, 2, 4))  # as wide as there are channels: the axes must not be mixed up
+    x = np.random.default_rng(1).normal(
+        size=(3, 4, 2, 4)
+    )  # as wide as there are channels: the axes must not be mixed up
     gamma, beta = np.array([1.0, 2.0, 3.0, 4.0]), np.array([0.0, 10.0, 20.0, 30.0])
     got, base = group_norm(x, 2, gamma, beta), plain(x, 2)
     for c in range(4):
@@ -64,18 +68,23 @@ def test_any_number_of_axes_after_the_channels():
 def test_equal_numbers_become_the_shift():
     # The variance is 0, and eps keeps the division from failing.
     with np.errstate(divide="raise", invalid="raise"):
-        got = group_norm(np.full((1, 4, 2), 7.0), 2, np.ones(4), np.array([1.0, 2.0, 3.0, 4.0]))
+        got = group_norm(
+            np.full((1, 4, 2), 7.0), 2, np.ones(4), np.array([1.0, 2.0, 3.0, 4.0])
+        )
     assert np.allclose(got, [[[1, 1], [2, 2], [3, 3], [4, 4]]])
 
 
 def test_groups_that_do_not_divide_the_channels_are_refused():
-    # 6 channels with 2 numbers each are 12 numbers, which reshape divides into 4 rows without a word.
+    # 6 channels with 2 numbers each are 12 numbers,
+    # which reshape divides into 4 rows without a word.
     for shape in ((1, 6), (1, 6, 2)):
         with pytest.raises(ValueError):
             group_norm(np.ones(shape), 4, np.ones(6), np.zeros(6))
 
 
-@pytest.mark.parametrize("gamma, beta", [((3,), (4,)), ((4,), (1,)), ((2, 2), (4,)), ((4,), (1, 4))])
+@pytest.mark.parametrize(
+    "gamma, beta", [((3,), (4,)), ((4,), (1,)), ((2, 2), (4,)), ((4,), (1, 4))]
+)
 def test_other_shapes_of_gamma_and_beta_are_refused(gamma, beta):
     with pytest.raises(ValueError):
         group_norm(np.ones((1, 4)), 2, np.ones(gamma), np.zeros(beta))

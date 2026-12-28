@@ -35,7 +35,11 @@ def test_more_certainty_costs_more():
 
 
 def test_the_two_functions_are_inverse():
-    for p0, p1, alpha, power in ((0.1, 0.11, 0.05, 0.8), (0.5, 0.4, 0.01, 0.95), (0.02, 0.03, 0.1, 0.6)):
+    for p0, p1, alpha, power in (
+        (0.1, 0.11, 0.05, 0.8),
+        (0.5, 0.4, 0.01, 0.95),
+        (0.02, 0.03, 0.1, 0.6),
+    ):
         n = needed(p0, p1, alpha, power)
         assert power_of(n, p0, p1, alpha) >= power > power_of(n - 1, p0, p1, alpha)
 

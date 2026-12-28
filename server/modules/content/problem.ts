@@ -227,6 +227,13 @@ def sql():
     yield context
     context.close()
 `;
+/** A starter whose remarks can be read in the editor beside the page, without moving sideways. The files that were made for this desk
+ *  are written so (content/problems/check.py). */
+const fitting = (text: string) =>
+  text
+    .split("\n")
+    .flatMap((l) => (l.length > 88 && /^\s*(?:# |""")/.test(l) ? narrow(l, false) : [l]))
+    .join("\n");
 /** "-- @schema … -- @query …" → the tables and the query. */
 const splitSql = (text: string): [string, string] => {
   const [, a = "", b = text] = /-- @schema\s*\n([\s\S]*?)-- @query\s*\n?([\s\S]*)/.exec(text) ?? [];
@@ -238,7 +245,7 @@ function filesOf(t: TrenTorch, p: ProblemAt, tree: Tree, own: Tree): File[] {
   const { has, read } = filesAt(p, tree, own);
   const tests = (path: string, text: string): File => ({ path, text, role: "tests" });
   const solved = has("solution.py") ? read("solution.py") : "";
-  const starter = read("starter.py");
+  const starter = fitting(read("starter.py"));
   const me = p.ref.slice("trentorch/".length);
   if (p.kind === "sql") {
     const [schema, query] = splitSql(starter);
@@ -394,9 +401,12 @@ const WIDE = 84;
 /** A line that is too long for the page as several: the arguments of a function one below the other, a sentence cut between two words. */
 function narrow(line: string, head: boolean): string[] {
   if (line.length <= WIDE) return [line];
-  const pad = /^\s*/.exec(line)![0];
+  const pad = /^\s*(?:# )?/.exec(line)![0];
   if (!head) {
-    const cut = line.lastIndexOf(" ", WIDE);
+    // Behind a sentence or a part of one, if what follows fits into one line. Else between two words.
+    const ends = [...line.slice(0, WIDE + 1).matchAll(/[.:;] /g)].map((m) => m.index + 1);
+    const good = ends.filter((i) => i > WIDE / 3 && pad.length + line.length - i - 1 <= WIDE).at(-1);
+    const cut = good ?? line.lastIndexOf(" ", WIDE);
     return cut > pad.length ? [line.slice(0, cut), ...narrow(pad + line.slice(cut + 1), false)] : [line];
   }
   const [, open = "", inside = line.trim(), close = ""] =

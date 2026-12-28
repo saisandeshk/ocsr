@@ -6,7 +6,12 @@ diff = load_solution(__file__).diff
 
 
 def same(got, changed=(), moved=(), removed=(), added=()):
-    return got == {"changed": [*changed], "moved": [*moved], "removed": [*removed], "added": [*added]}
+    return got == {
+        "changed": [*changed],
+        "moved": [*moved],
+        "removed": [*removed],
+        "added": [*added],
+    }
 
 
 def test_the_same_data_has_no_differences():
@@ -19,7 +24,11 @@ def test_a_new_content_under_an_old_name():
 
 
 def test_files_that_come_and_go():
-    assert same(diff({"x": "1", "k": "1"}, {"k": "1", "z": "3", "y": "2"}), removed=["x"], added=["y", "z"])
+    assert same(
+        diff({"x": "1", "k": "1"}, {"k": "1", "z": "3", "y": "2"}),
+        removed=["x"],
+        added=["y", "z"],
+    )
 
 
 def test_a_file_with_another_name_has_moved():
@@ -45,7 +54,10 @@ def test_an_edited_file_does_not_count_as_a_place_that_was_left():
 def test_every_path_is_told_exactly_once():
     rng = random.Random(0)
     for _ in range(200):
-        old, new = ({p: str(rng.randint(1, 4)) for p in "abcdefgh" if rng.random() < 0.6} for _ in range(2))
+        old, new = (
+            {p: str(rng.randint(1, 4)) for p in "abcdefgh" if rng.random() < 0.6}
+            for _ in range(2)
+        )
         got = diff(old, new)
         told_old = got["changed"] + got["removed"] + [a for a, _ in got["moved"]]
         told_new = got["changed"] + got["added"] + [b for _, b in got["moved"]]

@@ -17,7 +17,8 @@ def test_two_steps_by_hand():
 
 
 def test_looking_ahead_by_hand():
-    # For f = w^2 / 2 the gradient is w. v = 1 and w = 0.9, so the next look is at 0.9 - 0.05.
+    # For f = w^2 / 2 the gradient is w.
+    # v = 1 and w = 0.9, so the next look is at 0.9 - 0.05.
     got = look_ahead(lambda w: w, np.array([1.0]), 0.1, 0.5, 2)
     assert got.shape == (2, 1) and np.allclose(got, [[1], [0.85]])
 
@@ -62,4 +63,6 @@ def test_any_shape_and_nothing_is_changed():
     assert new_w.shape == (2, 3) and new_v.shape == (2, 3)
     start = np.array([1.0])
     look_ahead(lambda w: w, start, 0.1, 0.9, 3)
-    assert (w == 1).all() and (g == 2).all() and (v == 3).all() and start.tolist() == [1]
+    assert (
+        (w == 1).all() and (g == 2).all() and (v == 3).all() and start.tolist() == [1]
+    )

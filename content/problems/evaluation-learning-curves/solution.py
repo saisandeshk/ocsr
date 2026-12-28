@@ -13,7 +13,8 @@ def learning_curve(
     y_val: np.ndarray,
     sizes: list[int],
 ) -> tuple[np.ndarray, np.ndarray]:
-    """The mean squared errors on the training rows and on the validation rows, one of each per size."""
+    """The mean squared errors on the training rows and on the validation rows,
+    one of each per size."""
     train, val = [], []
     for n in sizes:
         predict = fit(X[:n], y[:n])
@@ -26,5 +27,6 @@ def learning_curve(
 
 
 def polynomial(degree: int) -> Callable[[np.ndarray, np.ndarray], Predict]:
-    """A fit that draws the best polynomial of this degree through points with 0 <= x <= 1."""
+    """A fit that draws the best polynomial of this degree through points
+    with 0 <= x <= 1."""
     return lambda x, y: np.polynomial.Polynomial.fit(x, y, degree, domain=[0, 1])

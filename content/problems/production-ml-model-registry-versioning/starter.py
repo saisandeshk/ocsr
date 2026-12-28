@@ -19,5 +19,8 @@ class Registry:
         ...
 
     def rollback(self) -> int:
-        """Makes the version live that was live before, and returns its number. RuntimeError if there is none."""
+        """Makes the version live that was live before, and returns its number.
+
+        RuntimeError if there is none.
+        """
         ...

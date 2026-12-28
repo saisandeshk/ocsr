@@ -13,7 +13,11 @@ THREE = np.array([[1.0, 0.0], [0.0, 1.0], [0.0, -1.0]])
 def world(V, D, seed=0):
     rng = np.random.default_rng(seed)
     E = rng.normal(size=(V, D))
-    return E / np.linalg.norm(E, axis=1, keepdims=True), np.linalg.qr(rng.normal(size=(D, D)))[0], rng
+    return (
+        E / np.linalg.norm(E, axis=1, keepdims=True),
+        np.linalg.qr(rng.normal(size=(D, D)))[0],
+        rng,
+    )
 
 
 def test_two_words_by_hand():
@@ -49,7 +53,8 @@ def test_the_same_word_twice_is_read_twice():
 
 
 def test_each_found_word_is_taken_out():
-    # Without a rotation, the words lie on top of each other. Read out: 1 of (1, 4), then 1 of (1, 3), then 1 of (1, 2).
+    # Without a rotation, the words lie on top of each other.
+    # Read out: 1 of (1, 4), then 1 of (1, 3), then 1 of (1, 2).
     # Now both are equal, and 0 goes first.
     assert decode(np.array([1.0, 4.0, 0.0]), 5, np.eye(3), np.eye(3)) == [1, 0, 1, 1, 1]
 
@@ -63,7 +68,10 @@ def test_a_memory_of_fixed_size_holds_only_so_many_words():
     E, R, rng = world(1000, 256, seed=2)
     share = {}
     for S in (8, 48):
-        hits = [np.mean(np.array(decode(encode(w, E, R), S, E, R)) == w) for w in rng.integers(1000, size=(10, S))]
+        hits = [
+            np.mean(np.array(decode(encode(w, E, R), S, E, R)) == w)
+            for w in rng.integers(1000, size=(10, S))
+        ]
         share[S] = np.mean(hits)
     assert share[8] > 0.95 and share[48] < 0.3
 

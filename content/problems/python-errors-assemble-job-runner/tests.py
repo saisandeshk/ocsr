@@ -7,7 +7,8 @@ retry = _module.retry
 
 
 def answers(*list_of_them):
-    """A function that gives these answers, one at each call, and raises those that are errors."""
+    """A function that gives these answers, one at each call,
+    and raises those that are errors."""
     left = iter(list_of_them)
 
     def ask():
@@ -23,13 +24,19 @@ def answers(*list_of_them):
 
 def test_a_success_at_once_does_not_wait():
     waits, ask = [], answers("data")
-    assert retry(ask, 5, TimeoutError, sleep=waits.append) == "data" and waits == [] and ask.calls == 1
+    assert (
+        retry(ask, 5, TimeoutError, sleep=waits.append) == "data"
+        and waits == []
+        and ask.calls == 1
+    )
 
 
 def test_each_wait_is_twice_as_long():
     waits = []
     ask = answers(TimeoutError(), TimeoutError(), TimeoutError(), "data")
-    assert retry(ask, 9, TimeoutError, wait=0.5, sleep=waits.append) == "data" and waits == [0.5, 1.0, 2.0]
+    assert retry(
+        ask, 9, TimeoutError, wait=0.5, sleep=waits.append
+    ) == "data" and waits == [0.5, 1.0, 2.0]
 
 
 def test_after_the_last_try_it_gives_up_without_waiting():
@@ -56,7 +63,10 @@ def test_several_kinds_of_errors():
 def test_a_result_that_looks_like_nothing():
     for nothing in (None, 0, "", []):
         ask = answers(nothing, "another")
-        assert retry(ask, 3, TimeoutError, sleep=lambda s: None) is nothing and ask.calls == 1
+        assert (
+            retry(ask, 3, TimeoutError, sleep=lambda s: None) is nothing
+            and ask.calls == 1
+        )
 
 
 def test_a_single_try():

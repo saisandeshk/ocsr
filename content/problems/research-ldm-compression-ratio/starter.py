@@ -2,10 +2,12 @@ import numpy as np
 
 
 class PatchCoder:
-    """Writes each patch of f by f pixels as c numbers, and turns them into pixels again."""
+    """Writes each patch of f by f pixels as c numbers,
+    and turns them into pixels again."""
 
     def __init__(self, pictures: np.ndarray, f: int, c: int):
-        """Learns the mean patch, the c main directions, and the scale from pictures (N, H, W, C)."""
+        """Learns the mean patch, the c main directions,
+        and the scale from pictures (N, H, W, C)."""
         ...
 
     def encode(self, pictures: np.ndarray) -> np.ndarray:
@@ -23,13 +25,21 @@ class PatchCoder:
 def cut(pictures: np.ndarray, f: int) -> np.ndarray:
     """The patches (N, H / f, W / f, f * f * C) of pictures (N, H, W, C)."""
     n, h, w, c = pictures.shape
-    return pictures.reshape(n, h // f, f, w // f, f, c).swapaxes(2, 3).reshape(n, h // f, w // f, f * f * c)
+    return (
+        pictures.reshape(n, h // f, f, w // f, f, c)
+        .swapaxes(2, 3)
+        .reshape(n, h // f, w // f, f * f * c)
+    )
 
 
 def join(patches: np.ndarray, f: int) -> np.ndarray:
     """The pictures (N, H, W, C) that were cut into these patches."""
     n, h, w, d = patches.shape
-    return patches.reshape(n, h, w, f, f, d // f**2).swapaxes(2, 3).reshape(n, h * f, w * f, d // f**2)
+    return (
+        patches.reshape(n, h, w, f, f, d // f**2)
+        .swapaxes(2, 3)
+        .reshape(n, h * f, w * f, d // f**2)
+    )
 
 
 def soft_pictures(n: int, rng: np.random.Generator) -> np.ndarray:

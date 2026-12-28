@@ -22,13 +22,17 @@ def test_the_shape_stays():
 
 def test_a_change_is_added_to_the_input():
     x, kernel = np.array([[[1.0, 2.0], [3.0, 4.0]]]), np.zeros((1, 1, 3, 3))
-    kernel[0, 0, 1, 2] = 10  # the neighbor on the right, and a 0 from the frame at the edge
+    kernel[0, 0, 1, 2] = (
+        10  # the neighbor on the right, and a 0 from the frame at the edge
+    )
     assert residual_block(x, kernel).tolist() == [[[21, 2], [43, 4]]]
 
 
 def test_the_relu_comes_after_the_plus():
     x, kernel = np.full((1, 1, 1), 5.0), np.zeros((1, 1, 3, 3))
-    kernel[0, 0, 1, 1] = -0.8  # the convolution alone gives -4, and a ReLU before the plus would drop it
+    kernel[
+        0, 0, 1, 1
+    ] = -0.8  # the convolution alone gives -4, and a ReLU before the plus would drop it
     assert np.allclose(residual_block(x, kernel), 1.0)
     kernel[0, 0, 1, 1] = -2
     assert np.allclose(residual_block(x, kernel), 0.0)

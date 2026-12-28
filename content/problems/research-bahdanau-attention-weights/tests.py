@@ -11,7 +11,9 @@ def _strict():
 
 def test_three_words_by_hand():
     # The scores are the logarithms of 1, 3 and 4.
-    assert np.allclose(attention_weights(np.log([1.0, 3.0, 4.0])), [1 / 8, 3 / 8, 4 / 8])
+    assert np.allclose(
+        attention_weights(np.log([1.0, 3.0, 4.0])), [1 / 8, 3 / 8, 4 / 8]
+    )
 
 
 def test_a_hidden_word_leaves_its_share_to_the_others():
@@ -70,7 +72,10 @@ def test_one_row_of_booleans_counts_for_all():
 
 
 def test_the_arrays_stay_as_they_were():
-    scores, real = np.array([[1.0, 2.0], [3.0, 4.0]]), np.array([[True, False], [False, False]])
+    scores, real = (
+        np.array([[1.0, 2.0], [3.0, 4.0]]),
+        np.array([[True, False], [False, False]]),
+    )
     attention_weights(scores, real)
     assert np.array_equal(scores, [[1, 2], [3, 4]])
     assert np.array_equal(real, [[True, False], [False, False]])

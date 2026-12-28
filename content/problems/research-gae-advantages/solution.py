@@ -12,7 +12,8 @@ def batch_gae(
 ) -> np.ndarray:
     """The advantage of every word, (B, T), and 0 for filler.
 
-    rewards, values: (B, T). lengths, ended, last_values: (B,). last_values count for answers that were cut off.
+    rewards, values: (B, T). lengths, ended, last_values: (B,).
+    last_values count for answers that were cut off.
     """
     (B, T), rows = values.shape, np.arange(len(values))
     after = np.zeros((B, T))
@@ -29,7 +30,8 @@ def batch_gae(
 
 
 def normalized(advantages: np.ndarray, lengths: np.ndarray) -> np.ndarray:
-    """The advantages with mean 0 and standard deviation 1 over all real words, (B, T), and 0 for filler."""
+    """The advantages with mean 0 and standard deviation 1 over all real words, (B, T),
+    and 0 for filler."""
     real = np.arange(advantages.shape[1]) < lengths[:, None]
     mean, spread = advantages[real].mean(), advantages[real].std()
     if spread == 0:

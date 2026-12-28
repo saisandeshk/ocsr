@@ -24,7 +24,9 @@ def test_hands_with_errors_give_the_same_place():
     for dim in (8, 10, 32, 128):
         last = int(0.9 * TURN / speeds(dim)[-1])
         for place in rng.integers(0, last, size=50):
-            angles = (place * speeds(dim) + rng.uniform(-0.2, 0.2, size=dim // 2)) % TURN
+            angles = (
+                place * speeds(dim) + rng.uniform(-0.2, 0.2, size=dim // 2)
+            ) % TURN
             assert read_place(angles, dim) == place
 
 

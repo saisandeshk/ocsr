@@ -24,7 +24,8 @@ def test_a_view_of_a_view_of_a_view():
 
 def test_a_chain_that_numpy_does_not_shorten():
     class Marked(np.ndarray):
-        """NumPy keeps such an array as the base of its views, also if it is a view itself."""
+        """NumPy keeps such an array as the base of its views,
+        also if it is a view itself."""
 
     whole = np.zeros(1000)
     middle = whole[:500].view(Marked)
@@ -36,7 +37,9 @@ def test_a_small_piece_gets_memory_of_its_own():
     a = np.arange(1000.0)
     piece = a[5:8]
     got = slim(piece)
-    assert got.tolist() == [5, 6, 7] and not np.shares_memory(got, a) and held(got) == 24
+    assert (
+        got.tolist() == [5, 6, 7] and not np.shares_memory(got, a) and held(got) == 24
+    )
 
 
 def test_a_large_piece_stays_a_view():

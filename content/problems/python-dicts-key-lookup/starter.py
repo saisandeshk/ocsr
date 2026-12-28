@@ -8,5 +8,8 @@ def same_key(a: Hashable, b: Hashable) -> bool:
 
 
 def count_values(values: list[Any]) -> list[tuple[Any, int]]:
-    """How often each value occurs, as (value, count) in the order of the first ones. Types are kept apart, all nan are one."""
+    """How often each value occurs, as (value, count) in the order of the first ones.
+
+    Types are kept apart, all nan are one.
+    """
     ...

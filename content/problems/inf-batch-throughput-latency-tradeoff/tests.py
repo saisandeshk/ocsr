@@ -55,7 +55,9 @@ def test_the_total_grows_and_every_single_one_gets_slower():
     steps = [step_seconds(GPU, MODEL, b, 4) for b in (1, 2, 4, 8, 16)]
     assert steps == sorted(steps)
     totals = [b / t for b, t in zip((1, 2, 4, 8, 16), steps)]
-    assert totals == sorted(totals) and totals[-1] < 10 / 8  # what the reading of the caches allows
+    assert (
+        totals == sorted(totals) and totals[-1] < 10 / 8
+    )  # what the reading of the caches allows
 
 
 def test_many_short_conversations():

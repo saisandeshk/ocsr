@@ -17,7 +17,11 @@ def test_the_most_frequent_word_comes_first():
 
 
 def test_equally_frequent_words_come_in_alphabetical_order():
-    assert vocabulary_for(["pear", "fig", "apple", "fig", "pear"], 1.0) == ["fig", "pear", "apple"]
+    assert vocabulary_for(["pear", "fig", "apple", "fig", "pear"], 1.0) == [
+        "fig",
+        "pear",
+        "apple",
+    ]
 
 
 def test_a_share_that_is_reached_exactly_is_enough():

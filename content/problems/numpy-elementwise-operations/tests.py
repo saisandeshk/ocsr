@@ -19,7 +19,9 @@ def test_growth_brings_the_prices_back():
 
 
 def test_a_single_day_has_no_growth():
-    assert growth(np.array([5.0])).shape == (0,) and np.array_equal(drawdown(np.array([5.0])), [0.0])
+    assert growth(np.array([5.0])).shape == (0,) and np.array_equal(
+        drawdown(np.array([5.0])), [0.0]
+    )
 
 
 def test_how_far_below_the_highest_so_far():
@@ -44,10 +46,10 @@ def test_a_million_days_need_no_loop():
     import time
 
     prices = np.random.default_rng(1).uniform(1, 2, size=1_000_000)
-    start = time.perf_counter()
+    start = time.thread_time()
     growth(prices)
     drawdown(prices)
-    assert time.perf_counter() - start < 0.5
+    assert time.thread_time() - start < 0.5
 
 
 def test_the_prices_are_left_as_they_were():

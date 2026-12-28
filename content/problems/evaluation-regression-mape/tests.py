@@ -14,7 +14,9 @@ def test_the_error_in_percent_of_the_truth():
 
 def test_too_low_ends_at_a_hundred_and_too_high_does_not():
     y = np.array([4.0, 5.0])
-    assert mape(y, np.zeros(2)) == pytest.approx(100) and mape(y, 11 * y) == pytest.approx(1000)
+    assert mape(y, np.zeros(2)) == pytest.approx(100) and mape(
+        y, 11 * y
+    ) == pytest.approx(1000)
 
 
 def test_the_truth_is_in_the_denominator():
@@ -49,13 +51,18 @@ def test_no_other_number_is_better():
     for _ in range(30):
         y = rng.lognormal(1, 1, size=rng.integers(1, 12))
         best = mape(y, np.full(len(y), best_constant(y)))
-        assert all(mape(y, np.full(len(y), c)) >= best - 1e-9 for c in np.linspace(0, y.max() * 1.1, 400))
+        assert all(
+            mape(y, np.full(len(y), c)) >= best - 1e-9
+            for c in np.linspace(0, y.max() * 1.1, 400)
+        )
 
 
 def test_it_lies_below_the_median_for_skewed_sales():
     y = np.random.default_rng(1).lognormal(2, 1, size=2001)
     # For this distribution, the weighted median is the median divided by e.
-    assert best_constant(y) == pytest.approx(np.exp(1), rel=0.1) and np.median(y) == pytest.approx(np.exp(2), rel=0.1)
+    assert best_constant(y) == pytest.approx(np.exp(1), rel=0.1) and np.median(
+        y
+    ) == pytest.approx(np.exp(2), rel=0.1)
 
 
 def test_the_sales_stay_in_their_order():

@@ -16,11 +16,18 @@ def loss(X, w, b, y):
 
 def some(N, D, seed=0):
     rng = np.random.default_rng(seed)
-    return rng.normal(size=(N, D)), rng.normal(size=(1, D)), rng.normal(size=1), rng.integers(0, 2, (N, 1)) * 1.0
+    return (
+        rng.normal(size=(N, D)),
+        rng.normal(size=(1, D)),
+        rng.normal(size=1),
+        rng.integers(0, 2, (N, 1)) * 1.0,
+    )
 
 
 def test_two_examples_by_hand():
-    w, b = bce_gradient(np.array([[4.0], [1.0]]), np.array([[0.5], [0.5]]), np.array([[1.0], [0.0]]))
+    w, b = bce_gradient(
+        np.array([[4.0], [1.0]]), np.array([[0.5], [0.5]]), np.array([[1.0], [0.0]])
+    )
     assert np.allclose(w, [[(-0.5 * 4 + 0.5 * 1) / 2]]) and np.allclose(b, [0.0])
 
 
@@ -36,8 +43,14 @@ def test_every_weight_agrees_with_two_small_steps():
     for d in range(3):
         step = np.zeros((1, 3))
         step[0, d] = 1e-6
-        assert np.isclose(got_w[0, d], (loss(X, w + step, b, y) - loss(X, w - step, b, y)) / 2e-6, atol=1e-6)
-    assert np.isclose(got_b[0], (loss(X, w, b + 1e-6, y) - loss(X, w, b - 1e-6, y)) / 2e-6, atol=1e-6)
+        assert np.isclose(
+            got_w[0, d],
+            (loss(X, w + step, b, y) - loss(X, w - step, b, y)) / 2e-6,
+            atol=1e-6,
+        )
+    assert np.isclose(
+        got_b[0], (loss(X, w, b + 1e-6, y) - loss(X, w, b - 1e-6, y)) / 2e-6, atol=1e-6
+    )
 
 
 def test_sure_and_right_needs_no_change():
@@ -56,7 +69,10 @@ def test_sure_and_wrong_pulls_with_full_force():
 def test_the_same_examples_twice_change_nothing():
     X, w, b, y = some(5, 2, seed=2)
     p = probabilities(X, w, b)
-    once, twice = bce_gradient(X, p, y), bce_gradient(np.vstack([X, X]), np.vstack([p, p]), np.vstack([y, y]))
+    once, twice = (
+        bce_gradient(X, p, y),
+        bce_gradient(np.vstack([X, X]), np.vstack([p, p]), np.vstack([y, y])),
+    )
     assert np.allclose(once[0], twice[0]) and np.allclose(once[1], twice[1])
 
 

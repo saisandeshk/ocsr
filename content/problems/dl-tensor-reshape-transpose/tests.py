@@ -11,7 +11,9 @@ reshape, permute, transpose = _module.reshape, _module.permute, _module.transpos
 
 
 def test_reshape_keeps_the_order():
-    assert np.array_equal(reshape(np.array([[1, 2, 3], [4, 5, 6]]), (3, 2)), [[1, 2], [3, 4], [5, 6]])
+    assert np.array_equal(
+        reshape(np.array([[1, 2, 3], [4, 5, 6]]), (3, 2)), [[1, 2], [3, 4], [5, 6]]
+    )
 
 
 def test_reshape_finds_the_missing_length():
@@ -19,7 +21,9 @@ def test_reshape_finds_the_missing_length():
 
 
 def test_transpose_turns_rows_into_columns():
-    assert np.array_equal(transpose(np.array([[1, 2, 3], [4, 5, 6]]), 0, 1), [[1, 4], [2, 5], [3, 6]])
+    assert np.array_equal(
+        transpose(np.array([[1, 2, 3], [4, 5, 6]]), 0, 1), [[1, 4], [2, 5], [3, 6]]
+    )
 
 
 def test_permute_puts_the_last_axis_first():
@@ -66,7 +70,17 @@ def test_the_array_stays_as_it_was():
 
 
 def test_the_positions_are_counted_and_not_left_to_numpy():
-    ready = {"transpose", "permute_dims", "matrix_transpose", "swapaxes", "moveaxis", "rollaxis", "einsum", "T", "mT"}
+    ready = {
+        "transpose",
+        "permute_dims",
+        "matrix_transpose",
+        "swapaxes",
+        "moveaxis",
+        "rollaxis",
+        "einsum",
+        "T",
+        "mT",
+    }
     nodes = ast.walk(ast.parse(Path(_module.__file__).read_text()))
     used = {n.attr for n in nodes if isinstance(n, ast.Attribute)} & ready
     assert not used, f"find the elements yourself, without {' and '.join(sorted(used))}"

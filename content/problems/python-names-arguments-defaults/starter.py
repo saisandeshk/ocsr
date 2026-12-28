@@ -8,5 +8,6 @@ def collect(item: Any, into: list | None = None) -> list:
 
 
 def risky_defaults(function: Callable) -> list[str]:
-    """The parameters whose default is a list, a dict, a set or a bytearray, which all calls would share."""
+    """The parameters whose default is a list, a dict, a set or a bytearray,
+    which all calls would share."""
     ...

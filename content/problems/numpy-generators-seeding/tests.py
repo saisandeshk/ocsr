@@ -16,7 +16,9 @@ def test_every_worker_has_other_numbers():
 
 
 def test_the_same_seed_gives_the_same_list():
-    assert draws(worker_rngs(3, 4)) == draws(worker_rngs(3, 4)) and draws(worker_rngs(3, 4)) != draws(worker_rngs(4, 4))
+    assert draws(worker_rngs(3, 4)) == draws(worker_rngs(3, 4)) and draws(
+        worker_rngs(3, 4)
+    ) != draws(worker_rngs(4, 4))
 
 
 def test_more_workers_do_not_change_the_first_ones():
@@ -38,19 +40,27 @@ def test_every_example_is_loaded_once():
     for n, workers in ((10, 3), (12, 4), (2, 5), (1000, 7)):
         parts = [shard(9, 2, n, w, workers) for w in range(workers)]
         assert sorted(np.concatenate(parts).tolist()) == list(range(n))
-        assert max(map(len, parts)) - min(map(len, parts)) <= 1 and len(parts[0]) >= len(parts[-1])
+        assert max(map(len, parts)) - min(map(len, parts)) <= 1 and len(
+            parts[0]
+        ) >= len(parts[-1])
 
 
 def test_the_order_depends_on_seed_and_epoch_only():
     a = shard(1, 4, 50, 0, 1)
     assert a.tolist() == shard(1, 4, 50, 0, 1).tolist() != sorted(a.tolist())
-    assert a.tolist() != shard(1, 5, 50, 0, 1).tolist() and a.tolist() != shard(4, 1, 50, 0, 1).tolist()
+    assert (
+        a.tolist() != shard(1, 5, 50, 0, 1).tolist()
+        and a.tolist() != shard(4, 1, 50, 0, 1).tolist()
+    )
     assert a.tolist() == np.random.default_rng([1, 4]).permutation(50).tolist()
 
 
 def test_the_places_are_dealt_out_in_turn():
     whole = shard(1, 4, 11, 0, 1)
-    assert shard(1, 4, 11, 1, 3).tolist() == whole[[1, 4, 7, 10]].tolist() and shard(1, 4, 11, 2, 3).tolist() == whole[[2, 5, 8]].tolist()
+    assert (
+        shard(1, 4, 11, 1, 3).tolist() == whole[[1, 4, 7, 10]].tolist()
+        and shard(1, 4, 11, 2, 3).tolist() == whole[[2, 5, 8]].tolist()
+    )
 
 
 def test_the_global_generator_is_left_alone():

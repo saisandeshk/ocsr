@@ -39,8 +39,14 @@ def test_the_loss_of_guessing_means_dead():
 
 def test_a_rise_after_the_best_epoch_is_overfitting():
     train = np.linspace(1, 0.1, 8)
-    assert diagnose(train, np.array([1.0, 0.8, 0.6, 0.5, 0.5, 0.52, 0.54, 0.56]), 10) == "overfitting"
-    assert diagnose(train, np.array([1.0, 0.8, 0.6, 0.5, 0.5, 0.52, 0.54, 0.545]), 10) == "finished"
+    assert (
+        diagnose(train, np.array([1.0, 0.8, 0.6, 0.5, 0.5, 0.52, 0.54, 0.56]), 10)
+        == "overfitting"
+    )
+    assert (
+        diagnose(train, np.array([1.0, 0.8, 0.6, 0.5, 0.5, 0.52, 0.54, 0.545]), 10)
+        == "finished"
+    )
 
 
 def test_only_the_last_epoch_counts_for_overfitting():

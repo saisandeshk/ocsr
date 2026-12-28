@@ -13,7 +13,8 @@ def vote(answers: list) -> tuple:
 
 
 def chance_right(right: float, wrong: list[float], n: int) -> float:
-    """The probability that in n attempts the right answer comes up more often than each wrong one.
+    """The probability that in n attempts the right answer comes up more often
+    than each wrong one.
 
     right: its probability in one attempt. wrong: the probability of each wrong answer.
     """
@@ -22,6 +23,8 @@ def chance_right(right: float, wrong: list[float], n: int) -> float:
         ways = np.zeros(n - r + 1)
         ways[0] = 1.0
         for q in wrong:
-            ways = np.convolve(ways, [q**c / math.factorial(c) for c in range(r)])[: n - r + 1]
+            ways = np.convolve(ways, [q**c / math.factorial(c) for c in range(r)])[
+                : n - r + 1
+            ]
         total += right**r / math.factorial(r) * ways[n - r]
     return float(total * math.factorial(n))

@@ -2,7 +2,8 @@ import numpy as np
 
 
 def classical_mds(D: np.ndarray, k: int) -> tuple[np.ndarray, np.ndarray]:
-    """(places, values): points with these distances, (N, k), and all eigenvalues, (N,), descending. D: (N, N)."""
+    """(places, values): points with these distances, (N, k), and all eigenvalues, (N,),
+    descending. D: (N, N)."""
     B = -0.5 * D**2
     B = B - B.mean(axis=0) - B.mean(axis=1, keepdims=True) + B.mean()
     values, vectors = np.linalg.eigh(B)

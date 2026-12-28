@@ -2,7 +2,10 @@ import numpy as np
 
 
 def conv1d(x: np.ndarray, w: np.ndarray, stride: int = 1) -> np.ndarray:
-    """Each filter at every place where it fits, (F, L). x: (C, T), channels and steps. w: (F, C, K)."""
+    """Each filter at every place where it fits, (F, L).
+
+    x: (C, T), channels and steps. w: (F, C, K).
+    """
     ...
 
 

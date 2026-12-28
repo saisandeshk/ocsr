@@ -34,7 +34,13 @@ def test_written_tokens_have_their_own_price():
 
 def test_how_many_steps_fit():
     # They cost 1, 2, 3, 4 dollars.
-    assert [affordable(b, (M, 0), 1, 1) for b in (0.5, 1.5, 3.5, 9.5, 10.5)] == [0, 1, 2, 3, 4]
+    assert [affordable(b, (M, 0), 1, 1) for b in (0.5, 1.5, 3.5, 9.5, 10.5)] == [
+        0,
+        1,
+        2,
+        3,
+        4,
+    ]
 
 
 def test_both_functions_agree():

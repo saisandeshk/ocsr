@@ -3,7 +3,11 @@ import numpy as np
 from _load import load_solution
 
 _module = load_solution(__file__)
-sae_forward, sae_loss, unit_decoder = _module.sae_forward, _module.sae_loss, _module.unit_decoder
+sae_forward, sae_loss, unit_decoder = (
+    _module.sae_forward,
+    _module.sae_loss,
+    _module.unit_decoder,
+)
 
 
 def _sae(N=7, d=3, m=8, seed=0):
@@ -19,10 +23,17 @@ def _sae(N=7, d=3, m=8, seed=0):
 
 
 def test_one_example_by_hand():
-    # x - b_dec = [2, 1]. The scores are [2, 1, -3] + [0, -1.5, 1] = [2, -0.5, -2], so only feature 0 is active.
+    # x - b_dec = [2, 1]. The scores are [2, 1, -3] + [0, -1.5, 1] = [2, -0.5, -2],
+    # so only feature 0 is active.
     W_enc = np.array([[1.0, 0, -1], [0, 1, -1]])
     W_dec = np.array([[1.0, 0.5], [0, 1], [9, 9]])
-    x_hat, f = sae_forward(np.array([[3.0, 1.0]]), W_enc, np.array([0, -1.5, 1]), W_dec, np.array([1.0, 0.0]))
+    x_hat, f = sae_forward(
+        np.array([[3.0, 1.0]]),
+        W_enc,
+        np.array([0, -1.5, 1]),
+        W_dec,
+        np.array([1.0, 0.0]),
+    )
     assert np.allclose(f, [[2, 0, 0]]) and np.allclose(x_hat, [[3, 1]])
 
 
@@ -67,8 +78,14 @@ def test_the_loss_does_not_depend_on_the_number_of_examples():
 
 
 def test_unit_rows_by_hand():
-    W_enc, b_enc, W_dec = unit_decoder(np.array([[1.0, 2.0]]), np.array([1.0, -1.0]), np.array([[5.0], [-0.5]]))
-    assert np.allclose(W_dec, [[1], [-1]]) and np.allclose(W_enc, [[5, 1]]) and np.allclose(b_enc, [5, -0.5])
+    W_enc, b_enc, W_dec = unit_decoder(
+        np.array([[1.0, 2.0]]), np.array([1.0, -1.0]), np.array([[5.0], [-0.5]])
+    )
+    assert (
+        np.allclose(W_dec, [[1], [-1]])
+        and np.allclose(W_enc, [[5, 1]])
+        and np.allclose(b_enc, [5, -0.5])
+    )
 
 
 def test_unit_rows_leave_every_copy_as_it_was():
@@ -82,11 +99,17 @@ def test_unit_rows_leave_every_copy_as_it_was():
 
 
 def test_unit_rows_take_the_trick_away():
-    # Rows ten times as long make the penalty ten times cheaper. Afterwards both cost the same.
+    # Rows ten times as long make the penalty ten times cheaper.
+    # Afterwards both cost the same.
     x, W_enc, b_enc, W_dec, b_dec = _sae(seed=5)
     cheat = W_enc / 10, b_enc / 10, W_dec * 10
     losses = []
-    for weights in ((W_enc, b_enc, W_dec), cheat, unit_decoder(W_enc, b_enc, W_dec), unit_decoder(*cheat)):
+    for weights in (
+        (W_enc, b_enc, W_dec),
+        cheat,
+        unit_decoder(W_enc, b_enc, W_dec),
+        unit_decoder(*cheat),
+    ):
         losses.append(sae_loss(x, *sae_forward(x, *weights, b_dec), 0.5))
     assert losses[1] < losses[0] and np.isclose(losses[2], losses[3])
 

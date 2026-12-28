@@ -10,7 +10,10 @@ def similarities(Z: np.ndarray) -> np.ndarray:
 
 
 def nt_xent(Z: np.ndarray, temperature: float = 0.5) -> float:
-    """The mean loss of finding the partner of each view. Z: (2N, D), rows 2k and 2k + 1 belong together."""
+    """The mean loss of finding the partner of each view.
+
+    Z: (2N, D), rows 2k and 2k + 1 belong together.
+    """
     scores = similarities(Z) / temperature
     rows = np.arange(len(Z))
     largest = scores.max(axis=1)
@@ -19,5 +22,6 @@ def nt_xent(Z: np.ndarray, temperature: float = 0.5) -> float:
 
 
 def found(Z: np.ndarray) -> float:
-    """The share of rows of Z, (2N, D), whose most similar other row is their partner."""
+    """The share of rows of Z, (2N, D), whose most similar other row
+    is their partner."""
     return float((similarities(Z).argmax(axis=1) == np.arange(len(Z)) ^ 1).mean())

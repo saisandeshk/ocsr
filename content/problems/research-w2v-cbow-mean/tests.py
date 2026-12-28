@@ -30,8 +30,24 @@ def test_the_gradients_agree_with_small_steps():
         for i in np.ndindex(V.shape):
             step = np.zeros_like(V)
             step[i] = 1e-5
-            assert np.isclose(dV[i], (plain_loss(V + step, U, context, o) - plain_loss(V - step, U, context, o)) / 2e-5, atol=1e-7)
-            assert np.isclose(dU[i], (plain_loss(V, U + step, context, o) - plain_loss(V, U - step, context, o)) / 2e-5, atol=1e-7)
+            assert np.isclose(
+                dV[i],
+                (
+                    plain_loss(V + step, U, context, o)
+                    - plain_loss(V - step, U, context, o)
+                )
+                / 2e-5,
+                atol=1e-7,
+            )
+            assert np.isclose(
+                dU[i],
+                (
+                    plain_loss(V, U + step, context, o)
+                    - plain_loss(V, U - step, context, o)
+                )
+                / 2e-5,
+                atol=1e-7,
+            )
 
 
 def test_a_word_that_is_there_twice_gets_two_shares():
@@ -44,12 +60,22 @@ def test_a_word_that_is_there_twice_gets_two_shares():
 def test_the_order_of_the_context_does_not_matter():
     V, U = some_vectors(3)
     one, other = cbow_step(V, U, [1, 2, 3], 5), cbow_step(V, U, [3, 1, 2], 5)
-    assert np.isclose(one[0], other[0]) and np.allclose(one[1], other[1]) and np.allclose(one[2], other[2])
+    assert (
+        np.isclose(one[0], other[0])
+        and np.allclose(one[1], other[1])
+        and np.allclose(one[2], other[2])
+    )
 
 
 def test_the_words_around_each_place():
     assert examples([7, 8, 9], 1) == [([8], 7), ([7, 9], 8), ([8], 9)]
-    assert examples([1, 2, 3, 2, 5], 2) == [([2, 3], 1), ([1, 3, 2], 2), ([1, 2, 2, 5], 3), ([2, 3, 5], 2), ([3, 2], 5)]
+    assert examples([1, 2, 3, 2, 5], 2) == [
+        ([2, 3], 1),
+        ([1, 3, 2], 2),
+        ([1, 2, 2, 5], 3),
+        ([2, 3, 5], 2),
+        ([3, 2], 5),
+    ]
 
 
 def test_a_window_can_be_wider_than_the_text():

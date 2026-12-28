@@ -21,7 +21,9 @@ MASK = np.array([[1, 1, 0, 0], [1, 1, 1, 0]])
 
 
 def test_the_first_token():
-    assert np.array_equal(pool_sentence(HIDDEN, MASK, "cls"), [[1, -4, 0.5], [5, -9, 2]])
+    assert np.array_equal(
+        pool_sentence(HIDDEN, MASK, "cls"), [[1, -4, 0.5], [5, -9, 2]]
+    )
 
 
 def test_the_mean_of_the_real_tokens():
@@ -30,11 +32,15 @@ def test_the_mean_of_the_real_tokens():
 
 def test_the_largest_of_the_real_tokens():
     # The second column is negative everywhere, so a 0 in the padding would win.
-    assert np.array_equal(pool_sentence(HIDDEN, MASK, "max"), [[3, -2, 0.5], [7, -3, 8]])
+    assert np.array_equal(
+        pool_sentence(HIDDEN, MASK, "max"), [[3, -2, 0.5], [7, -3, 8]]
+    )
 
 
 def test_the_last_real_token_of_each_sentence():
-    assert np.array_equal(pool_sentence(HIDDEN, MASK, "last"), [[3, -2, 0.1], [0, -6, 8]])
+    assert np.array_equal(
+        pool_sentence(HIDDEN, MASK, "last"), [[3, -2, 0.1], [0, -6, 8]]
+    )
 
 
 @pytest.mark.parametrize("mode", MODES)
@@ -53,11 +59,17 @@ def test_a_longer_batch_gives_the_same_vector(mode):
 
 @pytest.mark.parametrize("mode", MODES)
 def test_the_mask_may_hold_booleans(mode):
-    assert np.allclose(pool_sentence(HIDDEN, MASK.astype(bool), mode), pool_sentence(HIDDEN, MASK, mode))
+    assert np.allclose(
+        pool_sentence(HIDDEN, MASK.astype(bool), mode),
+        pool_sentence(HIDDEN, MASK, mode),
+    )
 
 
 def test_without_padding_it_is_the_usual_mean_and_maximum():
-    hidden, mask = np.random.default_rng(0).normal(size=(5, 3, 7)), np.ones((5, 3), dtype=int)
+    hidden, mask = (
+        np.random.default_rng(0).normal(size=(5, 3, 7)),
+        np.ones((5, 3), dtype=int),
+    )
     assert np.allclose(pool_sentence(hidden, mask, "mean"), hidden.mean(axis=1))
     assert np.allclose(pool_sentence(hidden, mask, "max"), hidden.max(axis=1))
     assert np.allclose(pool_sentence(hidden, mask, "last"), hidden[:, 2])
@@ -71,7 +83,9 @@ def test_a_way_that_does_not_exist_is_refused():
 def test_no_loop_over_the_sentences():
     tree = ast.parse(inspect.getsource(_module))
     loops = (ast.For, ast.While, ast.ListComp, ast.GeneratorExp)
-    assert not any(isinstance(n, loops) for n in ast.walk(tree)), "pool all sentences at once"
+    assert not any(isinstance(n, loops) for n in ast.walk(tree)), (
+        "pool all sentences at once"
+    )
 
 
 def test_the_arrays_stay_as_they_were():

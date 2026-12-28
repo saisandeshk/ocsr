@@ -19,7 +19,9 @@ def by_formula(Z, temperature):
     for i in range(len(Z)):
         s = [Z[i] @ z / math.sqrt((Z[i] @ Z[i]) * (z @ z)) / temperature for z in Z]
         partner = i + 1 if i % 2 == 0 else i - 1
-        total -= math.log(math.exp(s[partner]) / sum(math.exp(v) for j, v in enumerate(s) if j != i))
+        total -= math.log(
+            math.exp(s[partner]) / sum(math.exp(v) for j, v in enumerate(s) if j != i)
+        )
     return total / len(Z)
 
 
@@ -33,7 +35,11 @@ def test_agrees_with_the_formula():
     for N, D in ((2, 3), (3, 6), (5, 2)):
         Z = some(N, D, seed=N)
         for temperature in (0.2, 1.0):
-            assert np.isclose(nt_xent(Z, temperature), by_formula(Z, temperature)), (N, D, temperature)
+            assert np.isclose(nt_xent(Z, temperature), by_formula(Z, temperature)), (
+                N,
+                D,
+                temperature,
+            )
 
 
 def test_a_single_picture_has_nobody_to_confuse_it_with():

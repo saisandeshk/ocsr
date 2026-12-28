@@ -9,7 +9,9 @@ def of(ratios, advantages, eps=0.2):
 
 
 def test_inside_the_limits_the_clip_does_nothing():
-    assert ppo_loss(*of([1.0, 1.1, 0.9], [1.0, 2.0, -1.0])) == pytest.approx(-(1 + 2.2 - 0.9) / 3)
+    assert ppo_loss(*of([1.0, 1.1, 0.9], [1.0, 2.0, -1.0])) == pytest.approx(
+        -(1 + 2.2 - 0.9) / 3
+    )
 
 
 def test_the_loss_takes_the_more_careful_of_both():
@@ -21,7 +23,9 @@ def test_the_loss_takes_the_more_careful_of_both():
 
 
 def test_a_good_answer_that_moved_far_enough_pulls_no_more():
-    np.testing.assert_allclose(ppo_gradient(*of([1.3, 0.7], [1.0, -1.0])), [0, 0], atol=1e-12)
+    np.testing.assert_allclose(
+        ppo_gradient(*of([1.3, 0.7], [1.0, -1.0])), [0, 0], atol=1e-12
+    )
 
 
 def test_an_answer_that_went_the_wrong_way_is_pulled_in_full():
@@ -44,12 +48,18 @@ def test_it_agrees_with_small_steps_of_the_loss():
             up, down = new.copy(), new.copy()
             up[i] += 1e-6
             down[i] -= 1e-6
-            want[i] = (ppo_loss(up, old, advantage, eps) - ppo_loss(down, old, advantage, eps)) / 2e-6
-        np.testing.assert_allclose(ppo_gradient(new, old, advantage, eps), want, atol=1e-6)
+            want[i] = (
+                ppo_loss(up, old, advantage, eps) - ppo_loss(down, old, advantage, eps)
+            ) / 2e-6
+        np.testing.assert_allclose(
+            ppo_gradient(new, old, advantage, eps), want, atol=1e-6
+        )
 
 
 def test_an_advantage_of_zero_never_pulls():
-    np.testing.assert_allclose(ppo_gradient(*of([0.1, 1.0, 9.0], [0.0, 0.0, 0.0])), 0, atol=1e-12)
+    np.testing.assert_allclose(
+        ppo_gradient(*of([0.1, 1.0, 9.0], [0.0, 0.0, 0.0])), 0, atol=1e-12
+    )
     assert ppo_loss(*of([0.1, 1.0, 9.0], [0.0, 0.0, 0.0])) == pytest.approx(0.0)
 
 

@@ -2,12 +2,18 @@ import numpy as np
 
 
 def medoid(D: np.ndarray, members: np.ndarray) -> int:
-    """The member with the smallest sum of distances to all members. D: (N, N). members: point numbers."""
+    """The member with the smallest sum of distances to all members.
+
+    D: (N, N). members: point numbers.
+    """
     ...
 
 
-def k_medoids(D: np.ndarray, medoids: np.ndarray, rounds: int = 100) -> tuple[np.ndarray, np.ndarray]:
-    """(labels, medoids) with the shapes (N,) and (K,), beginning with the given medoids. D: (N, N)."""
+def k_medoids(
+    D: np.ndarray, medoids: np.ndarray, rounds: int = 100
+) -> tuple[np.ndarray, np.ndarray]:
+    """(labels, medoids) with the shapes (N,) and (K,),
+    beginning with the given medoids. D: (N, N)."""
     ...
 
 
@@ -15,7 +21,8 @@ def k_medoids(D: np.ndarray, medoids: np.ndarray, rounds: int = 100) -> tuple[np
 
 
 def letters_apart(a: str, b: str) -> int:
-    """How many letters must be put in, left out or exchanged to turn one word into the other."""
+    """How many letters must be put in, left out or exchanged to turn one word
+    into the other."""
     row = list(range(len(b) + 1))
     for i, x in enumerate(a, 1):
         above, row = row, [i]

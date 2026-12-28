@@ -25,7 +25,16 @@ def test_the_other_direction():
 
 def test_every_item_of_a_side_counts():
     # Items 0 and 1 are together in three baskets, two of which also hold 2 and 3.
-    baskets = np.array([[1, 1, 1, 1], [1, 1, 1, 1], [1, 1, 1, 0], [1, 0, 0, 1], [0, 1, 1, 1], [0, 0, 1, 1]])
+    baskets = np.array(
+        [
+            [1, 1, 1, 1],
+            [1, 1, 1, 1],
+            [1, 1, 1, 0],
+            [1, 0, 0, 1],
+            [0, 1, 1, 1],
+            [0, 0, 1, 1],
+        ]
+    )
     assert np.allclose(rule(baskets, [0, 1], [2, 3]), [2 / 6, 2 / 3, (2 / 3) / (4 / 6)])
 
 
@@ -33,7 +42,11 @@ def test_an_item_that_is_always_there():
     baskets = _random()
     baskets[:, 3] = 1
     support, confidence, lift = rule(baskets, [0], [3])
-    assert np.isclose(confidence, 1) and np.isclose(lift, 1) and np.isclose(support, baskets[:, 0].mean())
+    assert (
+        np.isclose(confidence, 1)
+        and np.isclose(lift, 1)
+        and np.isclose(support, baskets[:, 0].mean())
+    )
 
 
 def test_all_pairs_against_single_rules():
@@ -53,7 +66,9 @@ def test_truth_values_and_small_integers():
     want = pair_lifts(baskets)
     for kind in (bool, np.int8, np.uint8, np.float32):
         assert np.allclose(pair_lifts(baskets.astype(kind)), want)
-        assert np.allclose(rule(baskets.astype(kind), [0, 1], [4]), rule(baskets, [0, 1], [4]))
+        assert np.allclose(
+            rule(baskets.astype(kind), [0, 1], [4]), rule(baskets, [0, 1], [4])
+        )
 
 
 def test_independent_items_have_no_lift():

@@ -12,6 +12,9 @@ FITS = {
 }
 
 
-def narrowed(df: pd.DataFrame, steps: list[tuple[str, str, object]]) -> tuple[pd.DataFrame, pd.DataFrame]:
-    """The rows that pass all steps, and a report on how many each step has cost, and why."""
+def narrowed(
+    df: pd.DataFrame, steps: list[tuple[str, str, object]]
+) -> tuple[pd.DataFrame, pd.DataFrame]:
+    """The rows that pass all steps, and a report on how many each step has
+    cost, and why."""
     ...

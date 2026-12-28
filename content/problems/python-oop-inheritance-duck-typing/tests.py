@@ -4,7 +4,11 @@ import pytest
 from _load import load_solution
 
 _module = load_solution(__file__)
-Mean, Accuracy, MeanAbsoluteError = _module.Mean, _module.Accuracy, _module.MeanAbsoluteError
+Mean, Accuracy, MeanAbsoluteError = (
+    _module.Mean,
+    _module.Accuracy,
+    _module.MeanAbsoluteError,
+)
 evaluate = _module.evaluate
 
 
@@ -50,7 +54,9 @@ def test_a_new_measure_is_one_method():
         def score(self, prediction, target):
             return len(prediction) > len(target)
 
-    assert evaluate({"longer": Longer()}, [(["ab", "c"], ["a", "c"])]) == {"longer": 0.5}
+    assert evaluate({"longer": Longer()}, [(["ab", "c"], ["a", "c"])]) == {
+        "longer": 0.5
+    }
 
 
 def test_the_base_alone_says_nothing():

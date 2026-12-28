@@ -24,8 +24,15 @@ def test_the_loss_starts_at_log_two():
 
 
 def test_a_loss_by_hand():
-    # The rewards are 1/2 * 2 log 3 = log 3 and 1/2 * 0 = 0, and -log sigmoid(log 3) = log(4/3).
-    got = dpo_loss(np.array([2 * np.log(3) - 9]), np.array([-4.0]), np.array([-9.0]), np.array([-4.0]), 0.5)
+    # The rewards are 1/2 * 2 log 3 = log 3 and 1/2 * 0 = 0,
+    # and -log sigmoid(log 3) = log(4/3).
+    got = dpo_loss(
+        np.array([2 * np.log(3) - 9]),
+        np.array([-4.0]),
+        np.array([-9.0]),
+        np.array([-4.0]),
+        0.5,
+    )
     assert np.isclose(got, np.log(4 / 3))
 
 
@@ -71,6 +78,8 @@ def test_large_differences_and_unchanged_inputs():
     arrays = [np.array([v]) for v in (5000.0, -5000.0, 0.0, 0.0)]
     with np.errstate(over="raise", invalid="raise", divide="raise"):
         assert dpo_loss(*arrays, 1.0) == 0
-        assert np.isclose(dpo_loss(arrays[1], arrays[0], arrays[2], arrays[3], 1.0), 10_000)
+        assert np.isclose(
+            dpo_loss(arrays[1], arrays[0], arrays[2], arrays[3], 1.0), 10_000
+        )
         dpo_gradients(*arrays, 1.0)
     assert [a[0] for a in arrays] == [5000, -5000, 0, 0]

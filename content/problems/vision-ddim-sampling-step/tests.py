@@ -30,7 +30,9 @@ def test_with_the_true_noise_every_level_is_reached_exactly():
 
 def levels_of(steps, bars):
     seen = []
-    ddim_sample(lambda x, t: seen.append(t) or np.zeros_like(x), np.ones((2, 2)), steps, bars)
+    ddim_sample(
+        lambda x, t: seen.append(t) or np.zeros_like(x), np.ones((2, 2)), steps, bars
+    )
     return seen
 
 
@@ -43,12 +45,19 @@ def test_the_levels_lie_at_equal_distances():
 def test_without_any_noise_in_the_guess_the_picture_is_scaled_up():
     x = np.array([[1.0, -2.0]])
     for steps in (1, 3, 10):
-        assert np.allclose(ddim_sample(lambda x, t: 0 * x, x, steps, BARS), x / np.sqrt(BARS[-1]))
+        assert np.allclose(
+            ddim_sample(lambda x, t: 0 * x, x, steps, BARS), x / np.sqrt(BARS[-1])
+        )
 
 
 def test_one_step_gives_the_mean_of_all_pictures():
     data = np.array([[4.0, 0.0], [0.0, 2.0], [-1.0, 1.0]])
-    x = ddim_sample(mod.best_predictor(data, BARS), np.random.default_rng(1).normal(size=(50, 2)), 1, BARS)
+    x = ddim_sample(
+        mod.best_predictor(data, BARS),
+        np.random.default_rng(1).normal(size=(50, 2)),
+        1,
+        BARS,
+    )
     assert np.allclose(x, data.mean(axis=0), atol=0.1)
 
 
@@ -57,7 +66,10 @@ def test_few_steps_end_on_the_pictures():
     noise = np.random.default_rng(2).normal(size=(200, 2))
     x = ddim_sample(mod.best_predictor(data, BARS), noise, 20, BARS)
     distance = np.linalg.norm(x[:, None] - data, axis=2)
-    assert distance.min(axis=1).max() < 1e-6 and (np.bincount(distance.argmin(axis=1)) > 20).all()
+    assert (
+        distance.min(axis=1).max() < 1e-6
+        and (np.bincount(distance.argmin(axis=1)) > 20).all()
+    )
 
 
 def test_the_spread_of_the_data_survives():

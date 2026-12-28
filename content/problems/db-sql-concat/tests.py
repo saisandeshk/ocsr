@@ -20,10 +20,14 @@ def test_no_label_is_lost(sql):
 
 
 def test_a_comma_inside_the_extra_stays(sql):
-    more = sql.with_data("INSERT INTO addresses VALUES (20, 'Main Street 7', 'Building B, door 3', 'Hamar');")
+    more = sql.with_data(
+        "INSERT INTO addresses VALUES (20, 'Main Street 7', 'Building B, door 3', 'Hamar');"
+    )
     assert more.rows[-1] == ("Main Street 7, Building B, door 3, Hamar",)
 
 
 def test_the_labels_come_in_the_order_of_the_numbers(sql):
-    more = sql.with_data("DELETE FROM addresses; INSERT INTO addresses VALUES (5, 'A 1', NULL, 'Z'), (2, 'B 2', 'x', 'Y'), (9, 'C 3', NULL, 'X');")
+    more = sql.with_data(
+        "DELETE FROM addresses; INSERT INTO addresses VALUES (5, 'A 1', NULL, 'Z'), (2, 'B 2', 'x', 'Y'), (9, 'C 3', NULL, 'X');"
+    )
     more.expect_rows([("B 2, x, Y",), ("A 1, Z",), ("C 3, X",)])

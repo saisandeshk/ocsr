@@ -2,9 +2,13 @@ import numpy as np
 
 
 def compute_output_logits(
-    hidden_states: np.ndarray, embedding_table: np.ndarray, tied: bool, output_weight: np.ndarray | None = None
+    hidden_states: np.ndarray,
+    embedding_table: np.ndarray,
+    tied: bool,
+    output_weight: np.ndarray | None = None,
 ) -> np.ndarray:
-    """A score for every word, (..., V), from vectors (..., d) and the table (V, d) that the model uses at its end."""
+    """A score for every word, (..., V), from vectors (..., d) and the table (V, d)
+    that the model uses at its end."""
     ...
 
 

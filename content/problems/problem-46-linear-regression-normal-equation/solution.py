@@ -11,11 +11,17 @@ def table(functions: list[Function], x: np.ndarray) -> np.ndarray:
 
 
 def fit(functions: list[Function], x: np.ndarray, y: np.ndarray) -> np.ndarray:
-    """The weights, (K,), for which the mixture of the K functions comes closest to y. x, y: (N,)."""
+    """The weights, (K,), for which the mixture of the K functions comes closest to y.
+
+    x, y: (N,).
+    """
     A = table(functions, x)
     return np.linalg.solve(A.T @ A, A.T @ y)
 
 
 def curve(functions: list[Function], w: np.ndarray, x: np.ndarray) -> np.ndarray:
-    """The mixture of the functions with the weights w, (K,), at each x, (M,). Returns (M,)."""
+    """The mixture of the functions with the weights w, (K,), at each x, (M,).
+
+    Returns (M,).
+    """
     return table(functions, x) @ w

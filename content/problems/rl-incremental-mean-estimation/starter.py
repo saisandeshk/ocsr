@@ -1,5 +1,6 @@
 def update_incremental_mean(estimate: float, count: int, reward: float) -> float:
-    """The mean of count + 1 values: the first count have the mean estimate, and the last one is reward."""
+    """The mean of count + 1 values: the first count have the mean estimate,
+    and the last one is reward."""
     ...
 
 

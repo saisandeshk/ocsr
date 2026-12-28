@@ -23,7 +23,10 @@ def test_each_map_is_pooled_by_itself():
     image = np.random.default_rng(0).normal(size=(3, 6, 6))
     out = avg_pool2d(image, 3)
     for c in range(3):
-        assert np.allclose(out[c], [[image[c, i : i + 3, j : j + 3].mean() for j in (0, 3)] for i in (0, 3)])
+        assert np.allclose(
+            out[c],
+            [[image[c, i : i + 3, j : j + 3].mean() for j in (0, 3)] for i in (0, 3)],
+        )
 
 
 def test_a_window_of_the_whole_map_gives_its_mean():
@@ -47,7 +50,10 @@ def test_the_way_back_fits_the_way_there():
     for k, s in ((2, None), (3, 2), (3, 1), (2, 3)):
         x = rng.normal(size=(2, 7, 8))
         g = rng.normal(size=avg_pool2d(x, k, s).shape)
-        assert np.isclose((avg_pool2d(x, k, s) * g).sum(), (x * avg_pool2d_backward(g, x.shape, k, s)).sum())
+        assert np.isclose(
+            (avg_pool2d(x, k, s) * g).sum(),
+            (x * avg_pool2d_backward(g, x.shape, k, s)).sum(),
+        )
 
 
 def test_the_image_stays_as_it_was():

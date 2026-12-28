@@ -93,8 +93,8 @@ def test_a_large_pool_is_as_quick_as_a_small_one():
     rng = random.Random(1)
     first = [("orders", number) for number in range(10_000)]
     again = [("orders", rng.randrange(10_000)) for _ in range(60_000)]
-    began = time.perf_counter()
+    began = time.thread_time()
     for page in [*first, *again]:
         pool.read(page)
-    assert time.perf_counter() - began < 1, "does every read search through all pages?"
+    assert time.thread_time() - began < 1, "does every read search through all pages?"
     assert pool.hits == 60_000

@@ -9,13 +9,19 @@ linear_backward = load_solution("dl-training-linear-backward").linear_backward
 
 
 def mse_loss_and_grad(pred: np.ndarray, target: np.ndarray) -> tuple[float, np.ndarray]:
-    """The mean squared error over all elements, and its gradient for pred. pred, target: the same shape."""
+    """The mean squared error over all elements, and its gradient for pred.
+
+    pred, target: the same shape.
+    """
     error = pred - target
     return float((error**2).mean()), 2 * error / error.size
 
 
 def train_one_epoch(
-    loader: Iterable[tuple[np.ndarray, np.ndarray]], weight: np.ndarray, bias: np.ndarray, lr: float
+    loader: Iterable[tuple[np.ndarray, np.ndarray]],
+    weight: np.ndarray,
+    bias: np.ndarray,
+    lr: float,
 ) -> tuple[np.ndarray, np.ndarray, float]:
     """One step of gradient descent for each batch.
 

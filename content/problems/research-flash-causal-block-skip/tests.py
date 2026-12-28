@@ -11,7 +11,11 @@ def by_looking(n, block_q, block_k):
     for q in range(0, n, block_q):
         row = ""
         for k in range(0, n, block_k):
-            seen = [j <= i for i in range(q, min(q + block_q, n)) for j in range(k, min(k + block_k, n))]
+            seen = [
+                j <= i
+                for i in range(q, min(q + block_q, n))
+                for j in range(k, min(k + block_k, n))
+            ]
             row += "#" if all(seen) else "+" if any(seen) else "."
             waste += seen.count(False) if any(seen) else 0
         rows.append(row)
@@ -60,7 +64,11 @@ def test_all_small_cases_against_every_single_score():
             for block_k in range(1, 8):
                 rows, waste = by_looking(n, block_q, block_k)
                 assert tile_map(n, block_q, block_k) == rows, (n, block_q, block_k)
-                assert wasted_scores(n, block_q, block_k) == waste, (n, block_q, block_k)
+                assert wasted_scores(n, block_q, block_k) == waste, (
+                    n,
+                    block_q,
+                    block_k,
+                )
 
 
 def test_a_long_text_wastes_little():

@@ -8,7 +8,9 @@ Value = load_solution("dl-core-graph-node").Value
 
 def is_in_order(order):
     place = {v: i for i, v in enumerate(order)}
-    return len(place) == len(order) and all(place[p] < place[v] for v in order for p in v._prev)
+    return len(place) == len(order) and all(
+        place[p] < place[v] for v in order for p in v._prev
+    )
 
 
 def test_a_value_alone():

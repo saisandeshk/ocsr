@@ -29,7 +29,9 @@ def test_everything_matches_and_nothing_is_refused():
 
 
 def test_without_any_hash_nothing_is_checked():
-    assert refused([("rich", []), ("torch>=2.4", [])], {}) == [] and refused([], {}) == []
+    assert (
+        refused([("rich", []), ("torch>=2.4", [])], {}) == [] and refused([], {}) == []
+    )
 
 
 def test_another_file_has_arrived():
@@ -43,7 +45,9 @@ def test_one_package_without_a_hash_is_refused():
 
 def test_a_range_is_refused_even_if_the_hash_matches():
     more = GOOD + [("tool>=2", ["sha256:44"]), ("my-tool.x", ["sha256:44"])]
-    assert refused(more, {**ARRIVED, "tool": "sha256:44", "my-tool.x": "sha256:44"}) == ["tool", "my-tool.x"]
+    assert refused(
+        more, {**ARRIVED, "tool": "sha256:44", "my-tool.x": "sha256:44"}
+    ) == ["tool", "my-tool.x"]
 
 
 def test_what_has_not_arrived_is_refused():

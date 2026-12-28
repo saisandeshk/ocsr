@@ -11,7 +11,10 @@ NONE = np.array([], dtype=int)
 
 
 def test_clicks_on_different_cells():
-    assert heat_map(np.array([0, 1]), np.array([2, 0]), (2, 3)).tolist() == [[0, 0, 1], [1, 0, 0]]
+    assert heat_map(np.array([0, 1]), np.array([2, 0]), (2, 3)).tolist() == [
+        [0, 0, 1],
+        [1, 0, 0],
+    ]
 
 
 def test_every_click_on_the_same_cell_counts():
@@ -21,7 +24,11 @@ def test_every_click_on_the_same_cell_counts():
 
 def test_the_shape_is_kept_where_nobody_clicked():
     got = heat_map(np.array([0]), np.array([0]), (3, 5))
-    assert got.shape == (3, 5) and got.sum() == 1 and not heat_map(NONE, NONE, (2, 4)).any()
+    assert (
+        got.shape == (3, 5)
+        and got.sum() == 1
+        and not heat_map(NONE, NONE, (2, 4)).any()
+    )
     assert heat_map(NONE, NONE, (2, 4)).shape == (2, 4)
 
 
@@ -30,7 +37,10 @@ def test_many_clicks_agree_with_a_dictionary():
     rows, columns = rng.integers(7, size=3000), rng.integers(11, size=3000)
     want = Counter(zip(rows.tolist(), columns.tolist()))
     got = heat_map(rows, columns, (7, 11))
-    assert all(got[r, c] == want[r, c] for r in range(7) for c in range(11)) and got.sum() == 3000
+    assert (
+        all(got[r, c] == want[r, c] for r in range(7) for c in range(11))
+        and got.sum() == 3000
+    )
 
 
 def test_the_best_game_and_not_the_last_one():

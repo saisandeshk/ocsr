@@ -13,7 +13,12 @@ def answers(stopper, losses):
 
 def test_before_the_first_epoch():
     stopper = EarlyStopping()
-    assert (stopper.best_loss, stopper.best_state, stopper.counter, stopper.should_stop) == (np.inf, None, 0, False)
+    assert (
+        stopper.best_loss,
+        stopper.best_state,
+        stopper.counter,
+        stopper.should_stop,
+    ) == (np.inf, None, 0, False)
 
 
 def test_a_falling_loss_never_stops():

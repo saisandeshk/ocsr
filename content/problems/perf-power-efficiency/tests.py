@@ -25,7 +25,8 @@ def test_waiting_for_the_memory_does_not_depend_on_the_clock():
 
 def test_the_lowest_clock_is_not_always_the_best():
     clocks = [1.0, 2.0, 4.0, 5.0, 6.0, 8.0, 10.0]
-    # 4 W of idling against 16 W times the third power: the lowest point is at half the clock.
+    # 4 W of idling against 16 W times the third power:
+    # the lowest point is at half the clock.
     assert best_clock(CHIP, 100.0, 0.0, clocks, limit=1000) == 5.0
 
 
@@ -41,7 +42,9 @@ def test_no_clock_is_fast_enough():
 
 def test_a_job_that_waits_wants_a_lower_clock():
     clocks = [2.0, 3.0, 4.0, 5.0, 6.0, 7.0]
-    assert best_clock(CHIP, 10.0, 30.0, clocks, limit=99) < best_clock(CHIP, 100.0, 0.0, clocks, limit=99)
+    assert best_clock(CHIP, 10.0, 30.0, clocks, limit=99) < best_clock(
+        CHIP, 100.0, 0.0, clocks, limit=99
+    )
 
 
 def test_equal_energy_is_decided_by_speed():

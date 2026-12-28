@@ -23,7 +23,9 @@ def test_the_only_positive_at_the_end():
 
 
 def test_the_top_counts_most():
-    assert downwards(1, 0, 0, 0, 1) > downwards(0, 1, 1, 0, 0) > downwards(0, 0, 0, 1, 1)
+    assert (
+        downwards(1, 0, 0, 0, 1) > downwards(0, 1, 1, 0, 0) > downwards(0, 0, 0, 1, 1)
+    )
 
 
 def test_equal_scores_come_at_the_same_moment():
@@ -35,11 +37,15 @@ def test_equal_scores_come_at_the_same_moment():
 
 def test_the_order_in_the_file_does_not_matter():
     s = np.array([0.5, 0.5, 0.5, 0.2])
-    assert average_precision(np.array([1, 0, 1, 0]), s) == average_precision(np.array([0, 1, 1, 0]), s)
+    assert average_precision(np.array([1, 0, 1, 0]), s) == average_precision(
+        np.array([0, 1, 1, 0]), s
+    )
 
 
 def test_one_score_for_all_gives_the_share_of_positives():
-    assert np.isclose(average_precision(np.array([1, 1, 0, 0, 0, 0, 0, 0]), np.zeros(8)), 0.25)
+    assert np.isclose(
+        average_precision(np.array([1, 1, 0, 0, 0, 0, 0, 0]), np.zeros(8)), 0.25
+    )
 
 
 def test_the_scores_need_not_be_sorted():

@@ -3,7 +3,11 @@ import numpy as np
 from _load import load_solution
 
 _module = load_solution(__file__)
-ssm_scan, combine, scan_by_doubling = _module.ssm_scan, _module.combine, _module.scan_by_doubling
+ssm_scan, combine, scan_by_doubling = (
+    _module.ssm_scan,
+    _module.combine,
+    _module.scan_by_doubling,
+)
 
 
 def _random(*shape, seed=0):
@@ -17,24 +21,34 @@ def test_states_by_hand():
 
 
 def test_a_number_for_each_word():
-    # 1 * 2 = 2, then 3 * 2 + 0 = 6, then 0 * 6 + 5 * 1 = 5: the last word wipes out the state.
-    assert np.allclose(ssm_scan([0.5, 3.0, 0.0], [1.0, 0.0, 5.0], [2.0, 9.0, 1.0]), [2, 6, 5])
+    # 1 * 2 = 2, then 3 * 2 + 0 = 6, then 0 * 6 + 5 * 1 = 5:
+    # the last word wipes out the state.
+    assert np.allclose(
+        ssm_scan([0.5, 3.0, 0.0], [1.0, 0.0, 5.0], [2.0, 9.0, 1.0]), [2, 6, 5]
+    )
 
 
 def test_two_steps_in_one():
     # h -> 2 h + 3, then h -> 5 h + 7. Together: 10 h + 22.
     assert combine((2.0, 3.0), (5.0, 7.0)) == (10, 22)
-    a, u = combine((np.array([2.0, 1.0]), np.array([3.0, 0.0])), (np.array([5.0, 1.0]), np.array([7.0, 4.0])))
+    a, u = combine(
+        (np.array([2.0, 1.0]), np.array([3.0, 0.0])),
+        (np.array([5.0, 1.0]), np.array([7.0, 4.0])),
+    )
     assert np.allclose(a, [10, 1]) and np.allclose(u, [22, 4])
 
 
 def test_the_grouping_does_not_matter():
     one, two, three = [(a, u) for a, u in zip(*_random(3))]
-    assert np.allclose(combine(combine(one, two), three), combine(one, combine(two, three)))
+    assert np.allclose(
+        combine(combine(one, two), three), combine(one, combine(two, three))
+    )
 
 
 def test_four_words_by_hand():
-    got = scan_by_doubling(np.array([1.0, 2.0, 3.0, 4.0]), np.array([1.0, 1.0, 1.0, 1.0]))
+    got = scan_by_doubling(
+        np.array([1.0, 2.0, 3.0, 4.0]), np.array([1.0, 1.0, 1.0, 1.0])
+    )
     # 1, then 2 * 1 + 1 = 3, then 3 * 3 + 1 = 10, then 4 * 10 + 1 = 41.
     assert np.allclose(got, [1, 3, 10, 41])
 

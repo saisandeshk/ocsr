@@ -7,14 +7,22 @@ InOrder = load_solution(__file__).InOrder
 
 def test_messages_in_order_go_through():
     line = InOrder(5)
-    assert [line.receive(i, c) for i, c in enumerate("abc")] == [["a"], ["b"], ["c"]] and line.missing() == []
+    assert [line.receive(i, c) for i, c in enumerate("abc")] == [
+        ["a"],
+        ["b"],
+        ["c"],
+    ] and line.missing() == []
 
 
 def test_one_message_can_release_many():
     line = InOrder(5)
     assert line.receive(2, "c") == line.receive(1, "b") == line.receive(4, "e") == []
     assert line.missing() == [0, 3] and line.receive(0, "a") == ["a", "b", "c"]
-    assert line.missing() == [3] and line.receive(3, "d") == ["d", "e"] and line.missing() == []
+    assert (
+        line.missing() == [3]
+        and line.receive(3, "d") == ["d", "e"]
+        and line.missing() == []
+    )
 
 
 def test_what_was_handled_is_thrown_away():
@@ -35,7 +43,11 @@ def test_without_room_a_message_is_forgotten():
     for n in (3, 5, 1):
         line.receive(n, n)
     assert line.missing() == [0, 1, 2, 4]
-    assert line.receive(0, 0) == [0] and line.receive(1, 1) == [1] and line.receive(2, 2) == [2, 3]
+    assert (
+        line.receive(0, 0) == [0]
+        and line.receive(1, 1) == [1]
+        and line.receive(2, 2) == [2, 3]
+    )
 
 
 def test_the_one_that_is_needed_always_gets_in():
@@ -43,7 +55,11 @@ def test_the_one_that_is_needed_always_gets_in():
     line.receive(1, "b")
     assert line.receive(0, "a") == ["a", "b"]
     empty = InOrder(0)
-    assert empty.receive(1, "b") == [] and empty.receive(0, "a") == ["a"] and empty.receive(1, "b") == ["b"]
+    assert (
+        empty.receive(1, "b") == []
+        and empty.receive(0, "a") == ["a"]
+        and empty.receive(1, "b") == ["b"]
+    )
 
 
 def test_a_known_message_takes_no_second_place():

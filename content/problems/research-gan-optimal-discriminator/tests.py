@@ -30,21 +30,32 @@ def test_where_nothing_occurs_the_judge_says_one_half():
 
 def test_the_value_by_hand():
     got = value(np.array([0.5, 0.25]), np.array([0.4, 0.6]), np.array([0.9, 0.1]))
-    want = 0.4 * math.log(0.5) + 0.6 * math.log(0.25) + 0.9 * math.log(0.5) + 0.1 * math.log(0.75)
+    want = (
+        0.4 * math.log(0.5)
+        + 0.6 * math.log(0.25)
+        + 0.9 * math.log(0.5)
+        + 0.1 * math.log(0.75)
+    )
     assert type(got) is float and math.isclose(got, want)
 
 
 def test_a_probability_of_zero_costs_nothing():
     with warnings.catch_warnings():
         warnings.simplefilter("error")
-        assert value(np.array([1.0, 0.0]), np.array([1.0, 0.0]), np.array([0.0, 1.0])) == 0.0
+        assert (
+            value(np.array([1.0, 0.0]), np.array([1.0, 0.0]), np.array([0.0, 1.0]))
+            == 0.0
+        )
 
 
 def test_certain_and_wrong_is_infinitely_bad():
     p, q = np.array([0.5, 0.5]), np.array([0.0, 1.0])
     with warnings.catch_warnings():
         warnings.simplefilter("error")
-        assert value(np.array([0.0, 0.5]), p, q) == -math.inf and value(np.array([0.5, 1.0]), p, q) == -math.inf
+        assert (
+            value(np.array([0.0, 0.5]), p, q) == -math.inf
+            and value(np.array([0.5, 1.0]), p, q) == -math.inf
+        )
 
 
 def test_no_other_judge_collects_more():
@@ -75,11 +86,14 @@ def test_from_zero_to_ln_two():
 def test_the_best_judge_collects_what_the_distance_says():
     for seed in range(5):
         p, q = random_pair(seed)
-        assert math.isclose(value(best_judge(p, q), p, q), 2 * jensen_shannon(p, q) - math.log(4))
+        assert math.isclose(
+            value(best_judge(p, q), p, q), 2 * jensen_shannon(p, q) - math.log(4)
+        )
 
 
 def test_a_tiny_probability_does_not_break_the_distance():
-    # The best judge is rounded to 1 at the first place, though forged pictures occur there.
+    # The best judge is rounded to 1 at the first place,
+    # though forged pictures occur there.
     p, q = np.array([1.0, 0.0]), np.array([1e-20, 1.0])
     with warnings.catch_warnings():
         warnings.simplefilter("error")

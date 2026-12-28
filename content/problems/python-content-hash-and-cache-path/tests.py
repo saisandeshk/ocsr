@@ -29,13 +29,19 @@ def test_the_same_content_is_stored_once(tmp_path):
     path = tmp_path / digest[:2] / digest[2:]
     path.chmod(0o444)
     before = path.stat().st_mtime_ns
-    assert store.put(b"abc") == digest and path.stat().st_mtime_ns == before and len(files(tmp_path)) == 1
+    assert (
+        store.put(b"abc") == digest
+        and path.stat().st_mtime_ns == before
+        and len(files(tmp_path)) == 1
+    )
 
 
 def test_the_folder_may_be_missing_at_first(tmp_path):
     store = Store(tmp_path / "deep" / "store")
     assert "0" * 64 not in store
-    assert store.get(store.put(b"x")) == b"x" and store.root == tmp_path / "deep" / "store"
+    assert (
+        store.get(store.put(b"x")) == b"x" and store.root == tmp_path / "deep" / "store"
+    )
 
 
 def test_a_second_store_sees_the_same_contents(tmp_path):

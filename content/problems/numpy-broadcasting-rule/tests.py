@@ -12,7 +12,10 @@ def test_a_row_becomes_many():
 
 
 def test_a_column_becomes_wide():
-    assert stretch(np.array([[10], [20]]), (2, 3)).tolist() == [[10, 10, 10], [20, 20, 20]]
+    assert stretch(np.array([[10], [20]]), (2, 3)).tolist() == [
+        [10, 10, 10],
+        [20, 20, 20],
+    ]
 
 
 def test_a_single_number_fills_everything():
@@ -34,11 +37,21 @@ def test_the_stretched_axes_have_a_stride_of_0():
 
 def test_a_shape_that_is_right_already():
     a = np.arange(6).reshape(2, 3)
-    assert np.array_equal(stretch(a, (2, 3)), a) and stretch(a, (2, 3)).strides == a.strides
+    assert (
+        np.array_equal(stretch(a, (2, 3)), a)
+        and stretch(a, (2, 3)).strides == a.strides
+    )
 
 
 def test_lengths_that_do_not_fit():
-    for shape, want in (((2,), (3,)), ((4,), (4, 3)), ((2, 3), (3, 3)), ((3,), (1,)), ((2, 1), (2,)), ((3,), ())):
+    for shape, want in (
+        ((2,), (3,)),
+        ((4,), (4, 3)),
+        ((2, 3), (3, 3)),
+        ((3,), (1,)),
+        ((2, 1), (2,)),
+        ((3,), ()),
+    ):
         with pytest.raises(ValueError):
             stretch(np.zeros(shape), want)
 

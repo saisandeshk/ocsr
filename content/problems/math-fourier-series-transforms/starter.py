@@ -7,5 +7,8 @@ def strength(signal: np.ndarray, turns: int) -> float:
 
 
 def notes(signal: np.ndarray, rate: float, count: int) -> list[float]:
-    """The frequencies of the strongest waves, in turns per second, from low to high. signal: (N,)."""
+    """The frequencies of the strongest waves, in turns per second, from low to high.
+
+    signal: (N,).
+    """
     ...

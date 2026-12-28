@@ -5,7 +5,8 @@ def suspicious(text: str, phrases: list[str]) -> list[str]:
 
 
 def risky(calls: list[str], tools: dict[str, set[str]]) -> list[tuple[int, int, int]]:
-    """The calls that could carry something private out on a stranger's order, and what made them risky."""
+    """The calls that could carry something private out on a stranger's order,
+    and what made them risky."""
     found, first = [], {}
     for i, name in enumerate(calls):
         if "sends" in tools[name] and "private" in first and "strangers" in first:

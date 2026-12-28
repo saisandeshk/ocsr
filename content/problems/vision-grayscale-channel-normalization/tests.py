@@ -3,12 +3,19 @@ import numpy as np
 from _load import load_solution
 
 mod = load_solution(__file__)
-to_grayscale, channel_stats, normalize_channels = mod.to_grayscale, mod.channel_stats, mod.normalize_channels
+to_grayscale, channel_stats, normalize_channels = (
+    mod.to_grayscale,
+    mod.channel_stats,
+    mod.normalize_channels,
+)
 
 
 def some_pictures(seed):
     rng = np.random.default_rng(seed)
-    return [rng.integers(0, 256, size=s, dtype=np.uint8) for s in ((4, 5, 3), (10, 2, 3), (1, 1, 3))]
+    return [
+        rng.integers(0, 256, size=s, dtype=np.uint8)
+        for s in ((4, 5, 3), (10, 2, 3), (1, 1, 3))
+    ]
 
 
 def test_the_brightness_of_pure_colors():
@@ -26,7 +33,9 @@ def test_the_numbers_of_all_pictures_together():
     pixels = np.concatenate([img.reshape(-1, 3) for img in images]).astype(float)
     mean, std = channel_stats(images)
     assert mean.shape == std.shape == (3,)
-    assert np.allclose(mean, pixels.mean(axis=0)) and np.allclose(std, pixels.std(axis=0))
+    assert np.allclose(mean, pixels.mean(axis=0)) and np.allclose(
+        std, pixels.std(axis=0)
+    )
 
 
 def test_large_pictures_count_more():
@@ -36,7 +45,9 @@ def test_large_pictures_count_more():
 
 
 def test_each_color_has_numbers_of_its_own():
-    img = np.stack([np.arange(6.0), 10 * np.arange(6.0), 5 - np.arange(6.0)], axis=-1).reshape(2, 3, 3)
+    img = np.stack(
+        [np.arange(6.0), 10 * np.arange(6.0), 5 - np.arange(6.0)], axis=-1
+    ).reshape(2, 3, 3)
     mean, std = channel_stats([img])
     assert np.allclose(mean, [2.5, 25, 2.5]) and np.allclose(std / std[0], [1, 10, 1])
 
@@ -49,12 +60,22 @@ def test_a_normalized_collection_has_mean_zero_and_spread_one():
 
 
 def test_a_dark_picture_stays_darker():
-    got = normalize_channels(np.zeros((2, 2, 3), np.uint8), np.array([100.0, 50, 10]), np.array([50.0, 10, 20]))
+    got = normalize_channels(
+        np.zeros((2, 2, 3), np.uint8),
+        np.array([100.0, 50, 10]),
+        np.array([50.0, 10, 20]),
+    )
     assert got.shape == (2, 2, 3) and np.allclose(got, [-2, -5, -0.5])
 
 
 def test_the_pictures_stay_as_they_were():
     images = some_pictures(2)
     before = [img.copy() for img in images]
-    channel_stats(images), to_grayscale(images[0]), normalize_channels(images[0], np.ones(3), np.ones(3))
-    assert all(np.array_equal(a, b) and a.dtype == np.uint8 for a, b in zip(images, before))
+    (
+        channel_stats(images),
+        to_grayscale(images[0]),
+        normalize_channels(images[0], np.ones(3), np.ones(3)),
+    )
+    assert all(
+        np.array_equal(a, b) and a.dtype == np.uint8 for a, b in zip(images, before)
+    )

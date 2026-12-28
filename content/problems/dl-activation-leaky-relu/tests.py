@@ -3,26 +3,38 @@ import numpy as np
 from _load import load_solution
 
 _module = load_solution(__file__)
-leaky_relu_forward, leaky_relu_backward = _module.leaky_relu_forward, _module.leaky_relu_backward
+leaky_relu_forward, leaky_relu_backward = (
+    _module.leaky_relu_forward,
+    _module.leaky_relu_backward,
+)
 
 
 def test_negative_inputs_are_scaled_down():
-    assert np.allclose(leaky_relu_forward(np.array([-3.0, -1.0, 0.0, 0.5, 3.0])), [-0.03, -0.01, 0, 0.5, 3])
+    assert np.allclose(
+        leaky_relu_forward(np.array([-3.0, -1.0, 0.0, 0.5, 3.0])),
+        [-0.03, -0.01, 0, 0.5, 3],
+    )
 
 
 def test_the_gradient_is_scaled_where_the_input_was_negative():
-    got = leaky_relu_backward(np.array([1.0, -2.0, 1.0, -2.0]), np.array([-3.0, -1.0, 0.5, 3.0]))
+    got = leaky_relu_backward(
+        np.array([1.0, -2.0, 1.0, -2.0]), np.array([-3.0, -1.0, 0.5, 3.0])
+    )
     assert np.allclose(got, [0.01, -0.02, 1, -2])
 
 
 def test_the_slope_can_be_chosen():
     x = np.array([-2.0, 2.0])
     assert np.allclose(leaky_relu_forward(x, negative_slope=0.2), [-0.4, 2])
-    assert np.allclose(leaky_relu_backward(np.array([5.0, 5.0]), x, negative_slope=0.2), [1, 5])
+    assert np.allclose(
+        leaky_relu_backward(np.array([5.0, 5.0]), x, negative_slope=0.2), [1, 5]
+    )
 
 
 def test_at_zero_the_slope_is_the_one_on_the_left():
-    assert np.allclose(leaky_relu_backward(np.array([1.0]), np.array([0.0]), negative_slope=0.2), [0.2])
+    assert np.allclose(
+        leaky_relu_backward(np.array([1.0]), np.array([0.0]), negative_slope=0.2), [0.2]
+    )
 
 
 def test_without_a_slope_it_is_a_relu():

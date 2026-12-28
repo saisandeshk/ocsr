@@ -2,7 +2,8 @@ import numpy as np
 
 
 def climb(X: np.ndarray, bandwidth: float, steps: int) -> np.ndarray:
-    """Where the walkers that start at the points of X, (N, D), are after so many steps, (N, D)."""
+    """Where the walkers that start at the points of X, (N, D),
+    are after so many steps, (N, D)."""
     ...
 
 

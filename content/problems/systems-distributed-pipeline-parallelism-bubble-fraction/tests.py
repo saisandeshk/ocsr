@@ -26,12 +26,15 @@ def test_it_agrees_with_a_pipeline_that_is_walked_through():
 
 def test_the_best_number_in_the_middle():
     # (m + 3) * (4 / m + 1)
-    assert [step_seconds(4, m, 4.0, 1.0) for m in (1, 2, 4, 8)] == pytest.approx([20.0, 15.0, 14.0, 16.5])
+    assert [step_seconds(4, m, 4.0, 1.0) for m in (1, 2, 4, 8)] == pytest.approx(
+        [20.0, 15.0, 14.0, 16.5]
+    )
     assert best_micro(4, 16, 4.0, 1.0) == 4
 
 
 def test_only_divisors_of_the_batch_are_possible():
-    # The root of 4 * 9 / 1 is 6, but 6 does not divide 40. 5 takes 25.2 seconds, and 8 takes 25.5.
+    # The root of 4 * 9 / 1 is 6, but 6 does not divide 40.
+    # 5 takes 25.2 seconds, and 8 takes 25.5.
     assert best_micro(5, 40, 9.0, 1.0) == 5
     assert best_micro(5, 7, 9.0, 1.0) == 7
 

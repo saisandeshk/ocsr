@@ -8,7 +8,11 @@ def cosine(a: list[float], b: list[float]) -> float:
 
 
 def memory_scores(
-    memories: list[dict], query: list[float], now: float, decay: float, weights: tuple[float, float, float]
+    memories: list[dict],
+    query: list[float],
+    now: float,
+    decay: float,
+    weights: tuple[float, float, float],
 ) -> list[float]:
     """Freshness, importance and similarity of each memory, weighted and added up."""
     w_recency, w_importance, w_similarity = weights
@@ -21,7 +25,12 @@ def memory_scores(
 
 
 def top_memories(
-    memories: list[dict], query: list[float], now: float, k: int, decay: float, weights: tuple[float, float, float]
+    memories: list[dict],
+    query: list[float],
+    now: float,
+    k: int,
+    decay: float,
+    weights: tuple[float, float, float],
 ) -> list[int]:
     """The indices of the k best memories, the best one first."""
     scores = memory_scores(memories, query, now, decay, weights)
@@ -29,7 +38,12 @@ def top_memories(
 
 
 def recall(
-    memories: list[dict], query: list[float], now: float, k: int, decay: float, weights: tuple[float, float, float]
+    memories: list[dict],
+    query: list[float],
+    now: float,
+    k: int,
+    decay: float,
+    weights: tuple[float, float, float],
 ) -> list[int]:
     """Like top_memories, and the chosen memories count as used now."""
     chosen = top_memories(memories, query, now, k, decay, weights)

@@ -30,12 +30,17 @@ def by_hand(W, n, m):
 
 def test_the_two_largest_of_four_stay_in_their_order():
     values, places = squeeze(np.array([[1.0, -9.0, 2.0, 7.0], [5.0, 4.0, 3.0, 2.0]]))
-    assert values.tolist() == [[[-9, 7]], [[5, 4]]] and places.tolist() == [[[1, 3]], [[0, 1]]]
+    assert values.tolist() == [[[-9, 7]], [[5, 4]]] and places.tolist() == [
+        [[1, 3]],
+        [[0, 1]],
+    ]
 
 
 def test_equal_weights_stay_from_the_front():
     values, places = squeeze(np.array([[2.0, -2.0, 2.0, 1.0, 0.0, 0.0, 0.0, 0.0]]))
-    assert places.tolist() == [[[0, 1], [0, 1]]] and values.tolist() == [[[2, -2], [0, 0]]]
+    assert places.tolist() == [[[0, 1], [0, 1]]] and values.tolist() == [
+        [[2, -2], [0, 0]]
+    ]
 
 
 def test_the_shapes_and_types_are_as_said():
@@ -56,7 +61,9 @@ def test_the_product_is_that_of_the_squeezed_matrix():
     rng = np.random.default_rng(1)
     for n, m in ((2, 4), (3, 8), (1, 2)):
         W, x = rng.normal(size=(7, 24)), rng.normal(size=24)
-        np.testing.assert_allclose(product(*squeeze(W, n, m), x, m), by_hand(W, n, m) @ x)
+        np.testing.assert_allclose(
+            product(*squeeze(W, n, m), x, m), by_hand(W, n, m) @ x
+        )
 
 
 def test_the_matrix_that_was_passed_in_stays():

@@ -8,7 +8,9 @@ kmeans_assign = load_solution("unsupervised-kmeans-assignment").kmeans_assign
 
 def test_each_center_moves_to_the_mean_of_its_points():
     points = np.array([[0.0], [6.0], [2.0], [10.0]])
-    got = kmeans_update_centroids(points, np.array([0, 1, 0, 1]), np.array([[5.0], [5.0]]))
+    got = kmeans_update_centroids(
+        points, np.array([0, 1, 0, 1]), np.array([[5.0], [5.0]])
+    )
     assert np.allclose(got, [[1.0], [8.0]])
 
 
@@ -20,12 +22,16 @@ def test_each_feature_has_a_mean_of_its_own():
 
 def test_a_center_without_points_stays():
     with np.errstate(all="raise"):
-        got = kmeans_update_centroids(np.array([[4.0]]), np.array([1]), np.array([[-1.0], [0.0], [99.0]]))
+        got = kmeans_update_centroids(
+            np.array([[4.0]]), np.array([1]), np.array([[-1.0], [0.0], [99.0]])
+        )
     assert np.allclose(got, [[-1.0], [4.0], [99.0]])
 
 
 def test_centers_of_whole_numbers():
-    got = kmeans_update_centroids(np.array([[1], [2]]), np.array([0, 0]), np.array([[7], [3]]))
+    got = kmeans_update_centroids(
+        np.array([[1], [2]]), np.array([0, 0]), np.array([[7], [3]])
+    )
     assert np.allclose(got, [[1.5], [3.0]])
 
 

@@ -8,7 +8,9 @@ solve_linear = load_solution(__file__).solve_linear
 
 def test_two_unknowns_by_hand():
     # x + 2y = 5, 3x + 4y = 11
-    assert np.allclose(solve_linear(np.array([[1.0, 2.0], [3.0, 4.0]]), np.array([5.0, 11.0])), [1, 2])
+    assert np.allclose(
+        solve_linear(np.array([[1.0, 2.0], [3.0, 4.0]]), np.array([5.0, 11.0])), [1, 2]
+    )
 
 
 def test_a_single_unknown():

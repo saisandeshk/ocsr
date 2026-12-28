@@ -18,7 +18,10 @@ class Pipeline:
         return self
 
     def predict(self, X: np.ndarray) -> np.ndarray:
-        """What the model says about new rows, after all steps. Nothing is learned. X: (M, D)."""
+        """What the model says about new rows, after all steps.
+
+        Nothing is learned. X: (M, D).
+        """
         for step in self.steps:
             X = step.transform(X)
         return self.model.predict(X)

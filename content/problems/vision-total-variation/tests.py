@@ -3,16 +3,24 @@ import numpy as np
 from _load import load_solution
 
 mod = load_solution(__file__)
-total_variation, tv_gradient, denoise = mod.total_variation, mod.tv_gradient, mod.denoise
+total_variation, tv_gradient, denoise = (
+    mod.total_variation,
+    mod.tv_gradient,
+    mod.denoise,
+)
 
 
 def test_all_neighbors_below_and_beside_count():
     x = np.array([[1.0, 4.0], [3.0, 3.0]])
-    assert total_variation(x) == (2 + 1) + (3 + 0) and isinstance(total_variation(x), float)
+    assert total_variation(x) == (2 + 1) + (3 + 0) and isinstance(
+        total_variation(x), float
+    )
 
 
 def test_an_even_picture_has_none():
-    assert total_variation(np.full((4, 5), 7.0)) == 0 and np.all(tv_gradient(np.full((4, 5), 7.0)) == 0)
+    assert total_variation(np.full((4, 5), 7.0)) == 0 and np.all(
+        tv_gradient(np.full((4, 5), 7.0)) == 0
+    )
 
 
 def test_a_step_and_a_ramp_cost_the_same():
@@ -25,7 +33,9 @@ def test_a_step_and_a_ramp_cost_the_same():
 def test_the_gradient_agrees_with_small_steps():
     x = np.random.default_rng(0).normal(size=(4, 5))
     for eps in (0.01, 0.5):
-        soft = lambda x: sum(np.sqrt(np.diff(x, axis=a) ** 2 + eps**2).sum() for a in (0, 1))
+        soft = lambda x: sum(
+            np.sqrt(np.diff(x, axis=a) ** 2 + eps**2).sum() for a in (0, 1)
+        )
         grad = tv_gradient(x, eps)
         for i in np.ndindex(x.shape):
             h = np.zeros_like(x)
@@ -36,7 +46,9 @@ def test_the_gradient_agrees_with_small_steps():
 def test_one_step_of_the_descent():
     noisy = np.array([[0.0, 1.0, 5.0]])
     got = denoise(noisy, 2.0, 1, 0.1)
-    assert np.allclose(got, noisy - 0.1 * 2 * tv_gradient(noisy)) and np.array_equal(denoise(noisy, 2.0, 0, 0.1), noisy)
+    assert np.allclose(got, noisy - 0.1 * 2 * tv_gradient(noisy)) and np.array_equal(
+        denoise(noisy, 2.0, 0, 0.1), noisy
+    )
 
 
 def test_the_picture_is_pulled_back_to_the_noisy_one():

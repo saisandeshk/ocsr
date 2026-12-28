@@ -8,13 +8,19 @@ trim = load_solution(__file__).trim
 
 
 def talk(*sizes):
-    """"s5 u3 a2 t9" as messages."""
+    """ "s5 u3 a2 t9" as messages."""
     role = {"s": "system", "u": "user", "a": "assistant", "t": "tool"}
-    return [{"role": role[x[0]], "text": x, "size": int(x[1:])} for x in " ".join(sizes).split()]
+    return [
+        {"role": role[x[0]], "text": x, "size": int(x[1:])}
+        for x in " ".join(sizes).split()
+    ]
 
 
 def short(messages):
-    return " ".join(("-" if x["text"] == "[removed]" else "") + x["role"][0] + str(x["size"]) for x in messages)
+    return " ".join(
+        ("-" if x["text"] == "[removed]" else "") + x["role"][0] + str(x["size"])
+        for x in messages
+    )
 
 
 def test_a_short_talk_stays():
@@ -23,7 +29,10 @@ def test_a_short_talk_stays():
 
 
 def test_old_tool_answers_are_emptied_first():
-    assert short(trim(talk("s5 u3 a2 t50 a4 u3 a2 t60"), 82, 1)) == "s5 u3 a2 -t3 a4 u3 a2 t60"
+    assert (
+        short(trim(talk("s5 u3 a2 t50 a4 u3 a2 t60"), 82, 1))
+        == "s5 u3 a2 -t3 a4 u3 a2 t60"
+    )
 
 
 def test_only_as_many_as_needed_are_emptied():
@@ -44,7 +53,9 @@ def test_whole_turns_go_and_the_oldest_first():
 
 
 def test_an_emptied_answer_stays_empty():
-    assert short(trim(talk("s5 u10 t50 a9 u20 t50 u1 t50"), 85, 1)) == "s5 u20 -t3 u1 t50"
+    assert (
+        short(trim(talk("s5 u10 t50 a9 u20 t50 u1 t50"), 85, 1)) == "s5 u20 -t3 u1 t50"
+    )
 
 
 def test_tiny_answers_are_left_alone():

@@ -3,7 +3,11 @@ import numpy as np
 from _load import load_solution
 
 mod = load_solution(__file__)
-gram_matrix, content_loss, style_loss = mod.gram_matrix, mod.content_loss, mod.style_loss
+gram_matrix, content_loss, style_loss = (
+    mod.gram_matrix,
+    mod.content_loss,
+    mod.style_loss,
+)
 
 
 def small_steps(f, x):

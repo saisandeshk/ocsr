@@ -4,7 +4,8 @@ NUMBER = re.compile(r"[+-]?\d+(\.\d+)?")
 
 
 def coerce(args: dict, schema: dict[str, str]) -> tuple[dict, list[str]]:
-    """The arguments with the types that the schema asks for, and what was changed for it."""
+    """The arguments with the types that the schema asks for,
+    and what was changed for it."""
     fixed, notes = {}, []
     for name, value in args.items():
         new = _read(value, schema[name]) if name in schema else value
@@ -21,9 +22,21 @@ def _read(value: object, kind: str) -> object | None:
     if kind == "list":
         return value if isinstance(value, list) else [value]
     if kind == "string":
-        return value if isinstance(value, str) else str(value) if type(value) is int else None
+        return (
+            value
+            if isinstance(value, str)
+            else str(value)
+            if type(value) is int
+            else None
+        )
     if kind == "boolean":
-        return {"true": True, "false": False}.get(value.lower()) if isinstance(value, str) else value if type(value) is bool else None
+        return (
+            {"true": True, "false": False}.get(value.lower())
+            if isinstance(value, str)
+            else value
+            if type(value) is bool
+            else None
+        )
     if isinstance(value, str) and (m := NUMBER.fullmatch(value.strip())):
         value = float(value) if m[1] else int(value)
     if type(value) is float and kind == "integer":

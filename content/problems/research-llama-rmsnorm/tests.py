@@ -26,13 +26,17 @@ def test_every_number_has_a_factor_of_its_own():
 
 def test_the_gradient_for_the_input_agrees_with_small_steps():
     grad_x, _ = backward(G, X, GAMMA)
-    np.testing.assert_allclose(grad_x, small_steps(lambda x: np.sum(G * forward(x, GAMMA)), X), atol=1e-7)
+    np.testing.assert_allclose(
+        grad_x, small_steps(lambda x: np.sum(G * forward(x, GAMMA)), X), atol=1e-7
+    )
 
 
 def test_the_gradient_for_the_factors_agrees_with_small_steps():
     _, grad_gamma = backward(G, X, GAMMA)
     assert grad_gamma.shape == (5,)
-    np.testing.assert_allclose(grad_gamma, small_steps(lambda g: np.sum(G * forward(X, g)), GAMMA), atol=1e-7)
+    np.testing.assert_allclose(
+        grad_gamma, small_steps(lambda g: np.sum(G * forward(X, g)), GAMMA), atol=1e-7
+    )
 
 
 def test_a_large_eps_is_part_of_the_derivative():

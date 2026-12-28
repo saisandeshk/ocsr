@@ -23,7 +23,9 @@ def test_only_the_nearest_have_weights_and_they_add_up_to_one():
     d = ((X[:, None] - X) ** 2).sum(axis=2)
     assert W.shape == (25, 25) and np.allclose(W.sum(axis=1), 1)
     for i in range(25):
-        assert set(np.flatnonzero(W[i])) == set(sorted(range(25), key=lambda j: d[i, j])[1:6])
+        assert set(np.flatnonzero(W[i])) == set(
+            sorted(range(25), key=lambda j: d[i, j])[1:6]
+        )
 
 
 def test_the_mix_is_the_best_one():
@@ -49,13 +51,19 @@ def test_moving_turning_and_enlarging_change_nothing():
     rng = np.random.default_rng(2)
     X = rng.normal(size=(20, 3))
     Q = np.linalg.qr(rng.normal(size=(3, 3)))[0]
-    assert np.allclose(lle_weights(X, 6), lle_weights(1000 * X @ Q + [5, -3, 100], 6), atol=1e-6)
+    assert np.allclose(
+        lle_weights(X, 6), lle_weights(1000 * X @ Q + [5, -3, 100], 6), atol=1e-6
+    )
 
 
 def test_the_map_has_columns_of_length_one_around_zero():
     X = np.random.default_rng(3).normal(size=(30, 4))
     Y = lle_embedding(lle_weights(X, 6), 3)
-    assert Y.shape == (30, 3) and np.allclose(Y.T @ Y, np.eye(3)) and np.allclose(Y.sum(axis=0), 0, atol=1e-6)
+    assert (
+        Y.shape == (30, 3)
+        and np.allclose(Y.T @ Y, np.eye(3))
+        and np.allclose(Y.sum(axis=0), 0, atol=1e-6)
+    )
 
 
 def test_the_eigenvectors_have_the_smallest_errors():
@@ -75,4 +83,6 @@ def test_a_bent_line_is_laid_out_in_its_order():
 def test_the_weights_agree_with_scikit_learn():
     module = pytest.importorskip("sklearn.manifold._locally_linear")
     X = np.random.default_rng(5).normal(size=(30, 3))
-    assert np.allclose(lle_weights(X, 7), module.barycenter_kneighbors_graph(X, 7).toarray())
+    assert np.allclose(
+        lle_weights(X, 7), module.barycenter_kneighbors_graph(X, 7).toarray()
+    )

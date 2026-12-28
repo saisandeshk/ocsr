@@ -5,7 +5,9 @@ from solution import chance_to_learn, choose_questions
 
 
 def test_two_answers_differ_in_two_of_four_cases():
-    np.testing.assert_allclose(chance_to_learn(np.array([0.5, 0.25]), 2), [0.5, 2 * 0.25 * 0.75])
+    np.testing.assert_allclose(
+        chance_to_learn(np.array([0.5, 0.25]), 2), [0.5, 2 * 0.25 * 0.75]
+    )
 
 
 def test_the_chance_agrees_with_all_possible_groups():
@@ -19,11 +21,15 @@ def test_the_chance_agrees_with_all_possible_groups():
 
 
 def test_what_is_certain_teaches_nothing():
-    np.testing.assert_allclose(chance_to_learn(np.array([0.0, 1.0]), 8), [0, 0], atol=1e-12)
+    np.testing.assert_allclose(
+        chance_to_learn(np.array([0.0, 1.0]), 8), [0, 0], atol=1e-12
+    )
 
 
 def test_a_single_answer_has_nothing_to_compare_with():
-    np.testing.assert_allclose(chance_to_learn(np.array([0.0, 0.2, 0.5, 1.0]), 1), 0, atol=1e-12)
+    np.testing.assert_allclose(
+        chance_to_learn(np.array([0.0, 0.2, 0.5, 1.0]), 1), 0, atol=1e-12
+    )
 
 
 def test_the_result_has_the_shape_of_the_input():

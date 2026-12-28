@@ -1,5 +1,8 @@
 def reciprocal_rank_fusion(rankings: list[list[str]], k: float = 60) -> list[str]:
-    """One list from many. Each one gives 1 / (k + rank) points to its documents, with ranks from 1."""
+    """One list from many.
+
+    Each one gives 1 / (k + rank) points to its documents, with ranks from 1.
+    """
     ...
 
 

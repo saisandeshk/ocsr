@@ -15,7 +15,9 @@ def test_the_use_between_two_readings(sql):
 
 
 def test_each_meter_begins_with_an_unknown(sql):
-    more = sql.with_data("INSERT INTO readings VALUES (20, 'M0', '2025-12-31', 7), (21, 'M9', '2026-05-31', 9);")
+    more = sql.with_data(
+        "INSERT INTO readings VALUES (20, 'M0', '2025-12-31', 7), (21, 'M9', '2026-05-31', 9);"
+    )
     assert [row[3] for row in more.rows if row[0] in ("M0", "M9")] == [None, None]
     assert sum(row[3] is None for row in more.rows) == 4
 

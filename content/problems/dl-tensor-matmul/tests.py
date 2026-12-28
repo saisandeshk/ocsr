@@ -32,11 +32,15 @@ def test_three_lengths_that_all_differ():
 
 
 def test_a_vector_on_the_right_is_a_column():
-    assert np.array_equal(matmul(np.array([[1, 2], [3, 4], [5, 6]]), np.array([1, 10])), [21, 43, 65])
+    assert np.array_equal(
+        matmul(np.array([[1, 2], [3, 4], [5, 6]]), np.array([1, 10])), [21, 43, 65]
+    )
 
 
 def test_a_vector_on_the_left_is_a_row():
-    assert np.array_equal(matmul(np.array([1, 10]), np.array([[1, 2, 3], [4, 5, 6]])), [41, 52, 63])
+    assert np.array_equal(
+        matmul(np.array([1, 10]), np.array([[1, 2, 3], [4, 5, 6]])), [41, 52, 63]
+    )
 
 
 def test_two_vectors_give_a_single_number():
@@ -63,7 +67,9 @@ def test_a_batch_with_a_vector():
     check((3,), (4, 3, 5), (4, 5))
 
 
-@pytest.mark.parametrize("a, b", [((2, 3), (2, 3)), ((3,), (4,)), ((2, 1), (3, 4)), ((2, 3), (1, 4))])
+@pytest.mark.parametrize(
+    "a, b", [((2, 3), (2, 3)), ((3,), (4,)), ((2, 1), (3, 4)), ((2, 3), (1, 4))]
+)
 def test_lengths_that_do_not_fit_are_refused(a, b):
     with pytest.raises(ValueError):
         matmul(np.ones(a), np.ones(b))
@@ -71,7 +77,18 @@ def test_lengths_that_do_not_fit_are_refused(a, b):
 
 def test_the_sum_is_written_out():
     nodes = list(ast.walk(ast.parse(Path(_module.__file__).read_text())))
-    ready = {"matmul", "dot", "einsum", "tensordot", "inner", "vdot", "vecdot", "matvec", "vecmat", "linalg"}
+    ready = {
+        "matmul",
+        "dot",
+        "einsum",
+        "tensordot",
+        "inner",
+        "vdot",
+        "vecdot",
+        "matvec",
+        "vecmat",
+        "linalg",
+    }
     used = {n.attr for n in nodes if isinstance(n, ast.Attribute)} & ready
     used |= {"@" for n in nodes if isinstance(n, ast.MatMult)}
     assert not used, f"write the sum yourself, without {' and '.join(sorted(used))}"

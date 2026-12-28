@@ -23,5 +23,6 @@ class Store:
 
     @contextmanager
     def transaction(self) -> Iterator[None]:
-        """`with store.transaction():` keeps all changes of the block, or none if an error leaves it."""
+        """`with store.transaction():` keeps all changes of the block,
+        or none if an error leaves it."""
         ...

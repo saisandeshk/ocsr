@@ -3,24 +3,35 @@ import numpy as np
 from _load import load_solution
 
 _module = load_solution(__file__)
-autoencoder_grads, train_autoencoder, row_errors = _module.autoencoder_grads, _module.train_autoencoder, _module.row_errors
+autoencoder_grads, train_autoencoder, row_errors = (
+    _module.autoencoder_grads,
+    _module.train_autoencoder,
+    _module.row_errors,
+)
 
 
 def machine(N=300, D=6, k=2, noise=0.05, seed=0):
     rng = np.random.default_rng(seed)
-    X = rng.normal(size=(N, k)) @ rng.normal(size=(k, D)) + noise * rng.normal(size=(N, D))
+    X = rng.normal(size=(N, k)) @ rng.normal(size=(k, D)) + noise * rng.normal(
+        size=(N, D)
+    )
     return X - X.mean(axis=0)
 
 
 def test_the_loss_of_one_row_by_hand():
     # The code is 1 * 1 + 2 * 1 = 3, the copy (3, 0), the errors 2 and -2.
-    loss, _, _ = autoencoder_grads(np.array([[1.0, 2.0]]), np.array([[1.0], [1.0]]), np.array([[1.0, 0.0]]))
+    loss, _, _ = autoencoder_grads(
+        np.array([[1.0, 2.0]]), np.array([[1.0], [1.0]]), np.array([[1.0, 0.0]])
+    )
     assert loss == 4 and type(loss) is float
 
 
 def test_the_gradients_agree_with_small_differences():
     rng = np.random.default_rng(1)
-    X, parts = rng.normal(size=(7, 4)), [rng.normal(size=(4, 3)), rng.normal(size=(3, 4))]
+    X, parts = (
+        rng.normal(size=(7, 4)),
+        [rng.normal(size=(4, 3)), rng.normal(size=(3, 4))],
+    )
     _, *grads = autoencoder_grads(X, *parts)
     for which in (0, 1):
         assert grads[which].shape == parts[which].shape
@@ -28,7 +39,9 @@ def test_the_gradients_agree_with_small_differences():
             up, down = ([p.copy() for p in parts] for _ in range(2))
             up[which][index] += 1e-6
             down[which][index] -= 1e-6
-            slope = (autoencoder_grads(X, *up)[0] - autoencoder_grads(X, *down)[0]) / 2e-6
+            slope = (
+                autoencoder_grads(X, *up)[0] - autoencoder_grads(X, *down)[0]
+            ) / 2e-6
             assert np.isclose(grads[which][index], slope, atol=1e-6)
 
 
@@ -36,7 +49,9 @@ def test_the_start_is_drawn_as_the_page_says():
     X = machine()
     W_e, W_d = train_autoencoder(X, 2, 0, 0.1, np.random.default_rng(3))
     rng = np.random.default_rng(3)
-    assert np.allclose(W_e, 0.1 * rng.normal(size=(6, 2))) and np.allclose(W_d, 0.1 * rng.normal(size=(2, 6)))
+    assert np.allclose(W_e, 0.1 * rng.normal(size=(6, 2))) and np.allclose(
+        W_d, 0.1 * rng.normal(size=(2, 6))
+    )
 
 
 def test_both_matrices_step_from_the_same_place():
@@ -53,7 +68,9 @@ def test_it_gets_as_close_as_the_best_plane():
     X = machine(noise=0.2)
     values = np.linalg.svd(X, compute_uv=False)
     for k in (1, 2):
-        loss, _, _ = autoencoder_grads(X, *train_autoencoder(X, k, 3000, 0.2, np.random.default_rng(5)))
+        loss, _, _ = autoencoder_grads(
+            X, *train_autoencoder(X, k, 3000, 0.2, np.random.default_rng(5))
+        )
         best = (values[k:] ** 2).sum() / X.size
         assert best - 1e-12 <= loss < 1.02 * best
 
@@ -69,7 +86,9 @@ def test_a_broken_sensor_stands_out():
     W_e, W_d = train_autoencoder(X, 2, 1500, 0.2, np.random.default_rng(7))
     healthy = row_errors(X, W_e, W_d)
     broken = X[:50].copy()
-    broken[:, 3] = X[50:100, 3]  # a value that is common by itself, and belongs to another moment
+    broken[:, 3] = X[
+        50:100, 3
+    ]  # a value that is common by itself, and belongs to another moment
     assert np.median(row_errors(broken, W_e, W_d)) > 5 * np.quantile(healthy, 0.99)
 
 

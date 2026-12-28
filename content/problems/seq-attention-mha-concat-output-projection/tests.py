@@ -10,12 +10,18 @@ split_heads, per_head = _split.split_heads, _split.multi_head_attention_per_head
 
 def _random(seed=0):
     rng = np.random.default_rng(seed)
-    return rng.normal(size=(2, 3, 12)), rng.normal(size=(2, 5, 12)), rng.normal(size=(2, 5, 12))
+    return (
+        rng.normal(size=(2, 3, 12)),
+        rng.normal(size=(2, 5, 12)),
+        rng.normal(size=(2, 5, 12)),
+    )
 
 
 def test_two_heads_side_by_side():
     x = np.array([[[[1, 2], [3, 4], [5, 6]], [[7, 8], [9, 10], [11, 12]]]])
-    assert np.array_equal(concat_heads(x), [[[1, 2, 7, 8], [3, 4, 9, 10], [5, 6, 11, 12]]])
+    assert np.array_equal(
+        concat_heads(x), [[[1, 2, 7, 8], [3, 4, 9, 10], [5, 6, 11, 12]]]
+    )
 
 
 def test_joining_undoes_the_cut():
@@ -35,7 +41,8 @@ def test_a_last_layer_that_changes_nothing():
 
 
 def test_the_last_layer_mixes_the_heads():
-    # The first output is number 0 of head 0 plus number 0 of head 1, and 10 more. All others are 0.
+    # The first output is number 0 of head 0 plus number 0 of head 1, and 10 more.
+    # All others are 0.
     q, k, v = _random(seed=1)
     weight_o, bias_o = np.zeros((12, 12)), np.zeros(12)
     weight_o[0, 0] = weight_o[0, 6] = 1

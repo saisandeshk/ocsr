@@ -25,7 +25,9 @@ def test_without_protection_it_is_plain_rounding():
 def test_a_protected_column_is_rounded_more_finely():
     W = np.array([[7.0, 0.3]])
     # Ten times 0.3 is 3, which is a step. Divided again, it comes back exactly.
-    assert np.allclose(rounded(W, np.array([1.0, 10.0])), [[7, 0.3]]) and np.allclose(rounded(W, np.ones(2)), [[7, 0]])
+    assert np.allclose(rounded(W, np.array([1.0, 10.0])), [[7, 0.3]]) and np.allclose(
+        rounded(W, np.ones(2)), [[7, 0]]
+    )
 
 
 def test_a_column_that_is_blown_up_costs_the_others():
@@ -49,7 +51,9 @@ def test_more_levels_bring_the_weights_back():
 def test_the_best_power_has_the_smallest_error():
     W, X = some()
     powers = [0, 0.1, 0.25, 0.5, 0.75, 1]
-    errors = [np.mean((X @ rounded(W, importance(X) ** p).T - X @ W.T) ** 2) for p in powers]
+    errors = [
+        np.mean((X @ rounded(W, importance(X) ** p).T - X @ W.T) ** 2) for p in powers
+    ]
     assert best_power(W, X, powers) == powers[int(np.argmin(errors))]
 
 

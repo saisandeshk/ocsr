@@ -2,7 +2,12 @@ import pytest
 from _load import load_solution
 
 _module = load_solution(__file__)
-Matrix, Dense, Diagonal, Product = _module.Matrix, _module.Dense, _module.Diagonal, _module.Product
+Matrix, Dense, Diagonal, Product = (
+    _module.Matrix,
+    _module.Dense,
+    _module.Diagonal,
+    _module.Product,
+)
 
 A = [[1, 2, 0], [3, 4, 5]]
 
@@ -19,7 +24,11 @@ def test_a_dense_matrix():
 
 def test_a_diagonal_matrix():
     d = Diagonal([2, 3])
-    assert d.shape == (2, 2) and full(d) == [[2, 0], [0, 3]] and d.times([10, 100]) == [20, 300]
+    assert (
+        d.shape == (2, 2)
+        and full(d) == [[2, 0], [0, 3]]
+        and d.times([10, 100]) == [20, 300]
+    )
 
 
 def test_a_product_of_two():
@@ -45,14 +54,22 @@ def test_times_says_the_same_as_the_entries():
 
 
 def test_a_place_that_does_not_exist_is_an_error_everywhere():
-    for m in (Dense([[1, 2], [3, 4]]), Diagonal([1, 2]), Product(Diagonal([1, 2]), Diagonal([1, 2]))):
+    for m in (
+        Dense([[1, 2], [3, 4]]),
+        Diagonal([1, 2]),
+        Product(Diagonal([1, 2]), Diagonal([1, 2])),
+    ):
         for i, j in ((2, 0), (0, 2), (-1, 0), (0, -1), (5, 5)):
             with pytest.raises(IndexError):
                 m.entry(i, j)
 
 
 def test_a_vector_of_the_wrong_length_is_an_error_everywhere():
-    for m in (Dense([[1, 2], [3, 4]]), Diagonal([1, 2]), Product(Diagonal([1, 2]), Diagonal([1, 2]))):
+    for m in (
+        Dense([[1, 2], [3, 4]]),
+        Diagonal([1, 2]),
+        Product(Diagonal([1, 2]), Diagonal([1, 2])),
+    ):
         for x in ([1], [1, 2, 3]):
             with pytest.raises(ValueError):
                 m.times(x)

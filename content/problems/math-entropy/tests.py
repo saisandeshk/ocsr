@@ -12,7 +12,11 @@ choices = _module.choices
 
 def test_a_fair_coin_has_one_bit():
     got = entropy(np.array([0.5, 0.5]))
-    assert np.isclose(got, 1) and isinstance(got, float) and np.isclose(choices(np.array([0.5, 0.5])), 2)
+    assert (
+        np.isclose(got, 1)
+        and isinstance(got, float)
+        and np.isclose(choices(np.array([0.5, 0.5])), 2)
+    )
 
 
 def test_equal_cases_count_as_what_they_are():
@@ -23,7 +27,9 @@ def test_equal_cases_count_as_what_they_are():
 
 def test_unequal_cases_by_hand():
     # Surprises of 1, 2, 3 and 3 bits.
-    assert np.isclose(entropy(np.array([0.5, 0.25, 0.125, 0.125])), 0.5 + 0.5 + 0.375 + 0.375)
+    assert np.isclose(
+        entropy(np.array([0.5, 0.25, 0.125, 0.125])), 0.5 + 0.5 + 0.375 + 0.375
+    )
 
 
 def test_cases_that_never_happen_change_nothing():
@@ -43,7 +49,9 @@ def test_another_base_is_another_unit():
     p = np.array([0.2, 0.5, 0.3])
     want = -(0.2 * math.log(0.2) + 0.5 * math.log(0.5) + 0.3 * math.log(0.3))
     assert np.isclose(entropy(p, base=np.e), want)
-    assert np.isclose(entropy(p, base=10), want / math.log(10)) and np.isclose(entropy(p), want / math.log(2))
+    assert np.isclose(entropy(p, base=10), want / math.log(10)) and np.isclose(
+        entropy(p), want / math.log(2)
+    )
 
 
 def test_independent_draws_add_up():

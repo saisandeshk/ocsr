@@ -33,23 +33,35 @@ def test_the_best_exam_of_each_student():
 
 def test_the_points_compared_with_the_others():
     got = relative(SMALL)
-    assert np.allclose(got[0], [[1, 0, -1], [2, 1, 0]]) and np.allclose(got.sum(axis=0), 0)
+    assert np.allclose(got[0], [[1, 0, -1], [2, 1, 0]]) and np.allclose(
+        got.sum(axis=0), 0
+    )
 
 
 def test_three_equal_lengths_hide_a_wrong_axis():
     rng = np.random.default_rng(0)
     points = rng.integers(0, 10, size=(4, 4, 4))
-    totals = [[sum(points[s, e, q] for q in range(4)) for e in range(4)] for s in range(4)]
+    totals = [
+        [sum(points[s, e, q] for q in range(4)) for e in range(4)] for s in range(4)
+    ]
     assert total_per_student(points).tolist() == [sum(t) for t in totals]
     assert best_exam(points).tolist() == [t.index(max(t)) for t in totals]
-    means = [[sum(points[s, e, q] for s in range(4)) / 4 for q in range(4)] for e in range(4)]
-    assert hardest_question(points) == min(((e, q) for e in range(4) for q in range(4)), key=lambda p: means[p[0]][p[1]])
+    means = [
+        [sum(points[s, e, q] for s in range(4)) / 4 for q in range(4)] for e in range(4)
+    ]
+    assert hardest_question(points) == min(
+        ((e, q) for e in range(4) for q in range(4)), key=lambda p: means[p[0]][p[1]]
+    )
     assert np.allclose(relative(points)[2], points[2] - np.array(means))
 
 
 def test_a_single_student():
     one = SMALL[:1]
-    assert total_per_student(one).tolist() == [17] and np.allclose(relative(one), 0) and best_exam(one).tolist() == [1]
+    assert (
+        total_per_student(one).tolist() == [17]
+        and np.allclose(relative(one), 0)
+        and best_exam(one).tolist() == [1]
+    )
 
 
 def test_the_points_are_left_as_they_were():

@@ -12,11 +12,14 @@ def start(shape: tuple[int, int], eps: float = 1e-4) -> State:
     ...
 
 
-def shampoo_step(W: np.ndarray, G: np.ndarray, state: State, lr: float) -> tuple[np.ndarray, State]:
+def shampoo_step(
+    W: np.ndarray, G: np.ndarray, state: State, lr: float
+) -> tuple[np.ndarray, State]:
     """The weights (m, n) after one step with the gradient G, and the new state."""
     ...
 
 
 def lopsided(G: np.ndarray, state: State) -> tuple[float, float]:
-    """The largest singular value divided by the smallest, for the gradient and for the corrected gradient."""
+    """The largest singular value divided by the smallest,
+    for the gradient and for the corrected gradient."""
     ...

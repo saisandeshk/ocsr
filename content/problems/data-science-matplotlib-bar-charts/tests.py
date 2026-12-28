@@ -23,7 +23,11 @@ def names(ax):
 
 def test_the_largest_stands_at_the_top(ax):
     bars(ax, {"a": 5, "b": 9, "c": 1})
-    assert names(ax) == ["c", "a", "b"] and [p.get_width() for p in ax.patches] == [1, 5, 9]
+    assert names(ax) == ["c", "a", "b"] and [p.get_width() for p in ax.patches] == [
+        1,
+        5,
+        9,
+    ]
 
 
 def test_equal_values_keep_their_order_from_the_top(ax):
@@ -33,7 +37,11 @@ def test_equal_values_keep_their_order_from_the_top(ax):
 
 def test_bars_begin_at_zero(ax):
     bars(ax, {"a": 96.8, "b": 98.1})
-    assert all(p.get_x() == 0 for p in ax.patches) and ax.get_xlim()[0] <= 0 and ax.get_xlim()[1] >= 98.1
+    assert (
+        all(p.get_x() == 0 for p in ax.patches)
+        and ax.get_xlim()[0] <= 0
+        and ax.get_xlim()[1] >= 98.1
+    )
 
 
 def test_negative_values_go_to_the_left(ax):

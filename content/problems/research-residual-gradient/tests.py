@@ -17,13 +17,18 @@ def test_one_block_by_hand():
 def test_blocks_come_in_their_order():
     a, b = rng.normal(size=(2, 3, 3))
     x = rng.normal(size=3)
-    assert abs(sizes(x, np.array([a, b]), 1.0)[-1] - sizes(x, np.array([b, a]), 1.0)[-1]) > 1e-6
+    assert (
+        abs(sizes(x, np.array([a, b]), 1.0)[-1] - sizes(x, np.array([b, a]), 1.0)[-1])
+        > 1e-6
+    )
 
 
 def test_the_matrix_stands_on_the_left_of_the_vector():
     W = np.array([[[0.0, 1.0], [0.0, 0.0]]])
     # The second number goes to the first place
-    np.testing.assert_allclose(sizes(np.array([0.0, 2.0]), W, 1.0)[1], np.sqrt((2 + 4) / 2))
+    np.testing.assert_allclose(
+        sizes(np.array([0.0, 2.0]), W, 1.0)[1], np.sqrt((2 + 4) / 2)
+    )
 
 
 def test_a_scale_of_zero_leaves_the_vector_alone():
@@ -50,7 +55,9 @@ def test_real_networks_come_close_to_it():
 def test_the_scale_gives_the_growth_that_was_asked_for():
     assert scale_for(100, 2**0.5) == pytest.approx(0.1)
     for blocks, growth in ((1, 3.0), (12, 1.1), (48, 2.0)):
-        assert expected_sizes(blocks, scale_for(blocks, growth))[-1] == pytest.approx(growth)
+        assert expected_sizes(blocks, scale_for(blocks, growth))[-1] == pytest.approx(
+            growth
+        )
 
 
 def test_the_vector_is_not_changed():

@@ -14,9 +14,13 @@ def whole(grid: Grid) -> np.ndarray:
 
 
 def grid_product(A: Grid, B: Grid) -> Grid:
-    """The tiles of the product, computed in rounds with what send_row and send_column bring."""
+    """The tiles of the product, computed in rounds with what send_row
+    and send_column bring."""
     q = len(A)
-    C = [[np.zeros((A[i][0].shape[0], B[0][j].shape[1])) for j in range(q)] for i in range(q)]
+    C = [
+        [np.zeros((A[i][0].shape[0], B[0][j].shape[1])) for j in range(q)]
+        for i in range(q)
+    ]
     for k in range(q):
         from_row, from_column = send_row(A, k), send_column(B, k)
         for i in range(q):
@@ -26,7 +30,8 @@ def grid_product(A: Grid, B: Grid) -> Grid:
 
 
 def received(m: int, n: int, p: int, q: int) -> int:
-    """How many numbers a card receives from others for a product (m, n) @ (n, p) on q * q cards."""
+    """How many numbers a card receives from others for a product (m, n) @ (n, p)
+    on q * q cards."""
     return (q - 1) * ((m // q) * (n // q) + (n // q) * (p // q))
 
 

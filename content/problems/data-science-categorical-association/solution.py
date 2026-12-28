@@ -2,7 +2,10 @@ import numpy as np
 
 
 def count_pairs(a: np.ndarray, b: np.ndarray) -> np.ndarray:
-    """How often each pair of values occurs. Rows: the sorted values of a. Columns: those of b. a, b: (N,)."""
+    """How often each pair of values occurs.
+
+    Rows: the sorted values of a. Columns: those of b. a, b: (N,).
+    """
     (rows, i), (columns, j) = (np.unique(x, return_inverse=True) for x in (a, b))
     table = np.zeros((len(rows), len(columns)), dtype=int)
     np.add.at(table, (i, j), 1)
@@ -10,7 +13,8 @@ def count_pairs(a: np.ndarray, b: np.ndarray) -> np.ndarray:
 
 
 def cramers_v(a: np.ndarray, b: np.ndarray) -> float:
-    """From 0, if the columns are independent, to 1, if one of them gives the other away."""
+    """From 0, if the columns are independent, to 1,
+    if one of them gives the other away."""
     seen = count_pairs(a, b)
     if min(seen.shape) == 1:
         return 0.0

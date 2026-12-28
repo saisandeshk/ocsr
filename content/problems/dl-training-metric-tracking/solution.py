@@ -18,9 +18,13 @@ class MetricTracker:
         return list(self.history.get(name, []))
 
     def moving_average(self, name: str, window: int) -> list[float]:
-        """For each value, the mean of the last window values up to it, or of as many as there are."""
+        """For each value, the mean of the last window values up to it,
+        or of as many as there are."""
         values = self.get_history(name)
-        return [float(np.mean(values[max(0, end - window) : end])) for end in range(1, len(values) + 1)]
+        return [
+            float(np.mean(values[max(0, end - window) : end]))
+            for end in range(1, len(values) + 1)
+        ]
 
     def best(self, name: str, mode: str = "min") -> float | None:
         """The smallest value, or the largest with mode="max". None if there is none."""

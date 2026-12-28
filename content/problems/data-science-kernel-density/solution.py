@@ -2,7 +2,8 @@ import numpy as np
 
 
 def density(x: np.ndarray, grid: np.ndarray, h: float) -> np.ndarray:
-    """The mean of bells of width h on the values x, (N,), at the places of the grid, (G,). Returns (G,)."""
+    """The mean of bells of width h on the values x, (N,),
+    at the places of the grid, (G,). Returns (G,)."""
     z = (grid[:, None] - x) / h
     return np.exp(-(z**2) / 2).mean(axis=1) / (h * np.sqrt(2 * np.pi))
 
@@ -14,6 +15,7 @@ def bandwidth(x: np.ndarray) -> float:
 
 
 def hills(grid: np.ndarray, f: np.ndarray) -> np.ndarray:
-    """The places of the grid, (G,), at which the curve f, (G,), is higher than on both sides."""
+    """The places of the grid, (G,), at which the curve f, (G,),
+    is higher than on both sides."""
     top = (f[1:-1] > f[:-2]) & (f[1:-1] > f[2:])
     return grid[1:-1][top]

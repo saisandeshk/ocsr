@@ -32,13 +32,19 @@ def test_the_gradient_is_the_measured_slope():
     grad_output = np.random.default_rng(1).normal(size=(4, 5))
     h = 1e-5
     slope = (tanh_forward(x + h) - tanh_forward(x - h)) / (2 * h)
-    assert np.allclose(tanh_backward(grad_output, tanh_forward(x)), grad_output * slope, atol=1e-8)
+    assert np.allclose(
+        tanh_backward(grad_output, tanh_forward(x)), grad_output * slope, atol=1e-8
+    )
 
 
 def test_large_inputs_do_not_overflow():
     with np.errstate(over="raise", invalid="raise"):
-        assert np.allclose(tanh_forward(np.array([-1000.0, -30.0, 30.0, 1000.0])), [-1, -1, 1, 1])
-        assert np.allclose(tanh_forward(np.array([-100, 100], dtype=np.float32)), [-1, 1])
+        assert np.allclose(
+            tanh_forward(np.array([-1000.0, -30.0, 30.0, 1000.0])), [-1, -1, 1, 1]
+        )
+        assert np.allclose(
+            tanh_forward(np.array([-100, 100], dtype=np.float32)), [-1, 1]
+        )
 
 
 def test_tiny_inputs_keep_their_digits():
@@ -60,5 +66,9 @@ def test_the_arrays_stay_as_they_were():
 
 def test_it_is_written_with_exponentials():
     nodes = ast.walk(ast.parse(Path(_module.__file__).read_text()))
-    used = {n.attr for n in nodes if isinstance(n, ast.Attribute)} & {"tanh", "sinh", "cosh"}
+    used = {n.attr for n in nodes if isinstance(n, ast.Attribute)} & {
+        "tanh",
+        "sinh",
+        "cosh",
+    }
     assert not used, f"write it without {' and '.join(sorted(used))}"

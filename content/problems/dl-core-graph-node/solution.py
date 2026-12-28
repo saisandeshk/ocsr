@@ -2,7 +2,8 @@ import math
 
 
 class Value:
-    """A number, the values it was made from, and how it hands its gradient on to them."""
+    """A number, the values it was made from, and how it hands
+    its gradient on to them."""
 
     def __init__(self, data: float, _children: tuple = ()):
         self.data = data

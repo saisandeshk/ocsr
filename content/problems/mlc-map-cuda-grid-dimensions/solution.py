@@ -11,6 +11,10 @@ def idle_threads(shape: tuple[int, ...], block: tuple[int, ...]) -> int:
     return math.prod(grid_for(shape, block)) * math.prod(block) - math.prod(shape)
 
 
-def owner(index: tuple[int, ...], block: tuple[int, ...]) -> tuple[tuple[int, ...], tuple[int, ...]]:
+def owner(
+    index: tuple[int, ...], block: tuple[int, ...]
+) -> tuple[tuple[int, ...], tuple[int, ...]]:
     """Which block, and which thread in it, takes the element at index."""
-    return tuple(i // b for i, b in zip(index, block)), tuple(i % b for i, b in zip(index, block))
+    return tuple(i // b for i, b in zip(index, block)), tuple(
+        i % b for i, b in zip(index, block)
+    )

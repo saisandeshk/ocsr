@@ -2,10 +2,16 @@ import numpy as np
 
 
 def class_vectors(prompts: list[np.ndarray]) -> np.ndarray:
-    """One direction of length 1 for each class, (K, D), from the vectors of its sentences, each (M_k, D)."""
+    """One direction of length 1 for each class, (K, D),
+    from the vectors of its sentences, each (M_k, D)."""
     ...
 
 
-def classify(images: np.ndarray, classes: np.ndarray, scale: float = 100.0) -> np.ndarray:
-    """The probability of each class for each picture, (N, K). images: (N, D). classes: (K, D)."""
+def classify(
+    images: np.ndarray, classes: np.ndarray, scale: float = 100.0
+) -> np.ndarray:
+    """The probability of each class for each picture, (N, K).
+
+    images: (N, D). classes: (K, D).
+    """
     ...

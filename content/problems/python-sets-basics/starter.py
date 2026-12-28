@@ -13,5 +13,6 @@ def unique(items: Iterable[Hashable]) -> list[Hashable]:
 
 
 def vocabulary(words: Iterable[str], size: int) -> dict[str, int]:
-    """A number from 0 on for each of the `size` most frequent words, equally frequent ones in alphabetical order."""
+    """A number from 0 on for each of the `size` most frequent words,
+    equally frequent ones in alphabetical order."""
     ...

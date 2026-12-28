@@ -39,7 +39,9 @@ def test_the_data_points_do_not_move_along():
 
 def test_every_step_leads_uphill():
     X = np.random.default_rng(1).normal(size=(30, 3))
-    heights = np.array([[height(z, X, 0.8) for z in climb(X, 0.8, s)] for s in range(6)])
+    heights = np.array(
+        [[height(z, X, 0.8) for z in climb(X, 0.8, s)] for s in range(6)]
+    )
     assert (np.diff(heights, axis=0) >= -1e-12).all()
 
 
@@ -50,7 +52,9 @@ def test_two_heaps_have_two_summits():
 
 
 def test_the_bandwidth_decides_how_many_groups_there_are():
-    X = np.random.default_rng(2).normal(size=(40, 2)) + np.repeat([[0, 0], [7, 0]], 20, axis=0)
+    X = np.random.default_rng(2).normal(size=(40, 2)) + np.repeat(
+        [[0, 0], [7, 0]], 20, axis=0
+    )
     counts = [mean_shift(X, h).max() + 1 for h in (0.05, 1.2, 20.0)]
     assert counts[0] > 30 and counts[1:] == [2, 1]
 
@@ -65,7 +69,11 @@ def test_walkers_half_a_bandwidth_apart_found_their_own_groups():
     X = np.array([[0.0], [0.9], [0.4], [1.0]])
     assert mean_shift(X, 2.0, steps=0).tolist() == [0, 0, 0, 1]
     # 0.4 is near both founders, 0 and 0.7. The older one gets it.
-    assert mean_shift(np.array([[0.0], [0.7], [0.4]]), 1.0, steps=0).tolist() == [0, 1, 0]
+    assert mean_shift(np.array([[0.0], [0.7], [0.4]]), 1.0, steps=0).tolist() == [
+        0,
+        1,
+        0,
+    ]
 
 
 def test_a_bandwidth_of_zero_is_refused():

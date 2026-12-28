@@ -37,7 +37,9 @@ def test_every_pass_is_done_once_and_in_order():
             for done in got:
                 assert [i for kind, i in done if kind == "F"] == list(range(micro))
                 assert [i for kind, i in done if kind == "B"] == list(range(micro))
-                assert all(done.index(("F", i)) < done.index(("B", i)) for i in range(micro))
+                assert all(
+                    done.index(("F", i)) < done.index(("B", i)) for i in range(micro)
+                )
 
 
 def test_a_stage_keeps_as_many_as_there_are_stages_to_the_end():

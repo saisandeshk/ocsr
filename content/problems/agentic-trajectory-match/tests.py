@@ -43,8 +43,14 @@ def test_every_pattern_needs_a_call_of_its_own():
 def test_it_is_the_largest_number_possible():
     rng = random.Random(0)
     for _ in range(60):
-        calls = [call(rng.choice("abc"), n=rng.randint(0, 1)) for _ in range(rng.randint(0, 7))]
-        required = [call(rng.choice("abc"), **rng.choice([{}, {"n": 0}])) for _ in range(rng.randint(0, 5))]
+        calls = [
+            call(rng.choice("abc"), n=rng.randint(0, 1))
+            for _ in range(rng.randint(0, 7))
+        ]
+        required = [
+            call(rng.choice("abc"), **rng.choice([{}, {"n": 0}]))
+            for _ in range(rng.randint(0, 5))
+        ]
         possible = [
             k
             for k in range(len(required) + 1)
@@ -56,7 +62,14 @@ def test_it_is_the_largest_number_possible():
 
 
 def test_the_review_finds_forbidden_calls_and_repeats():
-    calls = [call("a", n=1), call("rm", path="/"), call("a", n=1), call("a", n=2), call("rm", path="/tmp"), call("a", n=1)]
+    calls = [
+        call("a", n=1),
+        call("rm", path="/"),
+        call("a", n=1),
+        call("a", n=2),
+        call("rm", path="/tmp"),
+        call("a", n=1),
+    ]
     got = review(calls, [call("a"), call("b")], [call("rm"), call("a", n=2)])
     assert got == {"met": 0.5, "broken": [1, 3, 4], "repeats": 2}
 

@@ -46,13 +46,19 @@ def test_at_zero_the_slope_is_the_one_on_the_left():
 
 def test_both_gradients_are_the_measured_slopes():
     rng = np.random.default_rng(0)
-    x, grad_output, alpha = rng.normal(size=(4, 5, 3)), rng.normal(size=(4, 5, 3)), rng.normal(size=3)
+    x, grad_output, alpha = (
+        rng.normal(size=(4, 5, 3)),
+        rng.normal(size=(4, 5, 3)),
+        rng.normal(size=3),
+    )
     grad_x, grad_alpha = prelu_backward(grad_output, x, alpha)
     h = 1e-6  # far smaller than any of these inputs, so no step crosses 0
     slope = (prelu(x + h, alpha) - prelu(x - h, alpha)) / (2 * h)
     assert np.allclose(grad_x, grad_output * slope)
     loss = lambda alpha: (grad_output * prelu(x, alpha)).sum()
-    want = [(loss(alpha + h * one) - loss(alpha - h * one)) / (2 * h) for one in np.eye(3)]
+    want = [
+        (loss(alpha + h * one) - loss(alpha - h * one)) / (2 * h) for one in np.eye(3)
+    ]
     assert np.shape(grad_alpha) == (3,)
     assert np.allclose(grad_alpha, want)
 
@@ -68,7 +74,11 @@ def test_the_slope_can_be_learned():
 
 
 def test_the_arrays_stay_as_they_were():
-    x, alpha, grad_output = np.array([[-1.0, 1.0]]), np.array([0.1, 0.2]), np.array([[2.0, 3.0]])
+    x, alpha, grad_output = (
+        np.array([[-1.0, 1.0]]),
+        np.array([0.1, 0.2]),
+        np.array([[2.0, 3.0]]),
+    )
     prelu(x, alpha)
     prelu_backward(grad_output, x, alpha)
     assert np.array_equal(x, [[-1, 1]])

@@ -11,9 +11,12 @@ def attainable(intensity: float, peak_flops: float, bandwidth: float) -> float:
 def layer_times(
     layers: list[tuple[str, float, float]], peak_flops: float, bandwidth: float
 ) -> list[tuple[str, str, float]]:
-    """For each (name, flops, bytes) the name, what limits it, and the seconds it takes."""
+    """For each (name, flops, bytes) the name, what limits it,
+    and the seconds it takes."""
     times = []
     for name, flops, size in layers:
         compute, memory = flops / peak_flops, size / bandwidth
-        times.append((name, "compute" if compute >= memory else "memory", max(compute, memory)))
+        times.append(
+            (name, "compute" if compute >= memory else "memory", max(compute, memory))
+        )
     return times

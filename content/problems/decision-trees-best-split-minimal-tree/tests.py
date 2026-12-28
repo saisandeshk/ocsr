@@ -45,12 +45,21 @@ def test_no_question_gains_anything():
 
 def test_a_leaf_says_the_most_frequent_label():
     X = np.array([[1.0], [2.0], [3.0], [4.0], [5.0]])
-    assert build_tree(X, np.array([7, 2, 7, 2, 7]), max_depth=0) == {"leaf": True, "prediction": 7}
-    assert build_tree(X[:4], np.array([7, 2, 7, 2]), max_depth=0) == {"leaf": True, "prediction": 2}
+    assert build_tree(X, np.array([7, 2, 7, 2, 7]), max_depth=0) == {
+        "leaf": True,
+        "prediction": 7,
+    }
+    assert build_tree(X[:4], np.array([7, 2, 7, 2]), max_depth=0) == {
+        "leaf": True,
+        "prediction": 2,
+    }
 
 
 def test_a_pure_group_is_a_leaf_at_once():
-    assert build_tree(np.array([[1.0], [2.0]]), np.array([3, 3]), max_depth=5) == {"leaf": True, "prediction": 3}
+    assert build_tree(np.array([[1.0], [2.0]]), np.array([3, 3]), max_depth=5) == {
+        "leaf": True,
+        "prediction": 3,
+    }
 
 
 def test_two_questions_for_a_corner():

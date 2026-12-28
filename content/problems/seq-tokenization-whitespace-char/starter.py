@@ -12,5 +12,6 @@ def char_tokenize(text: str) -> list[str]:
 
 
 def word_tokenize(text: str) -> list[str]:
-    """Runs of letters, of digits and of other signs, each with one blank in front if there is one. Nothing is lost."""
+    """Runs of letters, of digits and of other signs,
+    each with one blank in front if there is one. Nothing is lost."""
     ...

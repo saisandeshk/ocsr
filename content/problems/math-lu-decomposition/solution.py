@@ -2,7 +2,8 @@ import numpy as np
 
 
 def lu_decompose(A: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-    """L with ones on its diagonal and zeros above it, and U with zeros below it, so that L U = A. All (N, N)."""
+    """L with ones on its diagonal and zeros above it, and U with zeros below it,
+    so that L U = A. All (N, N)."""
     n = len(A)
     L, U = np.eye(n), A.astype(float)
     for k in range(n):

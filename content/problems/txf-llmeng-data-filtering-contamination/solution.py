@@ -16,13 +16,18 @@ def faults(page: str) -> list[str]:
         share = lambda things, test: sum(map(test, things)) / len(things)
         found["word length"] = not 3 <= share(words, len) <= 10
         found["symbols"] = share(words, lambda w: any(c.isalpha() for c in w)) < 0.8
-        found["cut lines"] = share(lines, lambda line: line.endswith(("...", "…"))) > 0.3
-        found["lists"] = share(lines, lambda line: line.startswith(("-", "*", "•"))) > 0.9
+        found["cut lines"] = (
+            share(lines, lambda line: line.endswith(("...", "…"))) > 0.3
+        )
+        found["lists"] = (
+            share(lines, lambda line: line.startswith(("-", "*", "•"))) > 0.9
+        )
     return [name for name in FAULTS if found.get(name)]
 
 
 def clean(pages: Iterable[str]) -> tuple[list[str], dict[str, int]]:
-    """The pages without a fault, and for each fault the number of pages that have only this one."""
+    """The pages without a fault, and for each fault the number of pages that have
+    only this one."""
     kept, alone = [], dict.fromkeys(FAULTS, 0)
     for page in pages:
         found = faults(page)

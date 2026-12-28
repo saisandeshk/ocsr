@@ -2,7 +2,8 @@ from itertools import combinations
 
 
 def candidates(frequent: list[tuple]) -> list[tuple]:
-    """The sets with one item more of which every part is frequent, in ascending order."""
+    """The sets with one item more of which every part is frequent,
+    in ascending order."""
     ...
 
 

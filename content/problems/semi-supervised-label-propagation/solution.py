@@ -8,7 +8,10 @@ def _balanced(W: np.ndarray) -> np.ndarray:
 
 
 def propagate(W: np.ndarray, Y: np.ndarray, alpha: float, steps: int) -> np.ndarray:
-    """The scores of each point for each class, (N, K), after so many steps. W: (N, N), ties. Y: (N, K), labels."""
+    """The scores of each point for each class, (N, K), after so many steps.
+
+    W: (N, N), ties. Y: (N, K), labels.
+    """
     S, F = _balanced(W), Y.astype(float)
     for _ in range(steps):
         F = alpha * S @ F + (1 - alpha) * Y

@@ -10,7 +10,11 @@ init_linear_params, linear_forward = _module.init_linear_params, _module.linear_
 
 
 def record(data, device="cpu", requires_grad=False):
-    return {"data": np.array(data, dtype=np.float32), "device": device, "requires_grad": requires_grad}
+    return {
+        "data": np.array(data, dtype=np.float32),
+        "device": device,
+        "requires_grad": requires_grad,
+    }
 
 
 def layer(**how):
@@ -29,7 +33,9 @@ def test_the_parameters_have_their_shapes_and_type():
 
 
 def test_the_bias_starts_at_zero():
-    assert np.array_equal(init_linear_params(np.random.default_rng(0), 3, 5)["b"]["data"], np.zeros(5))
+    assert np.array_equal(
+        init_linear_params(np.random.default_rng(0), 3, 5)["b"]["data"], np.zeros(5)
+    )
 
 
 def test_the_size_of_the_weights_follows_from_the_inputs():
@@ -40,8 +46,12 @@ def test_the_size_of_the_weights_follows_from_the_inputs():
 
 
 def test_the_weights_come_from_one_call_of_the_generator():
-    want = np.random.default_rng(7).normal(0.0, np.sqrt(2 / 4), (4, 3)).astype(np.float32)
-    assert np.array_equal(init_linear_params(np.random.default_rng(7), 4, 3)["W"]["data"], want)
+    want = (
+        np.random.default_rng(7).normal(0.0, np.sqrt(2 / 4), (4, 3)).astype(np.float32)
+    )
+    assert np.array_equal(
+        init_linear_params(np.random.default_rng(7), 4, 3)["W"]["data"], want
+    )
 
 
 def test_two_examples_by_hand():
@@ -56,7 +66,9 @@ def test_a_layer_that_was_made_can_be_used():
     x = record(np.random.default_rng(1).normal(size=(4, 5)))
     got = linear_forward(x, params)["data"]
     assert got.shape == (4, 3)
-    assert np.allclose(got[2, 1], (x["data"][2] * params["W"]["data"][:, 1]).sum(), atol=1e-6)
+    assert np.allclose(
+        got[2, 1], (x["data"][2] * params["W"]["data"][:, 1]).sum(), atol=1e-6
+    )
 
 
 @pytest.mark.parametrize("who", ["x", "W", "b", None])
@@ -88,4 +100,7 @@ def test_nothing_that_goes_in_is_changed():
     linear_forward(x, params)
     for now, then in zip((x, *params.values()), (before[0], *before[1].values())):
         assert np.array_equal(now["data"], then["data"])
-        assert (now["device"], now["requires_grad"]) == (then["device"], then["requires_grad"])
+        assert (now["device"], now["requires_grad"]) == (
+            then["device"],
+            then["requires_grad"],
+        )

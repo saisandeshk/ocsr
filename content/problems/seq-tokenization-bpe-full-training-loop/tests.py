@@ -3,7 +3,13 @@ from _load import load_solution
 _module = load_solution(__file__)
 train_bpe, apply_merges = _module.train_bpe, _module.apply_merges
 
-HUGS = [list("hug")] * 10 + [list("pug")] * 5 + [list("pun")] * 12 + [list("bun")] * 4 + [list("hugs")] * 5
+HUGS = (
+    [list("hug")] * 10
+    + [list("pug")] * 5
+    + [list("pun")] * 12
+    + [list("bun")] * 4
+    + [list("hugs")] * 5
+)
 
 
 def test_the_merges_of_a_well_known_example():

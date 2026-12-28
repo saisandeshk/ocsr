@@ -7,7 +7,8 @@ def memory(plan: Plan) -> float:
 
 
 def without(plan: Plan, i: int) -> float:
-    """The bytes that are left if the model at place i is not needed during the training."""
+    """The bytes that are left if the model at place i is not needed
+    during the training."""
     ...
 
 

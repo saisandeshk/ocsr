@@ -36,7 +36,11 @@ def test_new_pictures_go_through_in_pieces_too():
     predict = train_head(body, X, y, 4, epochs=2, lr=0.1, batch=40)
     body.calls.clear()
     got = predict(X[:81])
-    assert body.calls == [40, 40, 1] and got.shape == (81,) and np.issubdtype(got.dtype, np.integer)
+    assert (
+        body.calls == [40, 40, 1]
+        and got.shape == (81,)
+        and np.issubdtype(got.dtype, np.integer)
+    )
 
 
 def test_the_head_is_that_of_plain_gradient_descent():

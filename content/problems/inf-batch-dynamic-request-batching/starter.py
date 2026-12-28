@@ -1,5 +1,8 @@
 def make_batches(lengths: list[int], most: int) -> list[list[int]]:
-    """The positions of the texts in batches, from short to long. No table has more than most places if avoidable."""
+    """The positions of the texts in batches, from short to long.
+
+    No table has more than most places if avoidable.
+    """
     ...
 
 

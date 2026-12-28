@@ -8,7 +8,10 @@ play, improve, learn = mod.play, mod.improve, mod.learn
 
 
 def corridor(s, a, rng):
-    """From 0 to 3 with action 2, which pays 5 at the end. Actions 0 and 1 stay in place and cost 1."""
+    """From 0 to 3 with action 2, which pays 5 at the end.
+
+    Actions 0 and 1 stay in place and cost 1.
+    """
     t = s + (a == 2)
     return t, 5.0 if t == 3 else -1.0, t == 3
 
@@ -21,7 +24,8 @@ def dice(total, action, rng):
 
 
 def exact(eps):
-    """What rolling is worth at each sum, for a player who errs with the probability eps."""
+    """What rolling is worth at each sum, for a player who errs
+    with the probability eps."""
     value, going = np.zeros(13), np.zeros(13)
     for s in range(12, -1, -1):
         going[s] = sum(value[s + d] for d in range(1, 7) if s + d <= 12) / 6
@@ -42,7 +46,11 @@ def test_a_game_holds_the_random_moves_too():
     games, rng = [], np.random.default_rng(1)
     for _ in range(30):
         games.append(play(corridor, Q, 0.9, rng))
-        assert [a for _, a, _ in games[-1]].count(2) == 3 and games[-1][-1] == (2, 2, 5.0)
+        assert [a for _, a, _ in games[-1]].count(2) == 3 and games[-1][-1] == (
+            2,
+            2,
+            5.0,
+        )
     assert {a for game in games for _, a, _ in game} == {0, 1, 2}
     np.testing.assert_array_equal(Q, [[0, 0, 1]] * 4)
 
@@ -74,7 +82,10 @@ def test_without_exploring_it_stops_at_once_forever():
 
 def test_it_finds_out_when_to_stop():
     Q = learn(dice, 13, 2, 12_000, 0.2, 1.0, np.random.default_rng(3))
-    assert Q[:7].argmax(axis=1).tolist() == [1] * 7 and Q[8:].argmax(axis=1).tolist() == [0] * 5
+    assert (
+        Q[:7].argmax(axis=1).tolist() == [1] * 7
+        and Q[8:].argmax(axis=1).tolist() == [0] * 5
+    )
     # Stopping has no chance in it.
     np.testing.assert_allclose(Q[8:, 0], np.arange(8, 13))
 
@@ -87,5 +98,7 @@ def test_the_values_are_those_of_a_player_who_errs():
 
 
 def test_the_same_seed_gives_the_same_table():
-    one, two = (learn(dice, 13, 2, 300, 0.3, 0.9, np.random.default_rng(7)) for _ in range(2))
+    one, two = (
+        learn(dice, 13, 2, 300, 0.3, 0.9, np.random.default_rng(7)) for _ in range(2)
+    )
     np.testing.assert_array_equal(one, two)

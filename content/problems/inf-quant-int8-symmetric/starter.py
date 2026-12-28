@@ -1,8 +1,11 @@
 import numpy as np
 
 
-def quantize(x: np.ndarray, limit: float, levels: int = 127) -> tuple[np.ndarray, float]:
-    """The nearest step for each value, int8 in the shape of x, and the height of a step."""
+def quantize(
+    x: np.ndarray, limit: float, levels: int = 127
+) -> tuple[np.ndarray, float]:
+    """The nearest step for each value, int8 in the shape of x,
+    and the height of a step."""
     ...
 
 

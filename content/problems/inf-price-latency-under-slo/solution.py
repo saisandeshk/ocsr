@@ -4,9 +4,16 @@ from collections import deque
 import numpy as np
 
 
-def servers(load: np.ndarray, each: float, target: float, patience: int, least: int = 1) -> np.ndarray:
-    """How many servers run in each minute, (T,): the largest need of the last patience minutes. load: (T,)."""
-    need = np.maximum(np.ceil(load / (each * target) * (1 - 1e-9)), least).astype(int).tolist()
+def servers(
+    load: np.ndarray, each: float, target: float, patience: int, least: int = 1
+) -> np.ndarray:
+    """How many servers run in each minute, (T,):
+    the largest need of the last patience minutes. load: (T,)."""
+    need = (
+        np.maximum(np.ceil(load / (each * target) * (1 - 1e-9)), least)
+        .astype(int)
+        .tolist()
+    )
     running = np.empty(len(load), dtype=int)
     window: deque[int] = deque()  # minutes whose needs fall from the front to the back
     for t, n in enumerate(need):

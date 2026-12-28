@@ -14,12 +14,14 @@ def whole(grid: Grid) -> np.ndarray:
 
 
 def grid_product(A: Grid, B: Grid) -> Grid:
-    """The tiles of the product, computed in rounds with what send_row and send_column bring."""
+    """The tiles of the product, computed in rounds with what send_row
+    and send_column bring."""
     ...
 
 
 def received(m: int, n: int, p: int, q: int) -> int:
-    """How many numbers a card receives from others for a product (m, n) @ (n, p) on q * q cards."""
+    """How many numbers a card receives from others for a product (m, n) @ (n, p)
+    on q * q cards."""
     ...
 
 

@@ -58,7 +58,15 @@ def test_a_huge_constant_changes_nothing():
 
 
 def test_nothing_is_changed():
-    values, log_p, log_q = np.array([True, False]), np.array([0.0, -1.0]), np.array([-1.0, 0.0])
+    values, log_p, log_q = (
+        np.array([True, False]),
+        np.array([0.0, -1.0]),
+        np.array([-1.0, 0.0]),
+    )
     importance_mean(values, log_p, log_q)
     effective_number(log_p, log_q)
-    assert values.tolist() == [True, False] and log_p.tolist() == [0, -1] and log_q.tolist() == [-1, 0]
+    assert (
+        values.tolist() == [True, False]
+        and log_p.tolist() == [0, -1]
+        and log_q.tolist() == [-1, 0]
+    )

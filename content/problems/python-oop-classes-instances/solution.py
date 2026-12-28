@@ -13,7 +13,10 @@ class History:
         return self.series[name][-1]
 
     def best(self, name: str, mode: str = "min") -> tuple[int, float]:
-        """The step and the value of the smallest one, or with "max" of the largest. The first of equal ones."""
+        """The step and the value of the smallest one, or with "max" of the largest.
+
+        The first of equal ones.
+        """
         if mode not in ("min", "max"):
             raise ValueError(f'mode is {mode!r}, and can be "min" or "max"')
         choose = min if mode == "min" else max

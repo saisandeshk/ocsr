@@ -2,7 +2,8 @@ import numpy as np
 
 
 def qr_decompose(A: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-    """Q, (M, N), with axes of length 1 at right angles as columns, and a triangle R, (N, N), so that Q R = A.
+    """Q, (M, N), with axes of length 1 at right angles as columns,
+    and a triangle R, (N, N), so that Q R = A.
 
     A: (M, N). The diagonal of R is positive.
     """

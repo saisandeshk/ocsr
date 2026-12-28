@@ -13,21 +13,42 @@ def test_one_test_needs_no_correction():
 
 
 def test_the_limit_is_divided_by_the_number_of_tests():
-    assert bonferroni(np.array([0.012, 0.03, 0.0125, 0.013])).tolist() == [True, False, True, False]
+    assert bonferroni(np.array([0.012, 0.03, 0.0125, 0.013])).tolist() == [
+        True,
+        False,
+        True,
+        False,
+    ]
 
 
 def test_holm_becomes_milder_from_step_to_step():
     p = np.array([0.012, 0.016, 0.024, 0.049])
-    assert holm(p).tolist() == [True] * 4 and bonferroni(p).tolist() == [True, False, False, False]
+    assert holm(p).tolist() == [True] * 4 and bonferroni(p).tolist() == [
+        True,
+        False,
+        False,
+        False,
+    ]
 
 
 def test_the_answer_stands_in_the_order_of_the_input():
-    assert holm(np.array([0.9, 0.001, 0.5, 0.012])).tolist() == [False, True, False, True]
+    assert holm(np.array([0.9, 0.001, 0.5, 0.012])).tolist() == [
+        False,
+        True,
+        False,
+        True,
+    ]
 
 
 def test_after_the_first_miss_it_is_over():
-    # Limits 0.0125, 0.0167, 0.025, 0.05: the second misses, the third and the fourth would pass.
-    assert holm(np.array([0.04, 0.024, 0.02, 0.001])).tolist() == [False, False, False, True]
+    # Limits 0.0125, 0.0167, 0.025, 0.05: the second misses,
+    # the third and the fourth would pass.
+    assert holm(np.array([0.04, 0.024, 0.02, 0.001])).tolist() == [
+        False,
+        False,
+        False,
+        True,
+    ]
 
 
 def test_a_value_on_the_limit_counts():

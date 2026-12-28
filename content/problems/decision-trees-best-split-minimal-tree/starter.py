@@ -6,8 +6,11 @@ gini_impurity = load_solution("decision-trees-gini-impurity").gini_impurity
 information_gain = load_solution("decision-trees-information-gain").information_gain
 
 
-def find_best_split(input: np.ndarray, labels: np.ndarray) -> tuple[int, float, float] | None:
-    """The question "feature <= threshold" that gains most, as (feature, threshold, gain), or None.
+def find_best_split(
+    input: np.ndarray, labels: np.ndarray
+) -> tuple[int, float, float] | None:
+    """The question "feature <= threshold" that gains most,
+    as (feature, threshold, gain), or None.
 
     input: (N, D). labels: (N,), whole numbers.
     """
@@ -15,7 +18,8 @@ def find_best_split(input: np.ndarray, labels: np.ndarray) -> tuple[int, float, 
 
 
 def build_tree(input: np.ndarray, labels: np.ndarray, max_depth: int) -> dict:
-    """{"leaf": True, "prediction": label} or {"leaf": False, "feature", "threshold", "left", "right"}."""
+    """{"leaf": True, "prediction": label} or {"leaf": False, "feature", "threshold",
+    "left", "right"}."""
     ...
 
 

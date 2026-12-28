@@ -20,7 +20,11 @@ def test_the_second_start_only_looks_up():
 def test_after_the_last_entry_it_goes_on_for_real():
     entries = [("a", 1)]
     j = Journal(entries)
-    assert [j.step("a", lambda: 99), j.step("b", lambda: 2), j.step("c", lambda: 3)] == [1, 2, 3]
+    assert [
+        j.step("a", lambda: 99),
+        j.step("b", lambda: 2),
+        j.step("c", lambda: 3),
+    ] == [1, 2, 3]
     assert entries == [("a", 1), ("b", 2), ("c", 3)]
 
 
@@ -62,11 +66,13 @@ def test_a_long_run_is_crashed_at_every_step():
     def agent(j, log, crash_at):
         total = 0
         for i in range(10):
+
             def do(i=i):
                 if i == crash_at:
                     raise RuntimeError
                 log.append(i)
                 return i * i
+
             total += j.step(f"part {i}", do)
         return total
 

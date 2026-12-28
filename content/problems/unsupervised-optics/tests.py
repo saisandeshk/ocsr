@@ -28,7 +28,8 @@ def test_a_walk_along_a_line():
 
 
 def test_the_core_distance_makes_steps_expensive():
-    # With three points, the core distance of 0 is 2, although its neighbor is only 1 away.
+    # With three points, the core distance of 0 is 2,
+    # although its neighbor is only 1 away.
     order, reach = optics(np.array([[0.0], [1.0], [2.0], [6.0]]), 3)
     assert order.tolist() == [0, 1, 2, 3] and reach.tolist() == [np.inf, 2, 1, 4]
 
@@ -58,16 +59,26 @@ def test_a_cut_gives_groups():
 
 def test_a_very_high_cut_leaves_one_group():
     order, reach = optics(np.random.default_rng(1).normal(size=(12, 3)), 4)
-    assert valleys(order, reach, 1e9).tolist() == [0] * 12 and valleys(order, reach, np.inf).tolist() == [0] * 12
+    assert (
+        valleys(order, reach, 1e9).tolist() == [0] * 12
+        and valleys(order, reach, np.inf).tolist() == [0] * 12
+    )
 
 
 def test_one_walk_shows_dense_and_loose_groups():
     rng = np.random.default_rng(2)
     group = np.repeat([0, 1, 2], 20)
-    X = rng.normal(size=(60, 2)) * np.array([0.1, 0.1, 2])[group][:, None] + np.array([[0, 0], [1.5, 0], [30, 0]])[group]
+    X = (
+        rng.normal(size=(60, 2)) * np.array([0.1, 0.1, 2])[group][:, None]
+        + np.array([[0, 0], [1.5, 0], [30, 0]])[group]
+    )
     order, reach = optics(X, 4)
     fine, coarse = (valleys(order, reach, eps) for eps in (0.6, 5.0))
-    assert len(set(fine[:20])) == len(set(fine[20:40])) == 1 and fine[0] != fine[20] and len(set(fine[40:])) > 3
+    assert (
+        len(set(fine[:20])) == len(set(fine[20:40])) == 1
+        and fine[0] != fine[20]
+        and len(set(fine[40:])) > 3
+    )
     assert len(set(coarse[:40])) == 1 and len(set(coarse[40:])) == 1
 
 
@@ -82,4 +93,6 @@ def test_it_agrees_with_scikit_learn():
     X = np.random.default_rng(3).normal(size=(40, 2))
     model = cluster.OPTICS(min_samples=5).fit(X)
     order, reach = optics(X, 5)
-    assert np.allclose(np.sort(reach[1:]), np.sort(model.reachability_[1:])) and np.allclose(reach, model.reachability_)
+    assert np.allclose(
+        np.sort(reach[1:]), np.sort(model.reachability_[1:])
+    ) and np.allclose(reach, model.reachability_)

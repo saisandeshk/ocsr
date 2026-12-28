@@ -24,7 +24,10 @@ def test_each_membership_agrees_with_the_formula():
     X, centers = rng.normal(size=(9, 3)), rng.normal(size=(4, 3))
     u = memberships(X, centers, 1.7)
     d = [[sum((a - b) ** 2 for a, b in zip(x, c)) for c in centers] for x in X]
-    want = [[1 / sum((row[k] / other) ** (1 / 0.7) for other in row) for k in range(4)] for row in d]
+    want = [
+        [1 / sum((row[k] / other) ** (1 / 0.7) for other in row) for k in range(4)]
+        for row in d
+    ]
     assert u.shape == (9, 4) and np.allclose(u, want)
 
 
@@ -37,7 +40,9 @@ def test_a_point_on_a_center_belongs_to_it():
 
 
 def test_far_away_all_groups_get_the_same():
-    got = memberships(np.array([[3.0, 0.0], [3.0, 1e6]]), np.array([[0.0, 0.0], [6.0, 0.0]]))
+    got = memberships(
+        np.array([[3.0, 0.0], [3.0, 1e6]]), np.array([[0.0, 0.0], [6.0, 0.0]])
+    )
     assert np.allclose(got, 0.5)
 
 
@@ -48,15 +53,25 @@ def test_close_to_one_it_becomes_hard():
         warnings.simplefilter("error")
         u = memberships(X, centers, 1.0001)
     hard = ((X[:, None] - centers) ** 2).sum(axis=2).argmin(axis=1)
-    assert np.isfinite(u).all() and np.array_equal(u.argmax(axis=1), hard) and np.median(u.max(axis=1)) > 0.999
+    assert (
+        np.isfinite(u).all()
+        and np.array_equal(u.argmax(axis=1), hard)
+        and np.median(u.max(axis=1)) > 0.999
+    )
 
 
 def test_one_round_moves_the_centers_to_weighted_means():
     X, start = np.array([[0.0], [1.0], [9.0]]), np.array([[-1.0], [10.0]])
     u = memberships(X, start, 2.0)
-    want = [sum(u[n, k] ** 2 * X[n, 0] for n in range(3)) / sum(u[n, k] ** 2 for n in range(3)) for k in range(2)]
+    want = [
+        sum(u[n, k] ** 2 * X[n, 0] for n in range(3))
+        / sum(u[n, k] ** 2 for n in range(3))
+        for k in range(2)
+    ]
     centers, after = fuzzy_c_means(X, start, 2.0, rounds=1)
-    assert np.allclose(centers[:, 0], want) and np.allclose(after, memberships(X, centers, 2.0))
+    assert np.allclose(centers[:, 0], want) and np.allclose(
+        after, memberships(X, centers, 2.0)
+    )
 
 
 def test_two_heaps_are_found():
@@ -64,7 +79,10 @@ def test_two_heaps_are_found():
     X = np.vstack([rng.normal(size=(40, 2)), rng.normal(size=(40, 2)) + [10, 0]])
     centers, u = fuzzy_c_means(X, X[[0, 1]])
     order = centers[:, 0].argsort()
-    assert np.allclose(centers[order], [[0, 0], [10, 0]], atol=0.5) and u[:40, order[0]].min() > 0.8
+    assert (
+        np.allclose(centers[order], [[0, 0], [10, 0]], atol=0.5)
+        and u[:40, order[0]].min() > 0.8
+    )
 
 
 def test_the_sum_that_is_minimized_never_rises():

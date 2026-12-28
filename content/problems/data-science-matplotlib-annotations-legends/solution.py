@@ -13,8 +13,16 @@ def apart(places: np.ndarray, gap: float) -> np.ndarray:
     return moved
 
 
-def tell(ax: Axes, x: np.ndarray, series: dict[str, np.ndarray], main: str, title: str, gap: float) -> None:
-    """All lines in gray and one in color, with their names at their ends, and what one should see as the title."""
+def tell(
+    ax: Axes,
+    x: np.ndarray,
+    series: dict[str, np.ndarray],
+    main: str,
+    title: str,
+    gap: float,
+) -> None:
+    """All lines in gray and one in color, with their names at their ends,
+    and what one should see as the title."""
     heights = apart(np.array([float(values[-1]) for values in series.values()]), gap)
     for (name, values), height in zip(series.items(), heights, strict=True):
         color = "tab:orange" if name == main else "0.7"

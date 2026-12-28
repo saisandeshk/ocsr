@@ -4,9 +4,14 @@ import numpy as np
 
 
 def noise_loss(
-    predict: Callable[[np.ndarray, int], np.ndarray], x0: np.ndarray, t: int, alpha_bars: np.ndarray, noise: np.ndarray
+    predict: Callable[[np.ndarray, int], np.ndarray],
+    x0: np.ndarray,
+    t: int,
+    alpha_bars: np.ndarray,
+    noise: np.ndarray,
 ) -> float:
-    """The mean squared error of predict(x_t, t) as a guess of the noise that was mixed into x0. Both are (N, D)."""
+    """The mean squared error of predict(x_t, t) as a guess of the noise that was mixed
+    into x0. Both are (N, D)."""
     x_t = np.sqrt(alpha_bars[t]) * x0 + np.sqrt(1 - alpha_bars[t]) * noise
     return float(np.mean((predict(x_t, t) - noise) ** 2))
 

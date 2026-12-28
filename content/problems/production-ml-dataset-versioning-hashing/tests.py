@@ -25,7 +25,12 @@ def test_the_order_of_the_rows_does_not_matter():
 
 def test_a_doubled_row_is_noticed():
     a, b = {"id": 1}, {"id": 2}
-    assert len({fingerprint(r) for r in ([], [a], [a, a], [a, a, b, b], [a, b], [a, a, a])}) == 6
+    assert (
+        len(
+            {fingerprint(r) for r in ([], [a], [a, a], [a, a, b, b], [a, b], [a, a, a])}
+        )
+        == 6
+    )
 
 
 def test_types_are_kept_apart():

@@ -7,7 +7,10 @@ Pipeline = load_solution(__file__).Pipeline
 
 
 def lab(log, **codes):
-    """raw -> clean -> train -> report, and raw -> stats -> report. Each step writes its name into the log."""
+    """raw -> clean -> train -> report, and raw -> stats -> report.
+
+    Each step writes its name into the log.
+    """
 
     def step(name, needs, f):
         def run(*args):
@@ -30,7 +33,11 @@ def lab(log, **codes):
 def test_everything_runs_once_at_first():
     log, store = [], {}
     assert lab(log).result("report", store) == "7 of 3"
-    assert sorted(log) == ["clean", "raw", "report", "stats", "train"] and log[0] == "raw" and log[-1] == "report"
+    assert (
+        sorted(log) == ["clean", "raw", "report", "stats", "train"]
+        and log[0] == "raw"
+        and log[-1] == "report"
+    )
 
 
 def test_nothing_runs_if_nothing_has_changed():
@@ -75,7 +82,11 @@ def test_earlier_results_are_not_asked_for_if_the_step_is_known():
 def test_the_key_is_the_hash_that_was_asked_for():
     p = Pipeline({"a": ("one", [], lambda: 1), "b": ("two", ["a"], lambda x: x)})
     a = hashlib.sha256(json.dumps(["a", "one", []]).encode()).hexdigest()
-    assert p.key("a") == a and p.key("b") == hashlib.sha256(json.dumps(["b", "two", [a]]).encode()).hexdigest()
+    assert (
+        p.key("a") == a
+        and p.key("b")
+        == hashlib.sha256(json.dumps(["b", "two", [a]]).encode()).hexdigest()
+    )
 
 
 def test_two_steps_of_one_version_are_not_confused():

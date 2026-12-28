@@ -39,7 +39,9 @@ def test_step_by_step_gives_the_same():
 
 def test_the_error_of_many_estimates_is_as_promised():
     rng, sds = np.random.default_rng(1), np.array([1.0, 3.0, 0.5])
-    got = np.array([best_estimate(50 + rng.normal(size=3) * sds, sds) for _ in range(4000)])
+    got = np.array(
+        [best_estimate(50 + rng.normal(size=3) * sds, sds) for _ in range(4000)]
+    )
     assert np.isclose(got[:, 0].mean(), 50, atol=0.05)
     assert np.isclose(got[:, 0].std(), got[0, 1], rtol=0.05)
 

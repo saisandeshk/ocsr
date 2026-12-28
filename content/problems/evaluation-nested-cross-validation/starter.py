@@ -15,9 +15,12 @@ def nested_cross_validation(
     param_grid: dict[str, list[Any]],
     k_outer: int,
     k_inner: int,
-    train_and_predict_fn: Callable[[dict[str, Any], np.ndarray, np.ndarray, np.ndarray], np.ndarray],
+    train_and_predict_fn: Callable[
+        [dict[str, Any], np.ndarray, np.ndarray, np.ndarray], np.ndarray
+    ],
     score_fn: Callable[[np.ndarray, np.ndarray], float],
     seed: int | None = None,
 ) -> list[float]:
-    """A score for each outer part, on rows that had no part in the choice of the setting. input: (N, D). labels: (N,)."""
+    """A score for each outer part, on rows that had no part in the choice
+    of the setting. input: (N, D). labels: (N,)."""
     ...

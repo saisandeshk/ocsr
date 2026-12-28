@@ -6,7 +6,9 @@ rng = np.random.default_rng(0)
 
 
 def with_values(values, m, n, seed=0):
-    U, _, Vt = np.linalg.svd(np.random.default_rng(seed).normal(size=(m, n)), full_matrices=False)
+    U, _, Vt = np.linalg.svd(
+        np.random.default_rng(seed).normal(size=(m, n)), full_matrices=False
+    )
     return U, Vt, U @ np.diag(values) @ Vt
 
 
@@ -52,10 +54,18 @@ def test_a_step_uses_the_buffer_and_not_the_gradient_alone():
 
 
 def test_steps_lead_down_a_lopsided_valley():
-    # The loss is half the squared distance, seen through directions of very different weight
-    scale, target, W, buffer = np.diag([1.0, 0.1, 0.01]), rng.normal(size=(3, 3)), np.zeros((3, 3)), np.zeros((3, 3))
+    # The loss is half the squared distance, seen through directions of very
+    # different weight
+    scale, target, W, buffer = (
+        np.diag([1.0, 0.1, 0.01]),
+        rng.normal(size=(3, 3)),
+        np.zeros((3, 3)),
+        np.zeros((3, 3)),
+    )
     for t in range(300):
-        W, buffer = muon_step(W, scale @ (W - target), buffer, lr=0.05 * (1 - t / 300), momentum=0.8)
+        W, buffer = muon_step(
+            W, scale @ (W - target), buffer, lr=0.05 * (1 - t / 300), momentum=0.8
+        )
     assert np.abs(W - target).max() < 0.1
 
 

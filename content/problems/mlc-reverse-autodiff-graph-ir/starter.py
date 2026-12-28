@@ -1,10 +1,14 @@
 import numpy as np
 
 
-def backward(program: list[tuple], loss: str, wanted: list[str]) -> tuple[list[tuple], dict[str, str | None]]:
-    """The lines that compute the gradient of the loss for each wanted name, and in which line each one stands.
+def backward(
+    program: list[tuple], loss: str, wanted: list[str]
+) -> tuple[list[tuple], dict[str, str | None]]:
+    """The lines that compute the gradient of the loss for each wanted name,
+    and in which line each one stands.
 
-    They are to run after the program. A name on which the loss does not depend has None.
+    They are to run after the program.
+    A name on which the loss does not depend has None.
     """
     ...
 

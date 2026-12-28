@@ -8,8 +8,12 @@ class Store:
     def __init__(self, clock: Callable[[], float]):
         """clock() returns the time in seconds."""
         self.clock = clock
-        self.values: dict[str, tuple[object, float | None]] = {}  # the value and its end
-        self.ends: list[tuple[float, str]] = []  # a heap, in which some entries are out of date
+        self.values: dict[
+            str, tuple[object, float | None]
+        ] = {}  # the value and its end
+        self.ends: list[
+            tuple[float, str]
+        ] = []  # a heap, in which some entries are out of date
 
     def set(self, key: str, value: object, seconds: float | None = None) -> None:
         """Stores a value, for so many seconds or forever."""

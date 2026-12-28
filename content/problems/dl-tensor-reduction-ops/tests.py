@@ -88,7 +88,30 @@ def test_the_array_stays_as_it_was():
 
 def test_the_walk_along_the_axis_is_written_out():
     nodes = ast.walk(ast.parse(Path(_module.__file__).read_text()))
-    ready = {"sum", "nansum", "mean", "nanmean", "average", "max", "amax", "nanmax", "argmax", "nanargmax", "reduce"}
-    ready |= {"cumsum", "accumulate", "sort", "argsort", "einsum", "dot", "matmul", "tensordot"}
+    ready = {
+        "sum",
+        "nansum",
+        "mean",
+        "nanmean",
+        "average",
+        "max",
+        "amax",
+        "nanmax",
+        "argmax",
+        "nanargmax",
+        "reduce",
+    }
+    ready |= {
+        "cumsum",
+        "accumulate",
+        "sort",
+        "argsort",
+        "einsum",
+        "dot",
+        "matmul",
+        "tensordot",
+    }
     used = {n.attr for n in nodes if isinstance(n, ast.Attribute)} & ready
-    assert not used, f"walk along the axis yourself, without {' and '.join(sorted(used))}"
+    assert not used, (
+        f"walk along the axis yourself, without {' and '.join(sorted(used))}"
+    )

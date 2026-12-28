@@ -24,8 +24,11 @@ def test_one_step_along_a_path():
 
 def test_the_second_step_uses_the_first():
     Y = np.array([[1.0], [0.0], [0.0]])
-    # After one step: 0.5, 0.354, 0. The ends hear 0.354 / sqrt(2) = 0.25 now, the middle 0.5 / sqrt(2).
-    assert np.allclose(propagate(PATH, Y, 0.5, 2)[:, 0], [0.5 + 0.125, 0.25 / np.sqrt(2), 0.125])
+    # After one step: 0.5, 0.354, 0.
+    # The ends hear 0.354 / sqrt(2) = 0.25 now, the middle 0.5 / sqrt(2).
+    assert np.allclose(
+        propagate(PATH, Y, 0.5, 2)[:, 0], [0.5 + 0.125, 0.25 / np.sqrt(2), 0.125]
+    )
 
 
 def test_uneven_ties_agree_with_loops():
@@ -35,7 +38,15 @@ def test_uneven_ties_agree_with_loops():
     F = Y.copy()
     for _ in range(4):
         F = np.array(
-            [[0.7 * sum(W[i, j] / np.sqrt(d[i] * d[j]) * F[j, k] for j in range(12)) + 0.3 * Y[i, k] for k in range(3)] for i in range(12)]
+            [
+                [
+                    0.7
+                    * sum(W[i, j] / np.sqrt(d[i] * d[j]) * F[j, k] for j in range(12))
+                    + 0.3 * Y[i, k]
+                    for k in range(3)
+                ]
+                for i in range(12)
+            ]
         )
     got = propagate(W, Y, 0.7, 4)
     assert got.shape == (12, 3) and np.allclose(got, F)
@@ -61,7 +72,11 @@ def test_a_label_stays_on_its_own_island():
     Y = np.zeros((6, 2))
     Y[0, 0] = Y[5, 1] = 1
     F = settled(W, Y, 0.9)
-    assert F.argmax(axis=1).tolist() == [0, 0, 0, 1, 1, 1] and np.allclose(F[:3, 1], 0) and np.allclose(F[3:, 0], 0)
+    assert (
+        F.argmax(axis=1).tolist() == [0, 0, 0, 1, 1, 1]
+        and np.allclose(F[:3, 1], 0)
+        and np.allclose(F[3:, 0], 0)
+    )
 
 
 def test_two_crescents_and_two_labels():
@@ -82,10 +97,14 @@ def test_it_agrees_with_scikit_learn():
     X = np.vstack([rng.normal(size=(20, 2)), rng.normal(size=(20, 2)) + 3])
     y = np.full(40, -1)
     y[[0, 1, 20, 21]] = [0, 0, 1, 1]
-    model = module.LabelSpreading(gamma=2.0, alpha=0.6, max_iter=500, tol=1e-12).fit(X, y)
+    model = module.LabelSpreading(gamma=2.0, alpha=0.6, max_iter=500, tol=1e-12).fit(
+        X, y
+    )
     W = np.exp(-2.0 * ((X[:, None] - X) ** 2).sum(axis=2)) * (1 - np.eye(40))
     F = settled(W, np.eye(2)[y] * (y >= 0)[:, None], 0.6)
-    assert np.allclose(F / F.sum(axis=1, keepdims=True), model.label_distributions_, atol=1e-6)
+    assert np.allclose(
+        F / F.sum(axis=1, keepdims=True), model.label_distributions_, atol=1e-6
+    )
 
 
 def test_no_steps_and_nothing_is_changed():

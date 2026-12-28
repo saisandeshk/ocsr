@@ -4,7 +4,10 @@ import numpy as np
 
 
 def log_likelihood(rate: float, days: np.ndarray, left: np.ndarray) -> float:
-    """The log of how likely all this is if customers leave at this rate. days, left: (N,), True for those who left."""
+    """The log of how likely all this is if customers leave at this rate.
+
+    days, left: (N,), True for those who left.
+    """
     return float(left.sum() * math.log(rate) - rate * days.sum())
 
 

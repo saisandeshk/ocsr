@@ -11,7 +11,8 @@ def _weights(seed=0, d_model=6, d=4):
 
 
 def _whole_text(X, W_Q, W_K, W_V, window=None):
-    """Attention over the whole text at once, with a causal mask and a window of so many words."""
+    """Attention over the whole text at once, with a causal mask and a window
+    of so many words."""
     T, d = len(X), W_Q.shape[1]
     theta = 10000.0 ** (-np.arange(0, d, 2) / d)
 
@@ -99,5 +100,9 @@ def test_the_old_entries_stay_as_they_are():
     keep = K.copy(), V.copy(), x.copy()
     _, new_K, new_V = decode_step(x, 3, K, V, *W)
     assert np.array_equal(new_K[:3], keep[0]) and np.array_equal(new_V[:3], keep[1])
-    assert np.array_equal(K, keep[0]) and np.array_equal(V, keep[1]) and np.array_equal(x, keep[2])
+    assert (
+        np.array_equal(K, keep[0])
+        and np.array_equal(V, keep[1])
+        and np.array_equal(x, keep[2])
+    )
     assert np.allclose(new_V[3], x @ W[2])

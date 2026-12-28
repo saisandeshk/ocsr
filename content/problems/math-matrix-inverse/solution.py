@@ -8,7 +8,10 @@ def area(corners: np.ndarray) -> float:
 
 
 def area_factor(A: np.ndarray) -> float:
-    """By which factor the map A, (2, 2), changes areas. Negative if it turns the plane over."""
+    """By which factor the map A, (2, 2), changes areas.
+
+    Negative if it turns the plane over.
+    """
     square = np.array([[0, 0], [1, 0], [1, 1], [0, 1]])
     return area(square @ A.T)
 

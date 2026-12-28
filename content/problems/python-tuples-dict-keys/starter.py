@@ -7,5 +7,6 @@ def step(alive: Cells) -> Cells:
 
 
 def repeats(alive: Cells, limit: int) -> tuple[int, int] | None:
-    """The numbers (first, again) of the earliest two equal generations, or None if there are none up to `limit`."""
+    """The numbers (first, again) of the earliest two equal generations,
+    or None if there are none up to `limit`."""
     ...

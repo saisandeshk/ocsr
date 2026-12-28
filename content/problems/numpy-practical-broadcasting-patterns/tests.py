@@ -14,7 +14,9 @@ def test_a_1_in_the_column_of_the_label():
 
 
 def test_a_class_that_never_comes_up_has_a_column():
-    assert one_hot(np.array([0, 0]), 3).shape == (2, 3) and one_hot(np.array([], dtype=int), 3).shape == (0, 3)
+    assert one_hot(np.array([0, 0]), 3).shape == (2, 3) and one_hot(
+        np.array([], dtype=int), 3
+    ).shape == (0, 3)
 
 
 def test_as_many_labels_as_classes():
@@ -22,7 +24,9 @@ def test_as_many_labels_as_classes():
 
 
 def test_the_nearest_time():
-    assert np.allclose(gaps(np.array([1.0, 7.5, 5.0]), np.array([9.0, 0.0, 5.0])), [1, 1.5, 0])
+    assert np.allclose(
+        gaps(np.array([1.0, 7.5, 5.0]), np.array([9.0, 0.0, 5.0])), [1, 1.5, 0]
+    )
 
 
 def test_the_two_arrays_play_different_parts():
@@ -48,10 +52,16 @@ def test_as_many_rows_as_columns_are_still_columns():
 
 def test_a_column_with_equal_values():
     with np.errstate(all="raise"):
-        assert np.allclose(rescale(np.array([[7.0, 1.0], [7.0, 2.0]])), [[0, 0], [0, 1]])
+        assert np.allclose(
+            rescale(np.array([[7.0, 1.0], [7.0, 2.0]])), [[0, 0], [0, 1]]
+        )
 
 
 def test_nothing_that_was_passed_in_is_changed():
     X, labels, a = np.array([[1.0], [3.0]]), np.array([1, 0]), np.array([1.0, 2.0])
     rescale(X), one_hot(labels, 2), gaps(a, a)
-    assert X.tolist() == [[1.0], [3.0]] and labels.tolist() == [1, 0] and a.tolist() == [1.0, 2.0]
+    assert (
+        X.tolist() == [[1.0], [3.0]]
+        and labels.tolist() == [1, 0]
+        and a.tolist() == [1.0, 2.0]
+    )

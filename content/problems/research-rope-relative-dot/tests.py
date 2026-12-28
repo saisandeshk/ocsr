@@ -24,7 +24,12 @@ def test_each_half_has_the_speeds_of_a_text_of_its_length():
     x = rng.normal(size=(1, 8))
     got = turn_2d(x, np.array([3]), np.array([7]))[0]
     # With 4 numbers for each half, the second pair is a hundred times slower
-    want = [turned(x[0, 0:2], 3), turned(x[0, 2:4], 0.03), turned(x[0, 4:6], 7), turned(x[0, 6:8], 0.07)]
+    want = [
+        turned(x[0, 0:2], 3),
+        turned(x[0, 2:4], 0.03),
+        turned(x[0, 4:6], 7),
+        turned(x[0, 6:8], 0.07),
+    ]
     np.testing.assert_allclose(got, np.concatenate(want))
 
 
@@ -54,9 +59,15 @@ def test_rows_are_queries_and_columns_are_keys():
 
 
 def test_the_order_of_the_patches_does_not_matter():
-    x, rows, columns = rng.normal(size=(6, 8)), rng.integers(0, 9, size=6), rng.integers(0, 9, size=6)
+    x, rows, columns = (
+        rng.normal(size=(6, 8)),
+        rng.integers(0, 9, size=6),
+        rng.integers(0, 9, size=6),
+    )
     order = np.array([3, 5, 0, 1, 4, 2])
-    np.testing.assert_allclose(turn_2d(x[order], rows[order], columns[order]), turn_2d(x, rows, columns)[order])
+    np.testing.assert_allclose(
+        turn_2d(x[order], rows[order], columns[order]), turn_2d(x, rows, columns)[order]
+    )
 
 
 def test_the_vectors_are_not_changed():

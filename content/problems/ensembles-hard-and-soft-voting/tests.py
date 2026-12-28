@@ -14,7 +14,11 @@ def random_p(shape, seed=0):
 
 def test_two_who_guess_against_one_who_knows():
     P = np.array([[[0.55, 0.45]], [[0.55, 0.45]], [[0.05, 0.95]]])
-    assert hard_vote(P).tolist() == [0] and soft_vote(P).tolist() == [1] and product_vote(P).tolist() == [1]
+    assert (
+        hard_vote(P).tolist() == [0]
+        and soft_vote(P).tolist() == [1]
+        and product_vote(P).tolist() == [1]
+    )
 
 
 def test_a_single_model_is_followed_by_all():
@@ -36,15 +40,24 @@ def test_hard_votes_are_counted_row_by_row():
 def test_soft_votes_and_products_agree_with_loops():
     for shape in SHAPES:
         P = random_p(shape, 2)
-        means = [[sum(P[m, n, k] for m in range(shape[0])) for k in range(shape[2])] for n in range(shape[1])]
-        products = [[np.prod(P[:, n, k]) for k in range(shape[2])] for n in range(shape[1])]
+        means = [
+            [sum(P[m, n, k] for m in range(shape[0])) for k in range(shape[2])]
+            for n in range(shape[1])
+        ]
+        products = [
+            [np.prod(P[:, n, k]) for k in range(shape[2])] for n in range(shape[1])
+        ]
         assert soft_vote(P).tolist() == np.argmax(means, axis=1).tolist()
         assert product_vote(P).tolist() == np.argmax(products, axis=1).tolist()
 
 
 def test_a_tie_goes_to_the_smallest_class():
     P = np.array([[[0.0, 1.0, 0.0]], [[0.0, 0.0, 1.0]]])
-    assert hard_vote(P).tolist() == [1] and soft_vote(P).tolist() == [1] and product_vote(P).tolist() == [1]
+    assert (
+        hard_vote(P).tolist() == [1]
+        and soft_vote(P).tolist() == [1]
+        and product_vote(P).tolist() == [1]
+    )
     assert hard_vote(np.full((1, 2, 3), 1 / 3)).tolist() == [0, 0]
 
 

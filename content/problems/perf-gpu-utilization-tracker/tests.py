@@ -27,7 +27,9 @@ def test_only_the_part_inside_the_window_counts():
 
 
 def test_operations_of_overlapping_kernels_add_up():
-    assert math.isclose(used([(0, 2, 6.0), (0, 1, 3.0), (1, 2, 1.0)], 0, 2, peak=10), 0.5)
+    assert math.isclose(
+        used([(0, 2, 6.0), (0, 1, 3.0), (1, 2, 1.0)], 0, 2, peak=10), 0.5
+    )
 
 
 def test_without_kernels_both_are_zero():
@@ -45,5 +47,7 @@ def test_random_kernels_against_a_look_at_every_moment():
         end = begin + rng.randint(1, 20)
         ticks = [t for t in range(begin, end) if any(a <= t < b for a, b, _ in kernels)]
         assert math.isclose(busy(kernels, begin, end), len(ticks) / (end - begin))
-        work = sum(o / (b - a) for a, b, o in kernels for t in range(begin, end) if a <= t < b)
+        work = sum(
+            o / (b - a) for a, b, o in kernels for t in range(begin, end) if a <= t < b
+        )
         assert math.isclose(used(kernels, begin, end, 3), work / (3 * (end - begin)))

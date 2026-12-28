@@ -6,12 +6,21 @@ adam_step = load_solution(__file__).adam_step
 
 
 def test_the_first_step_is_as_long_as_the_learning_rate():
-    (param,), _, _ = adam_step([np.zeros(3)], [np.array([500.0, 1e-4, -3.0])], [np.zeros(3)], [np.zeros(3)], 1, lr=0.1)
+    (param,), _, _ = adam_step(
+        [np.zeros(3)],
+        [np.array([500.0, 1e-4, -3.0])],
+        [np.zeros(3)],
+        [np.zeros(3)],
+        1,
+        lr=0.1,
+    )
     assert np.allclose(param, [-0.1, -0.1, 0.1], atol=1e-4)
 
 
 def test_the_averages_come_back_uncorrected():
-    _, (m,), (v,) = adam_step([np.zeros(1)], [np.array([10.0])], [np.zeros(1)], [np.zeros(1)], 1)
+    _, (m,), (v,) = adam_step(
+        [np.zeros(1)], [np.array([10.0])], [np.zeros(1)], [np.zeros(1)], 1
+    )
     assert np.allclose(m, [1.0])
     assert np.allclose(v, [0.1])
 
@@ -19,25 +28,36 @@ def test_the_averages_come_back_uncorrected():
 def test_three_steps_as_pytorch_takes_them():
     # torch.optim.Adam([w], lr=0.1) from (1, 2), with these gradients.
     params, m, v = [np.array([1.0, 2.0])], [np.zeros(2)], [np.zeros(2)]
-    want = [[0.900000001, 2.0999999995], [0.8067820382981611, 2.1632042436361556], [0.7537598390422293, 2.127923765820515]]
-    for t, (grad, after) in enumerate(zip([[1.0, -2.0], [0.5, 0.1], [-0.3, 4.0]], want), start=1):
+    want = [
+        [0.900000001, 2.0999999995],
+        [0.8067820382981611, 2.1632042436361556],
+        [0.7537598390422293, 2.127923765820515],
+    ]
+    for t, (grad, after) in enumerate(
+        zip([[1.0, -2.0], [0.5, 0.1], [-0.3, 4.0]], want), start=1
+    ):
         params, m, v = adam_step(params, [np.array(grad)], m, v, t, lr=0.1)
         assert np.allclose(params[0], after, atol=1e-12)
 
 
 def test_each_average_uses_a_beta_of_its_own():
-    # With beta1 = 0 the direction is the present gradient, and with beta2 = 0.5 the size is the root of (4 + 2 * 36) / 3 ...
+    # With beta1 = 0 the direction is the present gradient,
+    # and with beta2 = 0.5 the size is the root of (4 + 2 * 36) / 3 ...
     params, m, v = [np.zeros(1)], [np.zeros(1)], [np.zeros(1)]
     for t, grad in enumerate((2.0, 6.0), start=1):
         before = params[0]
-        params, m, v = adam_step(params, [np.array([grad])], m, v, t, lr=1.0, beta1=0.0, beta2=0.5)
+        params, m, v = adam_step(
+            params, [np.array([grad])], m, v, t, lr=1.0, beta1=0.0, beta2=0.5
+        )
     # ... because the averages of 4 and 36 have the shares 1/4 and 1/2, divided by 3/4.
     assert np.allclose(before - params[0], 6 / np.sqrt((4 + 2 * 36) / 3))
 
 
 def test_a_weight_without_a_gradient_stays():
     with np.errstate(all="raise"):
-        (param,), _, _ = adam_step([np.array([5.0])], [np.zeros(1)], [np.zeros(1)], [np.zeros(1)], 1)
+        (param,), _, _ = adam_step(
+            [np.array([5.0])], [np.zeros(1)], [np.zeros(1)], [np.zeros(1)], 1
+        )
     assert np.array_equal(param, [5.0])
 
 

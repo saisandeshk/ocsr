@@ -3,7 +3,11 @@ import pytest
 from _load import load_solution
 
 _module = load_solution(__file__)
-encode, build_inverse_vocab, decode = _module.encode, _module.build_inverse_vocab, _module.decode
+encode, build_inverse_vocab, decode = (
+    _module.encode,
+    _module.build_inverse_vocab,
+    _module.decode,
+)
 
 VOCAB = {"<unk>": 0, "the": 1, "cat": 2, "sat": 3}
 

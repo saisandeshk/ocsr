@@ -31,9 +31,12 @@ def test_two_arrays_are_multiplied_element_by_element():
 
 
 def test_a_stretched_factor_adds_up_products():
-    # 1 * 100 + 10 * 200. The sum of the gradients, 11, times any value of the batch is something else.
+    # 1 * 100 + 10 * 200. The sum of the gradients, 11,
+    # times any value of the batch is something else.
     batch = np.array([[100.0], [200.0]])
-    grad_batch, grad_scale = mul_backward(np.array([[1.0], [10.0]]), batch, np.array([3.0]))
+    grad_batch, grad_scale = mul_backward(
+        np.array([[1.0], [10.0]]), batch, np.array([3.0])
+    )
     assert grad_scale.shape == (1,)
     assert np.array_equal(grad_scale, [2100])
     assert np.array_equal(grad_batch, [[3], [30]])
@@ -49,7 +52,11 @@ def test_a_number_times_an_array():
 
 def test_both_are_the_measured_slopes():
     rng = np.random.default_rng(0)
-    a, b, g = rng.normal(size=(2, 1, 4)), rng.normal(size=(3, 1)), rng.normal(size=(2, 3, 4))
+    a, b, g = (
+        rng.normal(size=(2, 1, 4)),
+        rng.normal(size=(3, 1)),
+        rng.normal(size=(2, 3, 4)),
+    )
     for grad, array in zip(mul_backward(g, a, b), (a, b)):
         assert grad.shape == array.shape
         for i in np.ndindex(array.shape):

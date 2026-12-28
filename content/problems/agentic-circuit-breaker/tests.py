@@ -27,7 +27,9 @@ class Service:
         try:
             result = self.breaker.call(self.work)
         except S.Refused:
-            assert self.asked == before, "the service was asked, although the call was refused"
+            assert self.asked == before, (
+                "the service was asked, although the call was refused"
+            )
             return "refused"
         except TimeoutError:
             result = "failed"
@@ -71,7 +73,12 @@ def test_after_the_pause_a_success_closes_it():
     assert service.ask(at=129.9) == "refused"
     assert [service.ask(at=130), service.ask(), service.ask()] == ["answer"] * 3
     service.up = False
-    assert [service.ask() for _ in range(4)] == ["failed", "failed", "failed", "refused"], "it counts from 0 again"
+    assert [service.ask() for _ in range(4)] == [
+        "failed",
+        "failed",
+        "failed",
+        "refused",
+    ], "it counts from 0 again"
 
 
 def test_after_a_failed_trial_it_waits_for_a_whole_pause():
@@ -84,7 +91,9 @@ def test_after_a_failed_trial_it_waits_for_a_whole_pause():
 def test_refused_calls_do_not_make_the_pause_longer():
     service = broken(limit=1, pause=10)
     service.up = True
-    assert [service.ask(at=100 + t) for t in range(1, 12)] == ["refused"] * 9 + ["answer"] * 2
+    assert [service.ask(at=100 + t) for t in range(1, 12)] == ["refused"] * 9 + [
+        "answer"
+    ] * 2
 
 
 def test_the_pause_begins_when_the_failure_is_known():

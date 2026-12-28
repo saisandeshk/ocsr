@@ -14,6 +14,9 @@ def slope_along(f: Hill, x: np.ndarray, direction: np.ndarray) -> float:
     ...
 
 
-def headings(f: Hill, x: np.ndarray, rise: float) -> tuple[np.ndarray, np.ndarray] | None:
-    """The directions of length 1, (2,), left and right of the steepest way up, in which f has the slope rise."""
+def headings(
+    f: Hill, x: np.ndarray, rise: float
+) -> tuple[np.ndarray, np.ndarray] | None:
+    """The directions of length 1, (2,), left and right of the steepest way up,
+    in which f has the slope rise."""
     ...

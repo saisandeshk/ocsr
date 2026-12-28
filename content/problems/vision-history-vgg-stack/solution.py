@@ -6,7 +6,8 @@ conv2d_single_filter = load_solution("vision-conv-single-filter").conv2d_single_
 
 
 def stack(image: np.ndarray, kernels: list[np.ndarray], relu: bool) -> np.ndarray:
-    """The image, (H, W), after one filter after the other, each followed by a ReLU if asked for."""
+    """The image, (H, W), after one filter after the other,
+    each followed by a ReLU if asked for."""
     for kernel in kernels:
         image = conv2d_single_filter(image, kernel)
         if relu:

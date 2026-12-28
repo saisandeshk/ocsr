@@ -29,11 +29,15 @@ def test_a_failure_makes_way_for_an_unlucky_plan():
 def test_one_success_does_not_beat_many():
     many = [("open jar", "warm twist", i != 3) for i in range(10)]
     # 1.5 / 2 = 0.75 against 9.5 / 11 = 0.86.
-    assert filled(("open jar", "hit", True), *many).best_plan("open jar") == ["warm", "twist"]
+    assert filled(("open jar", "hit", True), *many).best_plan("open jar") == [
+        "warm",
+        "twist",
+    ]
 
 
 def test_a_similar_run_counts_for_more_than_a_distant_one():
-    # For "a b c": three far successes with 1/5 each are 1.1 / 1.6, a near failure and success are 1.5 / 3 with 1 each.
+    # For "a b c": three far successes with 1/5 each are 1.1 / 1.6,
+    # a near failure and success are 1.5 / 3 with 1 each.
     far = [("c d e", "far", True)] * 3
     e = filled(*far, ("a b c", "near", True), ("a b c", "near", False))
     assert e.best_plan("a b c") == ["far"]

@@ -30,11 +30,15 @@ def by_hand(text, limit):
 
 
 def test_equal_and_different_words():
-    assert same_text("tea", "tea") and not same_text("tea", "team") and same_text("", "")
+    assert (
+        same_text("tea", "tea") and not same_text("tea", "team") and same_text("", "")
+    )
 
 
 def test_both_ways_to_write_an_accent():
-    assert same_text(ONE, TWO) and same_text("\u00c5ngstr\u00f6m", "A\u030angstro\u0308m")
+    assert same_text(ONE, TWO) and same_text(
+        "\u00c5ngstr\u00f6m", "A\u030angstro\u0308m"
+    )
 
 
 def test_an_accent_makes_a_difference():
@@ -47,7 +51,13 @@ def test_capital_letters_do_not_count():
 
 
 def test_plain_letters_are_cut_at_the_limit():
-    assert [cut("house", n) for n in (0, 1, 4, 5, 9)] == ["", "h", "hous", "house", "house"]
+    assert [cut("house", n) for n in (0, 1, 4, 5, 9)] == [
+        "",
+        "h",
+        "hous",
+        "house",
+        "house",
+    ]
 
 
 def test_no_cut_inside_the_bytes_of_a_letter():
@@ -56,15 +66,33 @@ def test_no_cut_inside_the_bytes_of_a_letter():
 
 
 def test_a_letter_does_not_lose_its_mark():
-    assert cut(TWO, 4) == "caf" and cut(TWO, 5) == "caf" and cut(TWO, 6) == TWO and cut(TWO + "s", 6) == TWO
+    assert (
+        cut(TWO, 4) == "caf"
+        and cut(TWO, 5) == "caf"
+        and cut(TWO, 6) == TWO
+        and cut(TWO + "s", 6) == TWO
+    )
 
 
 def test_several_marks_stay_with_their_letter():
     text = "ae\u0323\u0302b"  # an e with a dot below and a hat
-    assert [cut(text, n) for n in range(1, 8)] == ["a", "a", "a", "a", "a", "ae\u0323\u0302", text]
+    assert [cut(text, n) for n in range(1, 8)] == [
+        "a",
+        "a",
+        "a",
+        "a",
+        "a",
+        "ae\u0323\u0302",
+        text,
+    ]
 
 
 def test_many_texts_agree_with_a_walk_from_letter_to_letter():
-    for text in (TWO * 3, "Zoë e\u0301te\u0301 日本 🙂", "\u0301abc", "x\u0301\u0301\u0301y"):
+    for text in (
+        TWO * 3,
+        "Zoë e\u0301te\u0301 日本 🙂",
+        "\u0301abc",
+        "x\u0301\u0301\u0301y",
+    ):
         for limit in range(len(text.encode()) + 2):
             assert cut(text, limit) == by_hand(text, limit)

@@ -8,10 +8,17 @@ kinds_of_points = _module.kinds_of_points
 
 def _by_hand(X, eps, min_points):
     def near(i):
-        return [j for j in range(len(X)) if sum((a - b) ** 2 for a, b in zip(X[i], X[j])) ** 0.5 <= eps]
+        return [
+            j
+            for j in range(len(X))
+            if sum((a - b) ** 2 for a, b in zip(X[i], X[j])) ** 0.5 <= eps
+        ]
 
     core = [len(near(i)) >= min_points for i in range(len(X))]
-    return ["core" if core[i] else "border" if any(core[j] for j in near(i)) else "noise" for i in range(len(X))]
+    return [
+        "core" if core[i] else "border" if any(core[j] for j in near(i)) else "noise"
+        for i in range(len(X))
+    ]
 
 
 def test_a_crowd_and_a_loner():
@@ -31,7 +38,8 @@ def test_a_border_point_is_near_a_core_point():
 
 
 def test_near_a_border_point_is_not_enough():
-    # Only the point 2 has three neighbors besides itself. The point 4 sees the border point 3 alone.
+    # Only the point 2 has three neighbors besides itself.
+    # The point 4 sees the border point 3 alone.
     X = np.array([[1.0], [1.5], [2.0], [3.0], [4.0]])
     assert kinds_of_points(X, 1.0, 4) == ["border", "border", "core", "border", "noise"]
 

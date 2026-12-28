@@ -6,6 +6,7 @@ def shard_size(total: int, N: int) -> int:
 def peak_gradient(layers: list[int], N: int) -> int:
     """The most gradient values that a GPU holds at any moment of the backward pass.
 
-    layers: the number of weights of each layer, in the order of the model. N: the number of GPUs.
+    layers: the number of weights of each layer, in the order of the model.
+    N: the number of GPUs.
     """
     ...

@@ -10,7 +10,9 @@ split_heads, join_projections = _module.split_heads, _module.join_projections
 
 
 def test_one_position_is_cut_into_neighbors():
-    assert np.array_equal(split_heads(np.array([[1, 2, 3, 4, 5, 6]]), 3), [[[1, 2]], [[3, 4]], [[5, 6]]])
+    assert np.array_equal(
+        split_heads(np.array([[1, 2, 3, 4, 5, 6]]), 3), [[[1, 2]], [[3, 4]], [[5, 6]]]
+    )
 
 
 def test_each_head_gets_its_part_of_every_position():
@@ -34,7 +36,10 @@ def test_two_small_matrices_side_by_side():
 def test_one_product_does_the_work_of_all_heads():
     rng = np.random.default_rng(2)
     for h in (1, 2, 3, 4):
-        x, parts = rng.normal(size=(5, 12)), [rng.normal(size=(12, 12 // h)) for _ in range(h)]
+        x, parts = (
+            rng.normal(size=(5, 12)),
+            [rng.normal(size=(12, 12 // h)) for _ in range(h)],
+        )
         heads = split_heads(x @ join_projections(parts), h)
         for i in range(h):
             assert np.allclose(heads[i], x @ parts[i])

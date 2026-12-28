@@ -10,11 +10,16 @@ def nearest_upsample_2x(x: np.ndarray) -> np.ndarray:
     ...
 
 
-def fpn_merge(higher_res: np.ndarray, lower_res: np.ndarray, lateral_kernel: np.ndarray) -> np.ndarray:
-    """Large maps, (C_in, 2H, 2W), brought to D channels, plus the small ones, (D, H, W), made twice as large."""
+def fpn_merge(
+    higher_res: np.ndarray, lower_res: np.ndarray, lateral_kernel: np.ndarray
+) -> np.ndarray:
+    """Large maps, (C_in, 2H, 2W), brought to D channels,
+    plus the small ones, (D, H, W), made twice as large."""
     ...
 
 
-def pyramid(stages: list[np.ndarray], lateral_kernels: list[np.ndarray]) -> list[np.ndarray]:
+def pyramid(
+    stages: list[np.ndarray], lateral_kernels: list[np.ndarray]
+) -> list[np.ndarray]:
     """The merged maps of all stages, from large to small, each with D channels."""
     ...

@@ -5,13 +5,24 @@ import numpy as np
 from _load import load_solution
 
 _module = load_solution(__file__)
-attention_sink_mask, cache_positions = _module.attention_sink_mask, _module.cache_positions
-window_mask = load_solution("txf-modern-sliding-window-attention").build_sliding_window_mask
+attention_sink_mask, cache_positions = (
+    _module.attention_sink_mask,
+    _module.cache_positions,
+)
+window_mask = load_solution(
+    "txf-modern-sliding-window-attention"
+).build_sliding_window_mask
 
 
 def test_a_window_of_two_with_one_sink():
     no = -np.inf
-    want = [[0, no, no, no, no], [0, 0, no, no, no], [0, 0, 0, no, no], [0, no, 0, 0, no], [0, no, no, 0, 0]]
+    want = [
+        [0, no, no, no, no],
+        [0, 0, no, no, no],
+        [0, 0, 0, no, no],
+        [0, no, 0, 0, no],
+        [0, no, no, 0, 0],
+    ]
     assert np.array_equal(attention_sink_mask(5, 2, 1), want)
 
 
@@ -46,7 +57,9 @@ def test_store_and_mask_say_the_same():
     for window_size, num_sinks in ((1, 0), (3, 0), (3, 2), (2, 5), (30, 1)):
         mask = attention_sink_mask(12, window_size, num_sinks)
         for t in range(12):
-            assert np.array_equal(cache_positions(t, window_size, num_sinks), np.flatnonzero(mask[t] == 0))
+            assert np.array_equal(
+                cache_positions(t, window_size, num_sinks), np.flatnonzero(mask[t] == 0)
+            )
 
 
 def test_the_store_does_not_grow_with_the_text():

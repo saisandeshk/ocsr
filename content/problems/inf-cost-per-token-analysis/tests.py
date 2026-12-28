@@ -7,7 +7,8 @@ step_seconds = _module.step_seconds
 dollars_per_million = _module.dollars_per_million
 cheapest = _module.cheapest
 
-# Reads 10 bytes and does 1000 operations per second, for 3600 dollars an hour: a dollar per second.
+# Reads 10 bytes and does 1000 operations per second, for 3600 dollars an hour:
+# a dollar per second.
 TOY = Server("toy", 3600.0, 10.0, 1000.0)
 
 
@@ -27,12 +28,17 @@ def test_a_token_pays_its_share_of_the_step():
 
 def test_the_price_halves_with_twice_the_batch_and_then_stays():
     prices = [dollars_per_million(TOY, 40, 50, b) for b in (20, 40, 80, 160, 1000)]
-    assert prices[1] == pytest.approx(prices[0] / 2) and prices[2] == pytest.approx(prices[0] / 4)
-    assert prices[3] == pytest.approx(prices[2]) and prices[4] == pytest.approx(prices[2])
+    assert prices[1] == pytest.approx(prices[0] / 2) and prices[2] == pytest.approx(
+        prices[0] / 4
+    )
+    assert prices[3] == pytest.approx(prices[2]) and prices[4] == pytest.approx(
+        prices[2]
+    )
 
 
 def test_a_large_model_on_eight_a100():
-    # 70 billion weights of 2 bytes, 2 operations each. One A100: 2.039 TB/s and 312 TFLOP/s.
+    # 70 billion weights of 2 bytes, 2 operations each.
+    # One A100: 2.039 TB/s and 312 TFLOP/s.
     node = Server("8 x A100", 12.0, 8 * 2.039e12, 8 * 312e12)
     assert step_seconds(node, 140e9, 140e9, 1) == pytest.approx(8.583e-3, rel=1e-3)
     assert dollars_per_million(node, 140e9, 140e9, 1) == pytest.approx(28.61, rel=1e-3)

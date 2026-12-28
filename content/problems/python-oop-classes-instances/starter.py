@@ -13,7 +13,10 @@ class History:
         ...
 
     def best(self, name: str, mode: str = "min") -> tuple[int, float]:
-        """The step and the value of the smallest one, or with "max" of the largest. The first of equal ones."""
+        """The step and the value of the smallest one, or with "max" of the largest.
+
+        The first of equal ones.
+        """
         ...
 
     def names(self) -> list[str]:

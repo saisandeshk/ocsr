@@ -6,13 +6,16 @@ import numpy as np
 def errors(
     W: np.ndarray, X: np.ndarray, y: np.ndarray, X_new: np.ndarray, y_new: np.ndarray
 ) -> tuple[float, float]:
-    """The mean squared errors on the examples that the output weights were fitted to, and on new ones.
+    """The mean squared errors on the examples that the output weights were fitted to,
+    and on new ones.
 
     W: (d, width). X: (n, d). y: (n,).
     """
     hidden, hidden_new = np.maximum(X @ W, 0), np.maximum(X_new @ W, 0)
     a = np.linalg.lstsq(hidden, y, rcond=None)[0]
-    return float(np.mean((hidden @ a - y) ** 2)), float(np.mean((hidden_new @ a - y_new) ** 2))
+    return float(np.mean((hidden @ a - y) ** 2)), float(
+        np.mean((hidden_new @ a - y_new) ** 2)
+    )
 
 
 def curve(widths: list[int], trials: int, make_data: Callable, d: int) -> np.ndarray:

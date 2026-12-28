@@ -33,7 +33,9 @@ def test_more_workers_than_rows():
 def test_a_message_is_a_sum_and_a_count():
     w, X, y = some(5)
     total, rows = local_step(w, X, y)
-    assert rows == 5 and np.allclose(total, 5 * full(w, X, y)) and total.shape == w.shape
+    assert (
+        rows == 5 and np.allclose(total, 5 * full(w, X, y)) and total.shape == w.shape
+    )
 
 
 def test_a_worker_without_rows_sends_zeros():

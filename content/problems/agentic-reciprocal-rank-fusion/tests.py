@@ -3,7 +3,10 @@ import inspect
 from _load import load_solution
 
 _module = load_solution(__file__)
-reciprocal_rank_fusion, fuse_searches = _module.reciprocal_rank_fusion, _module.fuse_searches
+reciprocal_rank_fusion, fuse_searches = (
+    _module.reciprocal_rank_fusion,
+    _module.fuse_searches,
+)
 
 
 def test_one_list_stays_as_it_is():
@@ -23,7 +26,8 @@ def test_a_small_k_favors_the_top():
 
 
 def test_ranks_count_from_one():
-    # k = 1: a has 1/2, b has 1/3 + 1/4. Counted from 0, a would be ahead with 1 against 1/2 + 1/3.
+    # k = 1: a has 1/2, b has 1/3 + 1/4.
+    # Counted from 0, a would be ahead with 1 against 1/2 + 1/3.
     lists = [["a", "b", "d"], ["c", "d", "b"]]
     assert reciprocal_rank_fusion(lists, k=1) == ["b", "d", "a", "c"]
 
@@ -38,7 +42,9 @@ def test_sixty_is_the_default():
 
 
 def test_empty_lists_and_empty_searches():
-    assert reciprocal_rank_fusion([]) == [] and reciprocal_rank_fusion([[], ["a"], []]) == ["a"]
+    assert reciprocal_rank_fusion([]) == [] and reciprocal_rank_fusion(
+        [[], ["a"], []]
+    ) == ["a"]
     assert fuse_searches([]) == [] and fuse_searches([{}, {"a": 1.0}]) == ["a"]
 
 
@@ -55,7 +61,11 @@ def test_the_scale_of_a_search_does_not_matter():
 
 def test_equal_scores_are_ordered_by_name():
     # b was found first and is second, so all three have 1 point: 1, 1/2 + 1/2 and 1.
-    assert fuse_searches([{"b": 1.0, "a": 1.0}, {"b": 2.0, "c": 3.0}], k=0) == ["a", "b", "c"]
+    assert fuse_searches([{"b": 1.0, "a": 1.0}, {"b": 2.0, "c": 3.0}], k=0) == [
+        "a",
+        "b",
+        "c",
+    ]
     assert fuse_searches([{"b": 1.0, "a": 1.0}]) == ["a", "b"]
 
 
@@ -69,4 +79,7 @@ def test_the_arguments_stay_as_they_were():
     lists, searches = [["b", "a"], ["a"]], [{"b": 1.0, "a": 2.0}]
     reciprocal_rank_fusion(lists)
     fuse_searches(searches)
-    assert lists == [["b", "a"], ["a"]] and list(searches[0].items()) == [("b", 1.0), ("a", 2.0)]
+    assert lists == [["b", "a"], ["a"]] and list(searches[0].items()) == [
+        ("b", 1.0),
+        ("a", 2.0),
+    ]

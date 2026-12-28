@@ -4,10 +4,12 @@ def cents(price: str) -> int:
 
 
 def with_tax(amount: int, percent: int) -> int:
-    """An amount in cents plus so many percent of it, rounded to whole cents, half a cent up."""
+    """An amount in cents plus so many percent of it, rounded to whole cents,
+    half a cent up."""
     ...
 
 
 def receipt(items: list[tuple[str, int, str]]) -> str:
-    """The lines of a receipt for items (name, count, price), and a line with the total."""
+    """The lines of a receipt for items (name, count, price),
+    and a line with the total."""
     ...

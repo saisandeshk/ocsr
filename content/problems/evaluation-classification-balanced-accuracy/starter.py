@@ -2,7 +2,8 @@ import numpy as np
 
 
 def recalls(y_true: np.ndarray, y_pred: np.ndarray) -> dict:
-    """For each class of y_true, (N,), the share of its cases that y_pred, (N,), has right."""
+    """For each class of y_true, (N,), the share of its cases
+    that y_pred, (N,), has right."""
     ...
 
 

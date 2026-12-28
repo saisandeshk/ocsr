@@ -11,12 +11,17 @@ mean_pass_hat_k = _module.mean_pass_hat_k
 
 
 def test_one_run_is_the_success_rate():
-    assert math.isclose(pass_hat_k(10, 7, 1), 0.7) and math.isclose(pass_at_k(10, 7, 1), 0.7)
+    assert math.isclose(pass_hat_k(10, 7, 1), 0.7) and math.isclose(
+        pass_at_k(10, 7, 1), 0.7
+    )
 
 
 def test_two_runs_by_hand():
-    # 5 runs have 10 pairs. With 3 successes, 3 pairs are all good and 1 pair is all bad.
-    assert math.isclose(pass_hat_k(5, 3, 2), 0.3) and math.isclose(pass_at_k(5, 3, 2), 0.9)
+    # 5 runs have 10 pairs. With 3 successes, 3 pairs are all good and 1
+    # pair is all bad.
+    assert math.isclose(pass_hat_k(5, 3, 2), 0.3) and math.isclose(
+        pass_at_k(5, 3, 2), 0.9
+    )
 
 
 def test_all_choices_counted_one_by_one():
@@ -24,17 +29,26 @@ def test_all_choices_counted_one_by_one():
         runs = [True] * c + [False] * (7 - c)
         for k in range(1, 8):
             draws = list(combinations(runs, k))
-            assert math.isclose(pass_hat_k(7, c, k), sum(map(all, draws)) / len(draws), abs_tol=1e-12)
-            assert math.isclose(pass_at_k(7, c, k), sum(map(any, draws)) / len(draws), abs_tol=1e-12)
+            assert math.isclose(
+                pass_hat_k(7, c, k), sum(map(all, draws)) / len(draws), abs_tol=1e-12
+            )
+            assert math.isclose(
+                pass_at_k(7, c, k), sum(map(any, draws)) / len(draws), abs_tol=1e-12
+            )
 
 
 def test_the_estimates_are_right_on_average():
-    # All outcomes of 6 runs with a true rate of 0.3, each weighted with its probability.
+    # All outcomes of 6 runs with a true rate of 0.3,
+    # each weighted with its probability.
     n, p = 6, 0.3
     for k in (1, 2, 4):
         chances = [math.comb(n, c) * p**c * (1 - p) ** (n - c) for c in range(n + 1)]
-        assert math.isclose(sum(w * pass_hat_k(n, c, k) for c, w in enumerate(chances)), p**k)
-        assert math.isclose(sum(w * pass_at_k(n, c, k) for c, w in enumerate(chances)), 1 - (1 - p) ** k)
+        assert math.isclose(
+            sum(w * pass_hat_k(n, c, k) for c, w in enumerate(chances)), p**k
+        )
+        assert math.isclose(
+            sum(w * pass_at_k(n, c, k) for c, w in enumerate(chances)), 1 - (1 - p) ** k
+        )
 
 
 def test_only_successes_and_only_failures():
@@ -68,4 +82,6 @@ def test_the_mean_is_over_tasks():
 
 def test_every_task_counts_the_same():
     assert math.isclose(mean_pass_hat_k([100, 2], [0, 2], 2), 0.5)
-    assert math.isclose(mean_pass_hat_k([5, 4, 3], [3, 2, 3], 2), (3 / 10 + 1 / 6 + 1) / 3)
+    assert math.isclose(
+        mean_pass_hat_k([5, 4, 3], [3, 2, 3], 2), (3 / 10 + 1 / 6 + 1) / 3
+    )

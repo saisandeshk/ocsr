@@ -6,7 +6,10 @@ rng = np.random.default_rng(0)
 
 
 def test_every_word_gets_the_vector_of_its_place():
-    words, places = np.array([[1.0, 2.0], [3.0, 4.0]]), np.array([[10.0, 0.0], [0.0, 10.0]])
+    words, places = (
+        np.array([[1.0, 2.0], [3.0, 4.0]]),
+        np.array([[10.0, 0.0], [0.0, 10.0]]),
+    )
     np.testing.assert_allclose(combine_embeddings(words, places), [[11, 2], [3, 14]])
 
 

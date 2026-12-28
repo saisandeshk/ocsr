@@ -2,16 +2,26 @@ from collections.abc import Callable
 
 
 class Library:
-    """Skills that call each other. A new one is taken in only if all of them work afterwards."""
+    """Skills that call each other.
+
+    A new one is taken in only if all of them work afterwards.
+    """
 
     def __init__(self):
         self.skills: dict[str, tuple[Callable, Callable]] = {}
 
-    def add(self, name: str, skill: Callable, check: Callable[["Library"], bool]) -> list[str]:
-        """Take a skill in, unless a check fails. The names of the skills whose checks failed."""
+    def add(
+        self, name: str, skill: Callable, check: Callable[["Library"], bool]
+    ) -> list[str]:
+        """Take a skill in, unless a check fails.
+
+        The names of the skills whose checks failed.
+        """
         before = dict(self.skills)
         self.skills[name] = (skill, check)
-        failed = [n for n, (_, works) in list(self.skills.items()) if not self._passes(works)]
+        failed = [
+            n for n, (_, works) in list(self.skills.items()) if not self._passes(works)
+        ]
         if failed:
             self.skills = before
         return failed

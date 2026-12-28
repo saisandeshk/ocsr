@@ -28,13 +28,19 @@ def test_each_step_goes_along_an_edge():
 def test_all_neighbors_are_equally_likely():
     walks = random_walks(star(5), 2000, 2, np.random.default_rng(2))
     from_center = walks[walks[:, 0] == 0, 1]
-    assert np.allclose(np.bincount(from_center, minlength=5) / 2000, [0, 0.25, 0.25, 0.25, 0.25], atol=0.04)
+    assert np.allclose(
+        np.bincount(from_center, minlength=5) / 2000,
+        [0, 0.25, 0.25, 0.25, 0.25],
+        atol=0.04,
+    )
 
 
 def test_a_long_walk_visits_nodes_by_their_degree():
     A = np.array([[0, 1, 1, 1], [1, 0, 1, 0], [1, 1, 0, 0], [1, 0, 0, 0]], dtype=float)
     walks = random_walks(A, 5, 1000, np.random.default_rng(3))
-    assert np.allclose(np.bincount(walks.ravel()) / walks.size, A.sum(axis=1) / A.sum(), atol=0.02)
+    assert np.allclose(
+        np.bincount(walks.ravel()) / walks.size, A.sum(axis=1) / A.sum(), atol=0.02
+    )
 
 
 def test_pairs_within_the_window_by_hand():
@@ -45,7 +51,10 @@ def test_pairs_within_the_window_by_hand():
 
 
 def test_the_table_agrees_with_counting_every_pair():
-    walks, slow = np.random.default_rng(4).integers(0, 6, size=(7, 12)), np.zeros((6, 6))
+    walks, slow = (
+        np.random.default_rng(4).integers(0, 6, size=(7, 12)),
+        np.zeros((6, 6)),
+    )
     for walk in walks:
         for s in range(12):
             for t in range(12):

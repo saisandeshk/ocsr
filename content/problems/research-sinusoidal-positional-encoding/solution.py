@@ -6,7 +6,10 @@ def _speeds(d):
 
 
 def sinusoidal_positional_encoding(T: int, d: int) -> np.ndarray:
-    """A row for each position: sines in the even columns, cosines in the odd ones. (T, d), d even."""
+    """A row for each position: sines in the even columns, cosines in the odd ones.
+
+    (T, d), d even.
+    """
     angles = np.arange(T)[:, None] * _speeds(d)
     pe = np.empty((T, d))
     pe[:, 0::2] = np.sin(angles)

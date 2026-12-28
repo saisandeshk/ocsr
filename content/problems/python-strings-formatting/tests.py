@@ -7,11 +7,19 @@ cents, with_tax, receipt = mod.cents, mod.with_tax, mod.receipt
 
 
 def test_prices_with_two_one_and_no_digits():
-    assert [cents(p) for p in ("2.35", "0.5", "7", "0.05", "104.50")] == [235, 50, 700, 5, 10_450]
+    assert [cents(p) for p in ("2.35", "0.5", "7", "0.05", "104.50")] == [
+        235,
+        50,
+        700,
+        5,
+        10_450,
+    ]
 
 
 def test_every_price_up_to_a_hundred_is_exact():
-    assert [cents(f"{c // 100}.{c % 100:02d}") for c in range(10_000)] == list(range(10_000))
+    assert [cents(f"{c // 100}.{c % 100:02d}") for c in range(10_000)] == list(
+        range(10_000)
+    )
     assert type(cents("3")) is int
 
 
@@ -38,12 +46,18 @@ def test_the_columns_of_a_receipt():
 
 def test_thousands_and_small_amounts():
     lines = receipt([("car", 1, "1234567.5"), ("nail", 1, "0.05")]).split("\n")
-    assert [line[16:] for line in lines] == ["1,234,567.50".rjust(10), "      0.05", "1,234,567.55".rjust(10)]
+    assert [line[16:] for line in lines] == [
+        "1,234,567.50".rjust(10),
+        "      0.05",
+        "1,234,567.55".rjust(10),
+    ]
 
 
 def test_long_names_do_not_move_the_columns():
     lines = receipt([("a very long name indeed", 10, "1"), ("b", 2, "1.1")]).split("\n")
-    assert lines[0] == "a very long   10     10.00" and {len(line) for line in lines} == {26}
+    assert lines[0] == "a very long   10     10.00" and {
+        len(line) for line in lines
+    } == {26}
 
 
 def test_no_items_leave_only_the_total():

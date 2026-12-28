@@ -11,7 +11,13 @@ TENS = [0, 10, 20, 30, 40, 50, 60, 70]
 def test_a_vector_looks_at_the_list():
     numbers = list(TENS)
     v = Vector(numbers)
-    assert len(v) == 8 and v[0] == 0 and v[3] == 30 and v.buffer is numbers and v.tolist() == TENS
+    assert (
+        len(v) == 8
+        and v[0] == 0
+        and v[3] == 30
+        and v.buffer is numbers
+        and v.tolist() == TENS
+    )
 
 
 def test_from_an_offset_with_a_stride():

@@ -10,7 +10,9 @@ def test_nine_pixels_by_hand():
     img = np.array([[1.0, 2.0, 4.0], [0.0, 9.0, 5.0], [7.0, 1.0, 3.0]])
     gx, gy = sobel_gradients(img)
     assert gx.shape == gy.shape == (1, 1)
-    assert gx[0, 0] == (4 - 1) + 2 * (5 - 0) + (3 - 7) and gy[0, 0] == (7 - 1) + 2 * (1 - 2) + (3 - 4)
+    assert gx[0, 0] == (4 - 1) + 2 * (5 - 0) + (3 - 7) and gy[0, 0] == (7 - 1) + 2 * (
+        1 - 2
+    ) + (3 - 4)
 
 
 def test_a_ramp_has_the_same_slope_everywhere():
@@ -27,7 +29,9 @@ def test_an_even_picture_has_no_edges():
 def test_the_strength_joins_both_directions():
     r, c = np.indices((5, 5)).astype(float)
     strength, direction = sobel_edges(3 * c + 4 * r)
-    assert np.allclose(strength, 40) and np.allclose(direction, np.degrees(np.arctan2(4, 3)))
+    assert np.allclose(strength, 40) and np.allclose(
+        direction, np.degrees(np.arctan2(4, 3))
+    )
 
 
 def test_the_direction_goes_all_the_way_round():

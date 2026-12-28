@@ -27,7 +27,9 @@ def test_a_sure_model_keeps_one_token():
 
 
 def test_it_ends_where_p_is_reached_exactly():
-    assert np.allclose(top_p_filter(np.array([0.25, 0.5, 0.125, 0.125]), 0.75), [1 / 3, 2 / 3, 0, 0])
+    assert np.allclose(
+        top_p_filter(np.array([0.25, 0.5, 0.125, 0.125]), 0.75), [1 / 3, 2 / 3, 0, 0]
+    )
 
 
 def test_a_sum_that_rounding_put_a_hair_below_p():

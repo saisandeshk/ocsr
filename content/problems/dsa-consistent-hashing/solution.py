@@ -3,7 +3,10 @@ import hashlib
 
 
 class Ring:
-    """Servers on a circle, each at many places. A key belongs to the server that follows it."""
+    """Servers on a circle, each at many places.
+
+    A key belongs to the server that follows it.
+    """
 
     def __init__(self, places: int = 100):
         """An empty circle, on which each server will stand at so many places."""
@@ -25,7 +28,8 @@ class Ring:
         self.circle = [place for place in self.circle if place[1] != server]
 
     def owners(self, key: str, copies: int) -> list[str]:
-        """The first `copies` different servers that follow a key, the nearest one first."""
+        """The first `copies` different servers that follow a key,
+        the nearest one first."""
         found: list[str] = []
         start = bisect.bisect_left(self.circle, (position(key), ""))
         for step in range(len(self.circle)):
@@ -41,5 +45,6 @@ class Ring:
 
 
 def position(text: str) -> int:
-    """Where a text stands on the circle: a number from 0 to 2**64 - 1, the same in every program."""
+    """Where a text stands on the circle: a number from 0 to 2**64 - 1,
+    the same in every program."""
     return int.from_bytes(hashlib.md5(text.encode()).digest()[:8], "big")

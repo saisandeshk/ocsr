@@ -13,7 +13,9 @@ def test_the_training_rows_lie_around_0():
 
 def test_the_test_rows_use_what_the_training_has_learned():
     # The mean is 2 and the standard deviation 1.
-    _, test = standard_scale_no_leakage(np.array([[1.0], [3.0]]), np.array([[2.0], [7.0], [0.0]]))
+    _, test = standard_scale_no_leakage(
+        np.array([[1.0], [3.0]]), np.array([[2.0], [7.0], [0.0]])
+    )
     assert np.allclose(test, [[0], [5], [-2]])
 
 
@@ -33,7 +35,9 @@ def test_a_single_test_row_stays_where_it_is():
 
 def test_a_column_with_equal_values():
     with np.errstate(all="raise"):
-        train, test = standard_scale_no_leakage(np.full((10, 1), 0.1), np.array([[0.1], [1.1]]))
+        train, test = standard_scale_no_leakage(
+            np.full((10, 1), 0.1), np.array([[0.1], [1.1]])
+        )
     assert np.allclose(train, 0) and np.allclose(test, [[0], [1]])
 
 

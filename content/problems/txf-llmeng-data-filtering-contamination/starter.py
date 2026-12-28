@@ -10,5 +10,6 @@ def faults(page: str) -> list[str]:
 
 
 def clean(pages: Iterable[str]) -> tuple[list[str], dict[str, int]]:
-    """The pages without a fault, and for each fault the number of pages that have only this one."""
+    """The pages without a fault, and for each fault the number of pages that have
+    only this one."""
     ...

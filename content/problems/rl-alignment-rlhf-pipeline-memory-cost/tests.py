@@ -10,7 +10,12 @@ def test_a_model_that_learns_takes_eight_times_as_much():
 
 
 def test_models_of_different_sizes_add_up():
-    assert memory([LEARNS, {"weights": 7, "trained": False}, {"weights": 1, "trained": True}]) == 1600 + 14 + 16
+    assert (
+        memory(
+            [LEARNS, {"weights": 7, "trained": False}, {"weights": 1, "trained": True}]
+        )
+        == 1600 + 14 + 16
+    )
 
 
 def test_adapters_share_the_model_below_them():
@@ -33,7 +38,11 @@ def test_an_adapter_can_be_left_out_and_its_model_cannot():
 
 
 def test_the_cheapest_plan_wins():
-    plans = {"a": [LEARNS, FROZEN], "b": [FROZEN, {"on": 0, "adapter": 1}], "c": [LEARNS]}
+    plans = {
+        "a": [LEARNS, FROZEN],
+        "b": [FROZEN, {"on": 0, "adapter": 1}],
+        "c": [LEARNS],
+    }
     assert cheapest(plans) == "b"
 
 

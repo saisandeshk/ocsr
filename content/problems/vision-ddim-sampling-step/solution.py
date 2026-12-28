@@ -7,8 +7,11 @@ from _load import load_solution
 best_predictor = load_solution("vision-noise-prediction-loss").best_predictor
 
 
-def ddim_step(x_t: np.ndarray, eps_pred: np.ndarray, t: int, t_prev: int, alpha_bars: np.ndarray) -> np.ndarray:
-    """From noise level t to level t_prev, where -1 is the clean picture, with the guess eps_pred of the noise."""
+def ddim_step(
+    x_t: np.ndarray, eps_pred: np.ndarray, t: int, t_prev: int, alpha_bars: np.ndarray
+) -> np.ndarray:
+    """From noise level t to level t_prev, where -1 is the clean picture,
+    with the guess eps_pred of the noise."""
     bar, bar_prev = (alpha_bars[level] if level >= 0 else 1.0 for level in (t, t_prev))
     clean = (x_t - np.sqrt(1 - bar) * eps_pred) / np.sqrt(bar)
     return np.sqrt(bar_prev) * clean + np.sqrt(1 - bar_prev) * eps_pred

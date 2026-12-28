@@ -25,7 +25,11 @@ def test_one_stream_ends_long_before_the_other():
 
 
 def test_an_empty_stream():
-    assert merge([], [1, 2]) == [1, 2] and merge([1, 2], []) == [1, 2] and merge([], []) == []
+    assert (
+        merge([], [1, 2]) == [1, 2]
+        and merge([1, 2], []) == [1, 2]
+        and merge([], []) == []
+    )
 
 
 def test_streams_without_a_length():
@@ -40,7 +44,12 @@ def test_items_that_look_like_nothing():
 
 def test_of_equal_items_those_of_a_come_first():
     a, b = [Task(1, "a"), Task(2, "a")], [Task(1, "b"), Task(2, "b")]
-    assert [(t.time, t.source) for t in merge(a, b)] == [(1, "a"), (1, "b"), (2, "a"), (2, "b")]
+    assert [(t.time, t.source) for t in merge(a, b)] == [
+        (1, "a"),
+        (1, "b"),
+        (2, "a"),
+        (2, "b"),
+    ]
 
 
 def test_the_lists_are_left_as_they_were():

@@ -9,12 +9,16 @@ pca_transform = _module.pca_transform
 
 def cloud(N=60, seed=0):
     rng = np.random.default_rng(seed)
-    return rng.normal(size=(N, 4)) * [5, 3, 1, 0.2] @ np.linalg.qr(rng.normal(size=(4, 4)))[0] + [10, -20, 5, 0]
+    return rng.normal(size=(N, 4)) * [5, 3, 1, 0.2] @ np.linalg.qr(
+        rng.normal(size=(4, 4))
+    )[0] + [10, -20, 5, 0]
 
 
 def test_points_on_a_slanted_line():
     model = pca_fit(np.array([[3.0, 4.0], [6.0, 8.0], [9.0, 12.0]]), 1)
-    assert np.allclose(model["mean"], [6, 8]) and np.allclose(model["components"], [[0.6, 0.8]])
+    assert np.allclose(model["mean"], [6, 8]) and np.allclose(
+        model["components"], [[0.6, 0.8]]
+    )
     # The points are 5 apart on the line.
     assert np.allclose(model["explained_variance"], [25.0])
 
@@ -27,7 +31,9 @@ def test_the_directions_have_length_1_and_right_angles():
 def test_the_variances_are_those_of_the_coordinates():
     X = cloud()
     model = pca_fit(X, 4)
-    assert np.allclose(pca_transform(model, X).var(axis=0, ddof=1), model["explained_variance"])
+    assert np.allclose(
+        pca_transform(model, X).var(axis=0, ddof=1), model["explained_variance"]
+    )
     assert (np.diff(model["explained_variance"]) < 0).all()
 
 
@@ -66,7 +72,10 @@ def test_new_rows_are_measured_from_the_learned_mean():
 def test_more_features_than_rows():
     X = np.random.default_rng(4).normal(size=(3, 10))
     model = pca_fit(X, 2)
-    assert model["components"].shape == (2, 10) and pca_transform(model, X).shape == (3, 2)
+    assert model["components"].shape == (2, 10) and pca_transform(model, X).shape == (
+        3,
+        2,
+    )
 
 
 def test_the_data_are_left_as_they_were():

@@ -48,7 +48,9 @@ def test_a_long_answer_weighs_more():
     # Row 0 has 4 answer words that cost log 2, row 1 has one that costs nothing.
     logits, ids = np.zeros((2, 5, 2)), np.zeros((2, 5), dtype=int)
     logits[1, :, 0] = 100
-    assert np.isclose(sft_loss(logits, ids, np.array([1, 1]), np.array([5, 2])), 4 / 5 * np.log(2))
+    assert np.isclose(
+        sft_loss(logits, ids, np.array([1, 1]), np.array([5, 2])), 4 / 5 * np.log(2)
+    )
 
 
 def test_questions_and_fillers_do_not_count():
@@ -66,7 +68,9 @@ def test_large_scores_do_not_overflow():
     logits = np.zeros((1, 3, 2))
     logits[0, 0], logits[0, 1] = [2000, -2000], [2000, -2000]
     with np.errstate(over="raise", invalid="raise", divide="raise"):
-        assert np.isclose(sft_loss(logits, np.array([[0, 0, 1]]), np.array([1]), np.array([3])), 2000)
+        assert np.isclose(
+            sft_loss(logits, np.array([[0, 0, 1]]), np.array([1]), np.array([3])), 2000
+        )
 
 
 def test_the_arrays_stay_as_they_were():

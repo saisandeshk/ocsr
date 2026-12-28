@@ -12,7 +12,8 @@ def train_head(
     lr: float,
     batch: int = 64,
 ) -> Callable[[np.ndarray], np.ndarray]:
-    """A function from K pictures to K classes: the frozen body, and a head that was trained on its features.
+    """A function from K pictures to K classes: the frozen body,
+    and a head that was trained on its features.
 
     body: K pictures to (K, D). X: N pictures. y: (N,), 0 to classes - 1.
     """

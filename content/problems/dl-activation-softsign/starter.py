@@ -7,5 +7,8 @@ def softsign(x: np.ndarray) -> np.ndarray:
 
 
 def softsign_backward(grad_output: np.ndarray, output: np.ndarray) -> np.ndarray:
-    """The gradient for x, from the gradient for the output and the output itself. All have the same shape."""
+    """The gradient for x, from the gradient for the output and the output itself.
+
+    All have the same shape.
+    """
     ...

@@ -5,16 +5,22 @@ import numpy as np
 from _load import load_solution
 
 _module = load_solution(__file__)
-feedforward_sublayer, feedforward_backward = _module.feedforward_sublayer, _module.feedforward_backward
+feedforward_sublayer, feedforward_backward = (
+    _module.feedforward_sublayer,
+    _module.feedforward_backward,
+)
 
 
 def _case(*batch, d=3, h=5, seed=0):
     rng = np.random.default_rng(seed)
-    return [rng.normal(size=shape) for shape in ((*batch, d), (h, d), (h,), (d, h), (d,))]
+    return [
+        rng.normal(size=shape) for shape in ((*batch, d), (h, d), (h,), (d, h), (d,))
+    ]
 
 
 def test_one_word_by_hand():
-    # The hidden layer is GELU of 1 and of -1: 1 * 0.8413 and -1 * 0.1587. Their sum is 0.6827.
+    # The hidden layer is GELU of 1 and of -1: 1 * 0.8413 and -1 * 0.1587.
+    # Their sum is 0.6827.
     x, W1, W2 = np.array([[1.0]]), np.array([[1.0], [-1.0]]), np.array([[1.0, 1.0]])
     got = feedforward_sublayer(x, W1, np.zeros(2), W2, np.array([10.0]))
     assert np.allclose(got, [[10 + math.erf(1 / math.sqrt(2))]])

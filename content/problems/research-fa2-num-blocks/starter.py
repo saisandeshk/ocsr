@@ -4,7 +4,10 @@ def num_blocks(n: int, block: int) -> int:
 
 
 def units_by_head(batch: int, heads: int, n: int, block: int, cores: int) -> int:
-    """The units of time if each head of each sequence is one job. A core does one block of queries in a unit."""
+    """The units of time if each head of each sequence is one job.
+
+    A core does one block of queries in a unit.
+    """
     ...
 
 

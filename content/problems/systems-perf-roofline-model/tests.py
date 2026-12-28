@@ -29,16 +29,28 @@ def test_the_share_falls_when_the_memory_decides():
 
 
 def test_the_share_of_a_sum_does_not_depend_on_its_size():
-    got = {round(mod.share_of_peak(mod.add_vectors(n), **CARD), 9) for n in (1, 50, 10**6)}
+    got = {
+        round(mod.share_of_peak(mod.add_vectors(n), **CARD), 9) for n in (1, 50, 10**6)
+    }
     assert len(got) == 1
 
 
 def test_a_product_reaches_the_roof_at_the_corner():
     # The corner is at 10 operations per byte, and n / 6 = 10 for n = 60.
-    shares = [mod.share_of_peak(mod.multiply_matrices(n), **CARD) for n in (30, 60, 120)]
-    assert math.isclose(shares[0], 0.5) and math.isclose(shares[1], 1) and math.isclose(shares[2], 1)
+    shares = [
+        mod.share_of_peak(mod.multiply_matrices(n), **CARD) for n in (30, 60, 120)
+    ]
+    assert (
+        math.isclose(shares[0], 0.5)
+        and math.isclose(shares[1], 1)
+        and math.isclose(shares[2], 1)
+    )
 
 
 def test_more_arithmetic_does_not_help_a_sum():
     load = mod.add_vectors(1000)
-    assert mod.seconds(load, 1e6, 100.0) == mod.seconds(load, 1e9, 100.0) > mod.seconds(load, 1e6, 200.0)
+    assert (
+        mod.seconds(load, 1e6, 100.0)
+        == mod.seconds(load, 1e9, 100.0)
+        > mod.seconds(load, 1e6, 200.0)
+    )

@@ -8,7 +8,10 @@ NearestCentroid = load_solution(__file__).NearestCentroid
 def test_the_centroid_is_the_mean():
     model = NearestCentroid()
     model.learn(np.array([[1.0, 2.0], [3.0, 6.0], [9.0, 9.0]]), ["a", "a", "b"])
-    assert model.centroid("a").tolist() == [2, 4] and model.centroid("b").tolist() == [9, 9]
+    assert model.centroid("a").tolist() == [2, 4] and model.centroid("b").tolist() == [
+        9,
+        9,
+    ]
 
 
 def test_the_nearest_centroid_gives_the_label():
@@ -27,7 +30,9 @@ def test_portions_and_order_make_no_difference():
         pieces.learn(X[part], [labels[i] for i in part])
     for name in set(labels):
         want = np.mean([x for x, l in zip(X, labels) if l == name], axis=0)
-        assert np.allclose(once.centroid(name), want) and np.allclose(pieces.centroid(name), want)
+        assert np.allclose(once.centroid(name), want) and np.allclose(
+            pieces.centroid(name), want
+        )
 
 
 def test_a_class_can_come_later():

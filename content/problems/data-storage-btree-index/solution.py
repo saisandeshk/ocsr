@@ -5,7 +5,9 @@ from dataclasses import dataclass
 
 def build(keys: Sequence, size: int) -> list["Leaf | Inner"]:
     """All pages of an index on these sorted keys: the leaves first, the root last."""
-    pages = [Leaf(list(keys[i : i + size]), i // size + 1) for i in range(0, len(keys), size)] or [Leaf([], None)]
+    pages = [
+        Leaf(list(keys[i : i + size]), i // size + 1) for i in range(0, len(keys), size)
+    ] or [Leaf([], None)]
     pages[-1].next = None
     level = range(len(pages))
     while len(level) > 1:

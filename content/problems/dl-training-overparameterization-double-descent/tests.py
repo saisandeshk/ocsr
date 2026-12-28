@@ -12,7 +12,9 @@ def make_data(rng, n=12, d=4):
 def test_one_hidden_number_by_hand():
     # The hidden layer is 1, 2 and 0. The best factor is (1 * 3 + 2 * 1) / 5 = 1.
     X, y = np.array([[1.0], [2.0], [-3.0]]), np.array([3.0, 1.0, 1.0])
-    seen, new = errors(np.array([[1.0]]), X, y, np.array([[4.0], [-1.0]]), np.array([5.0, 2.0]))
+    seen, new = errors(
+        np.array([[1.0]]), X, y, np.array([[4.0], [-1.0]]), np.array([5.0, 2.0])
+    )
     assert seen == pytest.approx((4 + 1 + 1) / 3)
     assert new == pytest.approx((1 + 4) / 2)
 
@@ -28,7 +30,9 @@ def test_among_many_fits_the_shortest_is_taken():
     # Two equal hidden numbers: the weight is shared
     X, W = np.array([[1.0]]), np.array([[1.0, 1.0]])
     seen, new = errors(W, X, np.array([4.0]), np.array([[2.0]]), np.array([8.0]))
-    assert seen == pytest.approx(0.0, abs=1e-20) and new == pytest.approx(0.0, abs=1e-20)
+    assert seen == pytest.approx(0.0, abs=1e-20) and new == pytest.approx(
+        0.0, abs=1e-20
+    )
 
 
 def test_the_curve_is_the_median_over_the_trials():

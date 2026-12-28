@@ -2,7 +2,10 @@ import numpy as np
 
 
 def token_losses(logits: np.ndarray, token_ids: np.ndarray) -> np.ndarray:
-    """-log p of the next word at each position that has one. (..., T, V) and (..., T) to (..., T-1)."""
+    """-log p of the next word at each position that has one.
+
+    (..., T, V) and (..., T) to (..., T-1).
+    """
     scores, answers = logits[..., :-1, :], token_ids[..., 1:, None]
     scores = scores - scores.max(axis=-1, keepdims=True)
     log_total = np.log(np.exp(scores).sum(axis=-1))

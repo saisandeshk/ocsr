@@ -12,7 +12,10 @@ def _random(*shape, seed=0):
 
 def test_the_update_by_hand():
     # Rank 1 and alpha 2: twice the product of the column (3, 4) with the row (1, 0).
-    assert np.allclose(lora_delta(np.array([[1.0, 0]]), np.array([[3.0], [4]]), 2.0, 1), [[6, 0], [8, 0]])
+    assert np.allclose(
+        lora_delta(np.array([[1.0, 0]]), np.array([[3.0], [4]]), 2.0, 1),
+        [[6, 0], [8, 0]],
+    )
 
 
 def test_the_scale_is_alpha_divided_by_the_rank():
@@ -44,7 +47,12 @@ def test_nothing_nearby_is_better():
     A, B = extract_lora(update, 2, 3.0)
     best = np.linalg.norm(update - lora_delta(A, B, 3.0, 2))
     for seed in range(20):
-        other = lora_delta(A + 0.05 * _random(2, 5, seed=seed), B + 0.05 * _random(4, 2, seed=100 + seed), 3.0, 2)
+        other = lora_delta(
+            A + 0.05 * _random(2, 5, seed=seed),
+            B + 0.05 * _random(4, 2, seed=100 + seed),
+            3.0,
+            2,
+        )
         assert np.linalg.norm(update - other) > best
 
 

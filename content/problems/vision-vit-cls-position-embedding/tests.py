@@ -22,7 +22,9 @@ def test_shrinking_to_half_takes_the_middle_of_two():
 
 def test_a_flat_grid_stays_flat():
     grid = np.broadcast_to(np.array([1.0, -2.0]), (4, 3, 2))
-    np.testing.assert_allclose(resize(grid, 7, 2), np.broadcast_to([1.0, -2.0], (7, 2, 2)))
+    np.testing.assert_allclose(
+        resize(grid, 7, 2), np.broadcast_to([1.0, -2.0], (7, 2, 2))
+    )
 
 
 def test_a_slope_stays_a_slope_away_from_the_border():
@@ -52,7 +54,9 @@ def test_the_extra_token_stays_in_front_and_out_of_the_mix():
     larger = stretch_positions(positions, (3, 4), (6, 5))
     assert larger.shape == (31, 2)
     np.testing.assert_array_equal(larger[0], [1000, 1000])
-    np.testing.assert_allclose(larger[1:].reshape(6, 5, 2), resize(positions[1:].reshape(3, 4, 2), 6, 5))
+    np.testing.assert_allclose(
+        larger[1:].reshape(6, 5, 2), resize(positions[1:].reshape(3, 4, 2), 6, 5)
+    )
 
 
 def test_the_old_positions_are_not_changed():

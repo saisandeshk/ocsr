@@ -28,7 +28,9 @@ def test_many_vectors_as_with_loops():
 
 def test_the_direction_counts_less_than_the_distance():
     # The first entry points the same way, and the second one is nearer.
-    assert quantize(np.array([[1.0, 1.0]]), np.array([[9.0, 9.0], [1.0, -0.5]]))[0].tolist() == [1]
+    assert quantize(np.array([[1.0, 1.0]]), np.array([[9.0, 9.0], [1.0, -0.5]]))[
+        0
+    ].tolist() == [1]
 
 
 def test_the_slope_of_the_decoder_goes_to_the_vectors_only():
@@ -41,14 +43,20 @@ def test_the_slope_of_the_decoder_goes_to_the_vectors_only():
 
 def test_the_two_terms_by_hand():
     z, codebook = np.array([[3.0], [1.0]]), np.array([[2.0], [100.0]])
-    grad_z, grad_codebook = gradients(z, codebook, np.array([0, 0]), np.zeros((2, 1)), beta=0.5)
+    grad_z, grad_codebook = gradients(
+        z, codebook, np.array([0, 0]), np.zeros((2, 1)), beta=0.5
+    )
     # 2 * (3 - 2) / 2 = 1 and 2 * (1 - 2) / 2 = -1. For the entry they cancel.
     assert np.allclose(grad_z, [[0.5], [-0.5]]) and np.allclose(grad_codebook, 0)
 
 
 def test_an_entry_collects_from_all_that_chose_it():
     rng = np.random.default_rng(1)
-    z, codebook, grad_e = rng.normal(size=(12, 3)), rng.normal(size=(4, 3)) * 0.5, rng.normal(size=(12, 3))
+    z, codebook, grad_e = (
+        rng.normal(size=(12, 3)),
+        rng.normal(size=(4, 3)) * 0.5,
+        rng.normal(size=(12, 3)),
+    )
     codebook[2] = 50.0  # nobody comes here
     idx, _ = quantize(z, codebook)
     grad_z, grad_codebook = gradients(z, codebook, idx, grad_e, beta=0.7)
@@ -58,7 +66,8 @@ def test_an_entry_collects_from_all_that_chose_it():
         for d in range(3):
             step = np.zeros_like(codebook)
             step[k, d] = h
-            # With the choice held still, the loss of the codebook is a plain mean of squares.
+            # With the choice held still, the loss of the codebook is a plain
+            # mean of squares.
             up, down = (np.mean((z - (codebook + s)[idx]) ** 2) for s in (step, -step))
             assert np.isclose(grad_codebook[k, d], (up - down) / (2 * h), atol=1e-7)
     assert np.allclose(grad_z, grad_e + 0.7 * 2 * (z - codebook[idx]) / 36)
@@ -77,7 +86,11 @@ def test_following_the_slopes_brings_the_entries_to_the_vectors():
 
 def test_the_arrays_stay_as_they_were():
     rng = np.random.default_rng(3)
-    z, codebook, grad_e = rng.normal(size=(5, 2)), rng.normal(size=(3, 2)), rng.normal(size=(5, 2))
+    z, codebook, grad_e = (
+        rng.normal(size=(5, 2)),
+        rng.normal(size=(3, 2)),
+        rng.normal(size=(5, 2)),
+    )
     before = [v.copy() for v in (z, codebook, grad_e)]
     gradients(z, codebook, quantize(z, codebook)[0], grad_e)
     assert all(np.array_equal(a, b) for a, b in zip((z, codebook, grad_e), before))

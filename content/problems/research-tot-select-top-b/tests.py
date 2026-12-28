@@ -23,7 +23,14 @@ def flat(values):
 def test_two_numbers_have_six_results_in_order():
     ends = next_states(start(6, 2))
     assert [v for ((v, _),) in ends] == [8, 4, -4, 12, 3, Fraction(1, 3)]
-    assert [t for ((_, t),) in ends] == ["(6 + 2)", "(6 - 2)", "(2 - 6)", "(6 * 2)", "(6 / 2)", "(2 / 6)"]
+    assert [t for ((_, t),) in ends] == [
+        "(6 + 2)",
+        "(6 - 2)",
+        "(2 - 6)",
+        "(6 * 2)",
+        "(6 / 2)",
+        "(2 / 6)",
+    ]
 
 
 def test_the_result_goes_to_the_end_and_the_others_stay():
@@ -63,7 +70,9 @@ def test_two_and_three_numbers_can_be_a_game_too():
 
 def test_a_perfect_judge_needs_no_width():
     def knows(values):
-        return any(Fraction(24) in [v for ((v, _),) in ends(state)] for state in down(values))
+        return any(
+            Fraction(24) in [v for ((v, _),) in ends(state)] for state in down(values)
+        )
 
     def down(values):
         states = [tuple((v, "") for v in values)]

@@ -11,11 +11,15 @@ visible, accept = mod.visible, mod.accept
 def test_a_line_sees_everything_before_it():
     tree = [(-1, "a"), (0, "b"), (1, "c")]
     got = visible(tree)
-    assert got.dtype == bool and np.array_equal(got, np.tril(np.ones((3, 3), dtype=bool)))
+    assert got.dtype == bool and np.array_equal(
+        got, np.tril(np.ones((3, 3), dtype=bool))
+    )
 
 
 def test_alternatives_do_not_see_each_other():
-    assert np.array_equal(visible([(-1, "a"), (-1, "b"), (-1, "c")]), np.eye(3, dtype=bool))
+    assert np.array_equal(
+        visible([(-1, "a"), (-1, "b"), (-1, "c")]), np.eye(3, dtype=bool)
+    )
 
 
 def test_the_mask_is_the_way_to_the_root():
@@ -37,7 +41,9 @@ def test_a_full_draft_brings_one_token_more():
 
 def test_the_first_difference_ends_it():
     tree = [(-1, "a"), (0, "b"), (1, "c")]
-    assert accept(tree, "a", ["x", "c", "d"]) == ["a", "x"] and accept(tree, "z", ["b", "c", "d"]) == ["z"]
+    assert accept(tree, "a", ["x", "c", "d"]) == ["a", "x"] and accept(
+        tree, "z", ["b", "c", "d"]
+    ) == ["z"]
 
 
 def test_the_second_choice_can_save_the_draft():

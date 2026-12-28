@@ -3,9 +3,17 @@ import pytest
 from _load import load_solution
 
 _module = load_solution(__file__)
-run_react_loop, call_tool, run_agent = _module.run_react_loop, _module.call_tool, _module.run_agent
+run_react_loop, call_tool, run_agent = (
+    _module.run_react_loop,
+    _module.call_tool,
+    _module.run_agent,
+)
 
-STEPS = [("t1", "search", "tallest tower"), ("t2", "search", "its height"), ("t3", "finish", "828 m")]
+STEPS = [
+    ("t1", "search", "tallest tower"),
+    ("t2", "search", "its height"),
+    ("t3", "finish", "828 m"),
+]
 SEEN = {("search", "tallest tower"): "Burj Khalifa", ("search", "its height"): "828 m"}
 
 
@@ -29,7 +37,9 @@ def test_a_replay_until_the_end():
 
 
 def test_a_replay_with_too_few_steps():
-    assert run_react_loop(STEPS, SEEN, 1) == [("t1", "search", "tallest tower", "Burj Khalifa")]
+    assert run_react_loop(STEPS, SEEN, 1) == [
+        ("t1", "search", "tallest tower", "Burj Khalifa")
+    ]
     assert len(run_react_loop(STEPS, SEEN, 2)) == 2
     assert len(run_react_loop(STEPS, SEEN, 3)) == 3
 
@@ -40,7 +50,9 @@ def test_a_replay_ends_at_the_first_finish():
 
 
 def test_a_missing_observation_is_named():
-    assert run_react_loop(STEPS[:1], {}, 5) == [("t1", "search", "tallest tower", "NO_OBSERVATION_FOUND")]
+    assert run_react_loop(STEPS[:1], {}, 5) == [
+        ("t1", "search", "tallest tower", "NO_OBSERVATION_FOUND")
+    ]
 
 
 def test_finish_is_never_looked_up():
@@ -56,18 +68,26 @@ def test_a_tool_gets_the_input_and_gives_a_text():
 
 
 def test_an_exception_becomes_a_text():
-    assert call_tool({"number": int}, "number", "x") == "ERROR: ValueError: invalid literal for int() with base 10: 'x'"
+    assert (
+        call_tool({"number": int}, "number", "x")
+        == "ERROR: ValueError: invalid literal for int() with base 10: 'x'"
+    )
     assert call_tool({"page": {}.__getitem__}, "page", "7") == "ERROR: KeyError: '7'"
 
 
 def test_an_unknown_tool_is_answered_with_the_known_ones():
     tools = {"search": str, "read": str}
-    assert call_tool(tools, "serch", "x") == "ERROR: no tool serch, there are: search, read"
+    assert (
+        call_tool(tools, "serch", "x")
+        == "ERROR: no tool serch, there are: search, read"
+    )
 
 
 def test_an_error_inside_a_tool_is_not_an_unknown_tool():
     # A KeyError can come from the tool itself, and then its own message counts.
-    assert call_tool({"page": {}.__getitem__}, "page", "page") == "ERROR: KeyError: 'page'"
+    assert (
+        call_tool({"page": {}.__getitem__}, "page", "page") == "ERROR: KeyError: 'page'"
+    )
 
 
 def test_ctrl_c_still_stops_the_program():
@@ -90,14 +110,21 @@ def test_the_model_reads_what_the_tools_have_said():
 
 
 def test_a_failing_tool_does_not_end_the_run():
-    steps = [("a", "number", "x"), ("b", "nothing", "x"), ("c", "number", "5"), ("d", "finish", "5")]
+    steps = [
+        ("a", "number", "x"),
+        ("b", "nothing", "x"),
+        ("c", "number", "5"),
+        ("d", "finish", "5"),
+    ]
     trace = run_agent(_scripted(steps), {"number": int}, 10)
     assert [step[3][:6] for step in trace] == ["ERROR:", "ERROR:", "5", ""]
 
 
 def test_the_live_loop_keeps_its_budget():
     lengths = []
-    trace = run_agent(_scripted([("again", "echo", "x")] * 50, lengths), {"echo": str}, 4)
+    trace = run_agent(
+        _scripted([("again", "echo", "x")] * 50, lengths), {"echo": str}, 4
+    )
     assert len(trace) == 4 and lengths == [0, 1, 2, 3]
     assert run_agent(_scripted([]), {}, 0) == []
 

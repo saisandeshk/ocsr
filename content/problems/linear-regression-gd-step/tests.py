@@ -6,12 +6,24 @@ gd_step = load_solution(__file__).gd_step
 
 
 def test_a_step_goes_against_the_gradient():
-    w, b = gd_step(np.array([1.0, 2.0]), np.array([0.5]), np.array([0.1, -0.2]), np.array([0.05]), lr=10.0)
+    w, b = gd_step(
+        np.array([1.0, 2.0]),
+        np.array([0.5]),
+        np.array([0.1, -0.2]),
+        np.array([0.05]),
+        lr=10.0,
+    )
     assert np.allclose(w, [0.0, 4.0]) and np.allclose(b, [0.0])
 
 
 def test_weights_can_be_a_matrix():
-    w, _ = gd_step(np.array([[1.0, 2.0], [3.0, 4.0]]), None, np.array([[1.0, 0.0], [0.0, -1.0]]), None, lr=0.5)
+    w, _ = gd_step(
+        np.array([[1.0, 2.0], [3.0, 4.0]]),
+        None,
+        np.array([[1.0, 0.0], [0.0, -1.0]]),
+        None,
+        lr=0.5,
+    )
     assert np.allclose(w, [[0.5, 2.0], [3.0, 4.5]])
 
 
@@ -21,7 +33,9 @@ def test_a_model_without_a_bias():
 
 
 def test_at_a_gradient_of_0_it_stays():
-    w, b = gd_step(np.array([3.0, -1.0]), np.array([2.0]), np.zeros(2), np.zeros(1), lr=0.5)
+    w, b = gd_step(
+        np.array([3.0, -1.0]), np.array([2.0]), np.zeros(2), np.zeros(1), lr=0.5
+    )
     assert np.allclose(w, [3.0, -1.0]) and np.allclose(b, [2.0])
 
 

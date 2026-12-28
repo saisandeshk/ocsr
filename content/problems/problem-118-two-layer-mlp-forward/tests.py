@@ -23,7 +23,12 @@ def test_agrees_with_one_example_at_a_time():
         hidden, y = forward(X, W1, b1, W2, b2)
         assert hidden.shape == (N, H) and y.shape == (N, K)
         for n in range(N):
-            h = np.array([max(0, sum(W1[i, j] * X[n, j] for j in range(D)) + b1[i]) for i in range(H)])
+            h = np.array(
+                [
+                    max(0, sum(W1[i, j] * X[n, j] for j in range(D)) + b1[i])
+                    for i in range(H)
+                ]
+            )
             assert np.allclose(hidden[n], h) and np.allclose(y[n], W2 @ h + b2)
 
 
@@ -44,7 +49,9 @@ def test_through_every_point_and_straight_in_between():
     rng = np.random.default_rng(1)
     xs, ys = np.sort(rng.uniform(-3, 3, size=9)), rng.normal(size=9)
     x = np.linspace(xs[0], xs[-1], 200)
-    assert np.allclose(values(xs, ys, xs), ys) and np.allclose(values(xs, ys, x), np.interp(x, xs, ys))
+    assert np.allclose(values(xs, ys, xs), ys) and np.allclose(
+        values(xs, ys, x), np.interp(x, xs, ys)
+    )
 
 
 def test_the_first_value_to_the_left_of_all_points():

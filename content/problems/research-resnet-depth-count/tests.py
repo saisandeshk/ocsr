@@ -11,7 +11,14 @@ def test_the_names_of_the_networks():
 
 
 def test_the_plan_of_a_small_network_with_basic_blocks():
-    want = [(7, 3, 64), (3, 64, 64), (3, 64, 64), (3, 64, 128), (3, 128, 128), (1, 64, 128)]
+    want = [
+        (7, 3, 64),
+        (3, 64, 64),
+        (3, 64, 64),
+        (3, 64, 128),
+        (3, 128, 128),
+        (1, 64, 128),
+    ]
     want += [(3, 128, 128), (3, 128, 128)]
     assert [tuple(c) for c in convolutions((1, 2, 0, 0), False)] == want
 
@@ -31,12 +38,16 @@ def test_every_block_continues_where_the_last_one_ended():
         while plan:
             block, plan = plan[:inside], plan[inside:]
             out = block[-1][2]
-            assert block[0][1] == c and all(a[2] == b[1] for a, b in zip(block, block[1:]))
+            assert block[0][1] == c and all(
+                a[2] == b[1] for a, b in zip(block, block[1:])
+            )
             if c != out:
                 assert plan[0] == (1, c, out)
                 plan, shortcuts = plan[1:], shortcuts + 1
             c = out
-        assert shortcuts == (4 if bottleneck else 3) and c == (2048 if bottleneck else 512)
+        assert shortcuts == (4 if bottleneck else 3) and c == (
+            2048 if bottleneck else 512
+        )
 
 
 def test_the_published_numbers_of_weights():
@@ -47,5 +58,11 @@ def test_the_published_numbers_of_weights():
 
 
 def test_the_last_layer_depends_on_the_number_of_classes():
-    assert weights((2, 2, 2, 2), False) - weights((2, 2, 2, 2), False, classes=10) == 990 * 513
-    assert weights((3, 4, 6, 3), True) - weights((3, 4, 6, 3), True, classes=10) == 990 * 2049
+    assert (
+        weights((2, 2, 2, 2), False) - weights((2, 2, 2, 2), False, classes=10)
+        == 990 * 513
+    )
+    assert (
+        weights((3, 4, 6, 3), True) - weights((3, 4, 6, 3), True, classes=10)
+        == 990 * 2049
+    )

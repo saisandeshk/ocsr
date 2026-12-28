@@ -51,7 +51,9 @@ def test_the_theorem_agrees_with_small_steps():
 
 def test_equally_good_actions_pull_nowhere():
     same_P, same_R = np.repeat(P[:, :1], A, axis=1), np.repeat(R[:, :1], A, axis=1)
-    np.testing.assert_allclose(gradient(THETA, same_P, same_R, 0.9, START), 0, atol=1e-12)
+    np.testing.assert_allclose(
+        gradient(THETA, same_P, same_R, 0.9, START), 0, atol=1e-12
+    )
 
 
 def test_climbing_reaches_the_best_way_to_act():

@@ -47,7 +47,10 @@ def test_each_layer_is_cut_on_its_own():
 def test_random_models_against_a_list_of_what_is_there():
     rng = random.Random(0)
     for _ in range(200):
-        layers, N = [rng.randint(1, 60) for _ in range(rng.randint(1, 9))], rng.randint(1, 12)
+        layers, N = (
+            [rng.randint(1, 60) for _ in range(rng.randint(1, 9))],
+            rng.randint(1, 12),
+        )
         moments = []
         for i, size in enumerate(layers):
             moments.append(size + sum(-(-later // N) for later in layers[i + 1 :]))

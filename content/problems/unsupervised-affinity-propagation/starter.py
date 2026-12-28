@@ -11,6 +11,11 @@ def availabilities(R: np.ndarray) -> np.ndarray:
     ...
 
 
-def affinity_propagation(S: np.ndarray, damping: float = 0.5, rounds: int = 200) -> np.ndarray:
-    """The number of the representative of each point, (N,). S: (N, N), with the preferences on the diagonal."""
+def affinity_propagation(
+    S: np.ndarray, damping: float = 0.5, rounds: int = 200
+) -> np.ndarray:
+    """The number of the representative of each point, (N,).
+
+    S: (N, N), with the preferences on the diagonal.
+    """
     ...

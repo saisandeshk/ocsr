@@ -24,7 +24,9 @@ def test_prompts_are_filled_up_on_the_left():
 
 
 def test_an_answer_ends_before_its_end_token():
-    assert generate(Model([[5, 6, 9], [7, 9]]), [[1], [2]], end=9, longest=10, pad=0) == [[5, 6], [7]]
+    assert generate(
+        Model([[5, 6, 9], [7, 9]]), [[1], [2]], end=9, longest=10, pad=0
+    ) == [[5, 6], [7]]
 
 
 def test_an_answer_that_ended_gets_nothing_more():
@@ -56,14 +58,19 @@ def test_the_longest_answer_is_cut_off():
 
 def test_filler_can_also_be_a_real_token():
     model = Model([[0, 0, 9], [3, 0, 0, 9]])
-    assert generate(model, [[0, 0], [0]], end=9, longest=10, pad=0) == [[0, 0], [3, 0, 0]]
+    assert generate(model, [[0, 0], [0]], end=9, longest=10, pad=0) == [
+        [0, 0],
+        [3, 0, 0],
+    ]
     assert model.calls[0][1].tolist() == [[True, True], [False, True]]
     assert model.calls[1][1].tolist() == [[True, True, True], [False, True, True]]
 
 
 def test_the_filler_may_be_the_end_token_itself():
     # Many models have no filler of their own and use the end token for it
-    assert generate(Model([[9], [5, 6, 9]]), [[1], [2, 3]], end=9, longest=10, pad=9) == [[], [5, 6]]
+    assert generate(
+        Model([[9], [5, 6, 9]]), [[1], [2, 3]], end=9, longest=10, pad=9
+    ) == [[], [5, 6]]
 
 
 def test_the_prompts_stay_as_they_were():

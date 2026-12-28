@@ -14,7 +14,11 @@ def test_a_plain_name_is_replaced():
 def test_the_number_of_the_layer_goes_along():
     weights = {f"layers.{i}.w1": A + i for i in (0, 3, 12)}
     result = translate(weights, [("layers.{}.w1", "model.layers.{}.gate", None)])
-    assert list(result) == ["model.layers.0.gate", "model.layers.3.gate", "model.layers.12.gate"]
+    assert list(result) == [
+        "model.layers.0.gate",
+        "model.layers.3.gate",
+        "model.layers.12.gate",
+    ]
     np.testing.assert_array_equal(result["model.layers.12.gate"], A + 12)
 
 
@@ -25,7 +29,9 @@ def test_an_array_can_be_turned_around():
 
 def test_one_array_can_become_several():
     joined = np.arange(12.0).reshape(6, 2)
-    result = translate({"h.4.qkv": joined}, [("h.{}.qkv", ["b.{}.q", "b.{}.k", "b.{}.v"], None)])
+    result = translate(
+        {"h.4.qkv": joined}, [("h.{}.qkv", ["b.{}.q", "b.{}.k", "b.{}.v"], None)]
+    )
     assert list(result) == ["b.4.q", "b.4.k", "b.4.v"]
     np.testing.assert_array_equal(result["b.4.k"], joined[2:4])
 

@@ -6,8 +6,11 @@ def epsilon_loss(input: np.ndarray, target: np.ndarray, epsilon: float) -> float
     return float(np.maximum(0, np.abs(input - target) - epsilon).mean())
 
 
-def flattest_line(x: np.ndarray, y: np.ndarray, epsilon: float) -> tuple[float, float] | None:
-    """(slope, intercept) of the flattest line that misses no point by more than epsilon. x, y: (N,)."""
+def flattest_line(
+    x: np.ndarray, y: np.ndarray, epsilon: float
+) -> tuple[float, float] | None:
+    """(slope, intercept) of the flattest line that misses no point by more
+    than epsilon. x, y: (N,)."""
     i, j = np.triu_indices(len(x), k=1)
     run, rise = x[j] - x[i], y[j] - y[i]
     middle, room = rise / run, 2 * epsilon / np.abs(run)

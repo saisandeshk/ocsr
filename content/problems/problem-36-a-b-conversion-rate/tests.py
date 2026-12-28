@@ -9,7 +9,9 @@ PEOPLE = [f"p{i}" for i in range(6000)]
 
 
 def test_the_answer_never_changes():
-    assert [arm(p, "x", 0.7) for p in PEOPLE[:200]] == [arm(p, "x", 0.7) for p in PEOPLE[:200]]
+    assert [arm(p, "x", 0.7) for p in PEOPLE[:200]] == [
+        arm(p, "x", 0.7) for p in PEOPLE[:200]
+    ]
 
 
 def test_nobody_and_everybody():
@@ -40,7 +42,9 @@ def test_nobody_leaves_or_moves_when_the_traffic_grows():
 
 def test_two_experiments_are_independent():
     both = [(arm(p, "x", 1), arm(p, "y", 1)) for p in PEOPLE]
-    for pair in [(a, b) for a in ("control", "treatment") for b in ("control", "treatment")]:
+    for pair in [
+        (a, b) for a in ("control", "treatment") for b in ("control", "treatment")
+    ]:
         assert abs(both.count(pair) / len(PEOPLE) - 0.25) < 0.03
 
 
@@ -51,7 +55,17 @@ def test_who_is_let_in_does_not_depend_on_other_experiments():
 
 def test_another_program_gives_the_same_answer():
     here = Path(__file__).parent
-    code = "from solution import arm; print([arm(f'p{i}', 'x', 0.8) for i in range(40)])"
+    code = (
+        "from solution import arm; print([arm(f'p{i}', 'x', 0.8) for i in range(40)])"
+    )
     for seed in ("1", "2"):
-        r = subprocess.run([sys.executable, "-c", code], cwd=here, env={"PYTHONHASHSEED": seed}, capture_output=True, text=True)
-        assert r.stdout.strip() == str([arm(p, "x", 0.8) for p in PEOPLE[:40]]), r.stderr
+        r = subprocess.run(
+            [sys.executable, "-c", code],
+            cwd=here,
+            env={"PYTHONHASHSEED": seed},
+            capture_output=True,
+            text=True,
+        )
+        assert r.stdout.strip() == str([arm(p, "x", 0.8) for p in PEOPLE[:40]]), (
+            r.stderr
+        )

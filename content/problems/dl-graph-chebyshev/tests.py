@@ -11,14 +11,18 @@ def ring(N):
 
 
 def some_graph(N, seed):
-    A = np.triu(np.random.default_rng(seed).random((N, N)) < 0.3, 1).astype(float) + np.triu(ring(N), 1)
+    A = np.triu(np.random.default_rng(seed).random((N, N)) < 0.3, 1).astype(
+        float
+    ) + np.triu(ring(N), 1)
     A = np.minimum(A, 1)
     return A + A.T
 
 
 def test_two_nodes_by_hand():
     # L is [[1, -1], [-1, 1]] with the eigenvalues 0 and 2.
-    assert np.allclose(scaled_laplacian(np.array([[0.0, 1], [1, 0]])), [[0, -1], [-1, 0]])
+    assert np.allclose(
+        scaled_laplacian(np.array([[0.0, 1], [1, 0]])), [[0, -1], [-1, 0]]
+    )
 
 
 def test_a_triangle_has_its_own_largest_eigenvalue():
@@ -40,7 +44,10 @@ def test_the_degree_zero_looks_at_each_node_alone():
 
 
 def test_the_first_four_polynomials_are_the_right_ones():
-    X, L = np.random.default_rng(0).normal(size=(7, 1)), scaled_laplacian(some_graph(7, 1))
+    X, L = (
+        np.random.default_rng(0).normal(size=(7, 1)),
+        scaled_laplacian(some_graph(7, 1)),
+    )
     I = np.eye(7)
     T = [I, L, 2 * L @ L - I, 4 * L @ L @ L - 3 * L]
     for k in range(4):
@@ -51,7 +58,11 @@ def test_the_first_four_polynomials_are_the_right_ones():
 
 def test_it_is_a_filter_of_the_eigenvectors():
     rng = np.random.default_rng(1)
-    X, L, W = rng.normal(size=(9, 3)), scaled_laplacian(some_graph(9, 2)), rng.normal(size=(6, 3, 2))
+    X, L, W = (
+        rng.normal(size=(9, 3)),
+        scaled_laplacian(some_graph(9, 2)),
+        rng.normal(size=(6, 3, 2)),
+    )
     values, U = np.linalg.eigh(L)
     waves = np.cos(np.arange(6)[:, None] * np.arccos(np.clip(values, -1, 1)))
     want = sum(U @ (waves[k][:, None] * (U.T @ X)) @ W[k] for k in range(6))
@@ -78,5 +89,6 @@ def test_a_large_graph_is_no_problem():
 
     L = scaled_laplacian(ring(300)).view(Counted)
     out = chebyshev_conv(np.ones((300, 1)), L, np.ones((30, 1, 1)))
-    # All ones is the eigenvector of a ring for the eigenvalue -1, and T_k(-1) is 1 or -1 in turn.
+    # All ones is the eigenvector of a ring for the eigenvalue -1,
+    # and T_k(-1) is 1 or -1 in turn.
     assert np.allclose(out, 0) and Counted.squares == 0

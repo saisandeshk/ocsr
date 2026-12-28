@@ -61,7 +61,9 @@ def test_another_number_of_channels_is_refused(gamma, beta):
 def test_the_content_gets_the_style_of_the_same_image_and_channel():
     rng = np.random.default_rng(4)
     content = rng.normal(size=(2, 3, 4, 5))
-    style = rng.normal(size=(2, 3, 7, 2)) * rng.uniform(1, 9, size=(2, 3, 1, 1)) + rng.uniform(-9, 9, size=(2, 3, 1, 1))
+    style = rng.normal(size=(2, 3, 7, 2)) * rng.uniform(
+        1, 9, size=(2, 3, 1, 1)
+    ) + rng.uniform(-9, 9, size=(2, 3, 1, 1))
     got = adain(content, style, eps=0.0)
     assert got.shape == content.shape
     assert np.allclose(got.mean(axis=(2, 3)), style.mean(axis=(2, 3)))

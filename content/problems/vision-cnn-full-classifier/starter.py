@@ -16,9 +16,11 @@ def full_cnn_classifier(
     labels: np.ndarray | None = None,
     pool_size: int = 2,
 ) -> np.ndarray | tuple[np.ndarray, float]:
-    """The probabilities (N, classes) for a batch of images, and with labels also the mean cross-entropy.
+    """The probabilities (N, classes) for a batch of images,
+    and with labels also the mean cross-entropy.
 
-    images: (N, C, H, W). kernels: one (F, C, k, k) for each block. fc_weight: (classes, features).
+    images: (N, C, H, W). kernels: one (F, C, k, k) for each block.
+    fc_weight: (classes, features).
     fc_bias: (classes,). labels: (N,), whole numbers.
     """
     ...

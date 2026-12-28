@@ -43,7 +43,10 @@ def test_equal_accuracy_takes_the_cheaper_one():
 
 def test_asking_both_every_time_is_an_option():
     small, large = np.zeros(3, dtype=bool), np.ones(3, dtype=bool)
-    assert best_limit(np.array([0.1, 0.5, 0.9]), small, large, (1, 10), budget=11) == math.inf
+    assert (
+        best_limit(np.array([0.1, 0.5, 0.9]), small, large, (1, 10), budget=11)
+        == math.inf
+    )
 
 
 def test_it_is_the_best_of_all_limits():

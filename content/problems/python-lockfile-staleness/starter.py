@@ -7,5 +7,6 @@ def version_key(version: str):
 
 
 def outdated(declared: dict[str, str], locked: dict[str, str]) -> list[str]:
-    """The declared packages, sorted, that are missing in the lock or locked below the lowest version needed."""
+    """The declared packages, sorted, that are missing in the lock or locked below
+    the lowest version needed."""
     ...

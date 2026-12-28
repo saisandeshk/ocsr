@@ -2,7 +2,8 @@ import numpy as np
 
 
 def sizes(x: np.ndarray, matrices: np.ndarray, scale: float) -> np.ndarray:
-    """The size (root of the mean square) of a vector (d,) at the start and after each block, (L + 1,)."""
+    """The size (root of the mean square) of a vector (d,) at the start and after
+    each block, (L + 1,)."""
     result = [rms(x)]
     for W in matrices:
         x = x + scale * W @ x / rms(x)
@@ -15,7 +16,8 @@ def rms(x: np.ndarray) -> float:
 
 
 def expected_sizes(blocks: int, scale: float) -> np.ndarray:
-    """The same on average, for a vector of size 1 and random matrices, (blocks + 1,)."""
+    """The same on average, for a vector of size 1 and random
+    matrices, (blocks + 1,)."""
     return np.sqrt(1 + np.arange(blocks + 1) * scale**2)
 
 

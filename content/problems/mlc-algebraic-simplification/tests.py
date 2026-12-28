@@ -33,19 +33,41 @@ def test_numbers_are_computed():
 
 
 def test_what_does_nothing_goes_away_on_each_side():
-    for e in (("+", "x", 0), ("+", 0, "x"), ("-", "x", 0), ("*", "x", 1), ("*", 1, "x")):
+    for e in (
+        ("+", "x", 0),
+        ("+", 0, "x"),
+        ("-", "x", 0),
+        ("*", "x", 1),
+        ("*", 1, "x"),
+    ):
         assert simplify(e) == "x"
 
 
 def test_what_is_always_zero_becomes_zero():
-    for e in (("*", "x", 0), ("*", 0, "x"), ("-", "x", "x"), ("-", ("+", "x", "y"), ("+", "x", "y"))):
+    for e in (
+        ("*", "x", 0),
+        ("*", 0, "x"),
+        ("-", "x", "x"),
+        ("-", ("+", "x", "y"), ("+", "x", "y")),
+    ):
         assert simplify(e) == 0
 
 
 def test_what_only_looks_alike_stays():
-    for e in (("-", 0, "x"), ("-", 1, "x"), ("+", "x", 1), ("+", 1, "x"), ("+", "x", "x"), ("*", "x", "x")):
+    for e in (
+        ("-", 0, "x"),
+        ("-", 1, "x"),
+        ("+", "x", 1),
+        ("+", 1, "x"),
+        ("+", "x", "x"),
+        ("*", "x", "x"),
+    ):
         assert simplify(e) == e
-    assert simplify(("-", ("+", "x", "y"), ("+", "y", "x"))) == ("-", ("+", "x", "y"), ("+", "y", "x"))
+    assert simplify(("-", ("+", "x", "y"), ("+", "y", "x"))) == (
+        "-",
+        ("+", "x", "y"),
+        ("+", "y", "x"),
+    )
 
 
 def test_the_inside_makes_room_for_the_outside():

@@ -14,8 +14,12 @@ def test_the_three_newest_messages_come_first(sql):
 
 def test_the_room_is_searched_and_not_scanned(sql):
     plan = sql.plan()
-    assert not any("SCAN" in line for line in plan), f"the plan goes through everything: {plan}"
-    assert any("SEARCH messages USING" in line for line in plan), f"the plan does not use an index: {plan}"
+    assert not any("SCAN" in line for line in plan), (
+        f"the plan goes through everything: {plan}"
+    )
+    assert any("SEARCH messages USING" in line for line in plan), (
+        f"the plan does not use an index: {plan}"
+    )
 
 
 def test_nothing_has_to_be_sorted(sql):
@@ -24,7 +28,9 @@ def test_nothing_has_to_be_sorted(sql):
 
 
 def test_the_index_uses_both_columns_for_a_room_since_a_time(sql):
-    plan = sql.plan("SELECT text FROM messages WHERE room = 'music' AND sent >= '2026-03-02'")
+    plan = sql.plan(
+        "SELECT text FROM messages WHERE room = 'music' AND sent >= '2026-03-02'"
+    )
     assert len(plan) == 1 and "(room=? AND sent>?)" in plan[0], f"the plan is {plan}"
 
 
@@ -34,8 +40,14 @@ def test_there_is_one_index(sql):
 
 def test_a_message_that_was_entered_late_stands_at_its_time(sql):
     late = "INSERT INTO messages VALUES (10, 'garden', '2026-03-02 09:00', 'Gil', 'Seeds?')"
-    other = "INSERT INTO messages VALUES (11, 'music', '2026-03-09 09:00', 'Gil', 'La la')"
-    assert [row[1] for row in sql.with_data(f"{late}; {other};").rows] == ["Ben", "Gil", "Ana"]
+    other = (
+        "INSERT INTO messages VALUES (11, 'music', '2026-03-09 09:00', 'Gil', 'La la')"
+    )
+    assert [row[1] for row in sql.with_data(f"{late}; {other};").rows] == [
+        "Ben",
+        "Gil",
+        "Ana",
+    ]
 
 
 def test_a_room_can_have_fewer_messages(sql):

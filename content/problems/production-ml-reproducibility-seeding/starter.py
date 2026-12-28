@@ -4,7 +4,10 @@ import numpy as np
 
 
 class Run:
-    """A linear model that learns by gradient descent with momentum. X: (N, D). y: (N,)."""
+    """A linear model that learns by gradient descent with momentum.
+
+    X: (N, D). y: (N,).
+    """
 
     def __init__(self, X: np.ndarray, y: np.ndarray, seed: int):
         self.X, self.y = X, y

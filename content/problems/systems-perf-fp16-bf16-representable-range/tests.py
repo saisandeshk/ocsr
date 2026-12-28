@@ -27,14 +27,17 @@ def test_the_types_of_the_results():
 def test_the_nearest_number_and_not_the_next_lower():
     # From 1 to 2 the steps are 1/128. Both numbers lie between 1 and 1 + 1/128.
     step = 1 / 128
-    got = cast_to_dtype(_f32(1 + 0.4 * step, 1 + 0.6 * step, -1 - 0.6 * step), "bfloat16")
+    got = cast_to_dtype(
+        _f32(1 + 0.4 * step, 1 + 0.6 * step, -1 - 0.6 * step), "bfloat16"
+    )
     assert np.array_equal(got, _f32(1, 1 + step, -1 - step))
     # 0.1 in float32 is 0x3DCCCCCD. The nearest one is 0x3DCD0000, which is 205 / 2048.
     assert cast_to_dtype(_f32(0.1), "bfloat16")[0] == 205 / 2048
 
 
 def test_a_tie_goes_to_the_even_neighbor():
-    # From 256 on there are only even numbers: 256, 258, 260, ... Every other one ends with a bit 0.
+    # From 256 on there are only even numbers: 256, 258, 260,
+    # ... Every other one ends with a bit 0.
     got = cast_to_dtype(_f32(257, 259, 261, 263, -257, -259), "bfloat16")
     assert np.array_equal(got, _f32(256, 260, 260, 264, -256, -260))
 
@@ -55,7 +58,9 @@ def test_the_range_of_both():
 
 def test_infinite_numbers_and_nan_stay():
     x = _f32(np.inf, -np.inf, np.nan)
-    x = np.append(x, np.array([0x7F800001], dtype=np.uint32).view(np.float32))  # a nan with one small digit
+    x = np.append(
+        x, np.array([0x7F800001], dtype=np.uint32).view(np.float32)
+    )  # a nan with one small digit
     got = cast_to_dtype(x, "bfloat16")
     assert np.array_equal(got[:2], [np.inf, -np.inf])
     assert np.all(np.isnan(got[2:]))

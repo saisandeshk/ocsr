@@ -3,12 +3,16 @@ from collections.abc import Callable
 
 
 def total(f: Callable[[], object], calls: int, clock: Callable[[], float]) -> float:
-    """The seconds for so many calls of f, one after the other, looking at the clock only twice."""
+    """The seconds for so many calls of f, one after the other,
+    looking at the clock only twice."""
     ...
 
 
-def enough_calls(f: Callable[[], object], clock: Callable[[], float], least: float) -> int:
-    """The first of 1, 2, 5, 10, 20, 50, 100, … calls that together take at least `least` seconds."""
+def enough_calls(
+    f: Callable[[], object], clock: Callable[[], float], least: float
+) -> int:
+    """The first of 1, 2, 5, 10, 20, 50, 100, … calls that together take at least
+    `least` seconds."""
     ...
 
 
@@ -26,8 +30,8 @@ def seconds_per_call(
 
 
 class Machine:
-    """A machine to try it on. Its clock ticks only once in `tick` nanoseconds, and every so many calls something else
-    runs in between, for `pause` nanoseconds."""
+    """A machine to try it on. Its clock ticks only once in `tick` nanoseconds,
+    and every so many calls something else runs in between, for `pause` nanoseconds."""
 
     def __init__(self, tick: int, every: int, pause: int):
         self.now = self.calls = 0

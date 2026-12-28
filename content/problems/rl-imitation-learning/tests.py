@@ -11,7 +11,9 @@ def test_the_most_frequent_action_wins():
 
 
 def test_equally_frequent_ones_take_the_smallest():
-    assert clone([(5, 1), (5, -1), (5, 0)]) == {5: -1} and clone([(5, 1), (5, 0), (5, 0), (5, 1)]) == {5: 0}
+    assert clone([(5, 1), (5, -1), (5, 0)]) == {5: -1} and clone(
+        [(5, 1), (5, 0), (5, 0), (5, 1)]
+    ) == {5: 0}
 
 
 def test_the_first_drive_is_that_of_the_expert():
@@ -36,7 +38,11 @@ def test_all_examples_are_kept():
     answers = iter([1, 1, 1, 0, 0, 0, 0])
     drives = iter([[4, 4, 4], [4, 4], [4, 4]])
     seen = []
-    policy = dagger(lambda p: next(answers), lambda who: seen.append(who if who == "expert" else dict(who)) or next(drives), 2)
+    policy = dagger(
+        lambda p: next(answers),
+        lambda who: seen.append(who if who == "expert" else dict(who)) or next(drives),
+        2,
+    )
     assert seen == ["expert", {4: 1}, {4: 1}] and policy == {4: 0}
 
 

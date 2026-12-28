@@ -21,7 +21,9 @@ def test_every_game_is_counted_on_its_own():
 
 def test_as_many_games_as_throws():
     throws = np.array([[True, False], [True, True]])
-    assert np.allclose(share_after(throws), [[1, 0.5], [1, 1]]) and lead_after(throws).tolist() == [[1, 0], [1, 2]]
+    assert np.allclose(share_after(throws), [[1, 0.5], [1, 1]]) and lead_after(
+        throws
+    ).tolist() == [[1, 0], [1, 2]]
 
 
 def test_agrees_with_counting_from_the_start_each_time():
@@ -31,7 +33,9 @@ def test_agrees_with_counting_from_the_start_each_time():
     for g in range(4):
         for n in range(1, 31):
             heads = sum(bool(t) for t in throws[g, :n])
-            assert np.isclose(share[g, n - 1], heads / n) and lead[g, n - 1] == heads - (n - heads), (g, n)
+            assert np.isclose(share[g, n - 1], heads / n) and lead[
+                g, n - 1
+            ] == heads - (n - heads), (g, n)
 
 
 def test_the_lead_is_a_whole_number_that_can_be_negative():

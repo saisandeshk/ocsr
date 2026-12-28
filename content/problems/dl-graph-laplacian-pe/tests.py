@@ -3,7 +3,11 @@ import numpy as np
 from _load import load_solution
 
 mod = load_solution(__file__)
-laplacian_pe, two_sides, random_signs = mod.laplacian_pe, mod.two_sides, mod.random_signs
+laplacian_pe, two_sides, random_signs = (
+    mod.laplacian_pe,
+    mod.two_sides,
+    mod.random_signs,
+)
 
 
 def chain(N):
@@ -45,7 +49,11 @@ def test_the_first_eigenvector_is_left_out():
 
 def test_missing_columns_are_zero():
     pe = laplacian_pe(chain(3), 5)
-    assert pe.shape == (3, 5) and np.all(pe[:, 2:] == 0) and np.allclose((pe[:, :2] ** 2).sum(axis=0), 1)
+    assert (
+        pe.shape == (3, 5)
+        and np.all(pe[:, 2:] == 0)
+        and np.allclose((pe[:, :2] ** 2).sum(axis=0), 1)
+    )
 
 
 def test_the_cut_goes_through_the_only_bridge():

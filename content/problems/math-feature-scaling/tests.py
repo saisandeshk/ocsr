@@ -11,12 +11,18 @@ X = np.array([[1.0, 10.0], [2.0, 30.0], [3.0, 20.0], [4.0, 60.0], [10.0, 50.0]])
 
 def test_standard_is_the_mean_and_the_standard_deviation():
     shift, width = learn_scale(X)
-    assert np.allclose(shift, [4, 34]) and np.allclose(width, [np.sqrt(10), np.sqrt(344)])
+    assert np.allclose(shift, [4, 34]) and np.allclose(
+        width, [np.sqrt(10), np.sqrt(344)]
+    )
 
 
 def test_minmax_runs_from_0_to_1():
     got = apply_scale(X, *learn_scale(X, "minmax"))
-    assert np.allclose(got.min(axis=0), 0) and np.allclose(got.max(axis=0), 1) and np.isclose(got[1, 0], 1 / 9)
+    assert (
+        np.allclose(got.min(axis=0), 0)
+        and np.allclose(got.max(axis=0), 1)
+        and np.isclose(got[1, 0], 1 / 9)
+    )
 
 
 def test_robust_is_the_median_and_the_middle_half():
@@ -42,7 +48,9 @@ def test_columns_with_equal_values():
     with np.errstate(all="raise"):
         for how in ("standard", "minmax", "robust"):
             shift, width = learn_scale(same, how)
-            assert np.allclose(width, 1) and np.allclose(apply_scale(same, shift, width), 0)
+            assert np.allclose(width, 1) and np.allclose(
+                apply_scale(same, shift, width), 0
+            )
 
 
 def test_a_middle_half_of_width_0():

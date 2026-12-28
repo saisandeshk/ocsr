@@ -2,8 +2,12 @@ import numpy as np
 
 
 def recalls(y_true: np.ndarray, y_pred: np.ndarray) -> dict:
-    """For each class of y_true, (N,), the share of its cases that y_pred, (N,), has right."""
-    return {c: float(np.mean(y_pred[y_true == c] == c)) for c in sorted(set(y_true.tolist()))}
+    """For each class of y_true, (N,), the share of its cases
+    that y_pred, (N,), has right."""
+    return {
+        c: float(np.mean(y_pred[y_true == c] == c))
+        for c in sorted(set(y_true.tolist()))
+    }
 
 
 def accuracy_in(recall: dict, shares: dict) -> float:

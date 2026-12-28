@@ -11,7 +11,11 @@ def decide(command: str, rules: list[tuple[str, str]]) -> str:
 
 def _one(part: str, rules: list[tuple[str, str]]) -> str:
     words = part.split()
-    answer = max((a for a, pattern in rules if _matches(pattern.split(), words)), key=ANSWERS.index, default="ask")
+    answer = max(
+        (a for a, pattern in rules if _matches(pattern.split(), words)),
+        key=ANSWERS.index,
+        default="ask",
+    )
     if answer == "allow" and re.search(r"\$\(|<\(|`|>", part):
         return "ask"
     return answer

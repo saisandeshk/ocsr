@@ -16,7 +16,9 @@ def test_three_four_five():
 
 
 def test_a_vector_of_zeros():
-    assert length(np.zeros(3)) == 0 and np.array_equal(direction(np.zeros(3)), [0, 0, 0])
+    assert length(np.zeros(3)) == 0 and np.array_equal(
+        direction(np.zeros(3)), [0, 0, 0]
+    )
 
 
 def test_negative_numbers_count_as_much_as_positive_ones():
@@ -54,12 +56,16 @@ def test_large_and_small_entries_together():
 
 def test_whole_numbers_whose_squares_overflow():
     x = np.array([3 * 10**9, 4 * 10**9, 12 * 10**9])
-    assert math.isclose(length(x), 13e9, rel_tol=1e-12) and np.allclose(direction(x), [3 / 13, 4 / 13, 12 / 13])
+    assert math.isclose(length(x), 13e9, rel_tol=1e-12) and np.allclose(
+        direction(x), [3 / 13, 4 / 13, 12 / 13]
+    )
 
 
 def test_numbers_in_sixteen_bits():
     x = np.array([300, -400], dtype=np.float16)
-    assert math.isclose(length(x), 500, rel_tol=1e-3) and np.allclose(direction(x), [0.6, -0.8], atol=1e-3)
+    assert math.isclose(length(x), 500, rel_tol=1e-3) and np.allclose(
+        direction(x), [0.6, -0.8], atol=1e-3
+    )
 
 
 def test_the_vector_stays_as_it_was():

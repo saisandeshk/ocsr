@@ -4,8 +4,11 @@ import numpy as np
 
 
 def careful_loss(margins: np.ndarray, eps: float) -> float:
-    """The mean loss of pairs with these margins, (N,), if each vote is wrong with the probability eps."""
-    return float(np.mean((1 - eps) * np.logaddexp(0, -margins) + eps * np.logaddexp(0, margins)))
+    """The mean loss of pairs with these margins, (N,),
+    if each vote is wrong with the probability eps."""
+    return float(
+        np.mean((1 - eps) * np.logaddexp(0, -margins) + eps * np.logaddexp(0, margins))
+    )
 
 
 def careful_gradient(margins: np.ndarray, eps: float) -> np.ndarray:

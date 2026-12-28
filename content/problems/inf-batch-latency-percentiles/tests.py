@@ -45,7 +45,10 @@ def test_two_merged_ones_are_like_one():
     a, b = ([rng.expovariate(r) for _ in range(n)] for r, n in ((100, 3000), (2, 40)))
     one, two, both = filled(a), filled(b), filled(a + b)
     one.merge(two)
-    assert all(math.isclose(one.percentile(q), both.percentile(q)) for q in (10, 50, 95, 98, 99, 100))
+    assert all(
+        math.isclose(one.percentile(q), both.percentile(q))
+        for q in (10, 50, 95, 98, 99, 100)
+    )
 
 
 def test_merging_leaves_the_other_one_alone():

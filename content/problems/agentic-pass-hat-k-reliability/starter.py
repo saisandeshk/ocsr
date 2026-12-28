@@ -7,10 +7,14 @@ def pass_hat_k(n: int, c: int, k: int) -> float:
 
 
 def pass_at_k(n: int, c: int, k: int) -> float:
-    """The probability that at least one of k runs succeeds, from c successes in n runs."""
+    """The probability that at least one of k runs succeeds,
+    from c successes in n runs."""
     ...
 
 
 def mean_pass_hat_k(ns: list[int], cs: list[int], k: int) -> float:
-    """The mean of pass_hat_k over tasks. ns and cs hold the runs and the successes of each task."""
+    """The mean of pass_hat_k over tasks.
+
+    ns and cs hold the runs and the successes of each task.
+    """
     ...

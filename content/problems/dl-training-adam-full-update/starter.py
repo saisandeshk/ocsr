@@ -17,5 +17,8 @@ def adam_step(
     beta2: float = 0.999,
     eps: float = 1e-8,
 ) -> tuple[list[np.ndarray], list[np.ndarray], list[np.ndarray]]:
-    """Step t of Adam (1 for the first), for every array. Returns (new_params, new_m_list, new_v_list)."""
+    """Step t of Adam (1 for the first), for every array.
+
+    Returns (new_params, new_m_list, new_v_list).
+    """
     ...

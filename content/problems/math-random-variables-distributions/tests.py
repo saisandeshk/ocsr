@@ -27,7 +27,10 @@ def test_the_sum_of_two_dice_counted_by_hand():
 
 
 def test_which_one_comes_first_matters():
-    a, b = {10: Fraction(1, 3), 20: Fraction(2, 3)}, {1: Fraction(1, 4), 2: Fraction(3, 4)}
+    a, b = (
+        {10: Fraction(1, 3), 20: Fraction(2, 3)},
+        {1: Fraction(1, 4), 2: Fraction(3, 4)},
+    )
     assert combine(a, b, lambda x, y: x - y) == {
         9: Fraction(1, 12),
         8: Fraction(1, 4),
@@ -54,11 +57,15 @@ def test_many_unfair_coins_give_the_binomial_distribution():
 def test_the_chance_adds_up_all_values_that_fit():
     assert chance(DIE, lambda n: n % 2 == 0) == Fraction(1, 2)
     assert chance(DIE, lambda n: n > 6) == 0 and chance(DIE, lambda n: True) == 1
-    assert chance({"rain": 0.2, "snow": 0.1, "sun": 0.7}, lambda w: w != "sun") == pytest.approx(0.3)
+    assert chance(
+        {"rain": 0.2, "snow": 0.1, "sun": 0.7}, lambda w: w != "sun"
+    ) == pytest.approx(0.3)
 
 
 def test_a_certain_value_changes_only_the_names():
-    assert combine(DIE, {100: 1}, lambda a, b: a + b) == {n + 100: Fraction(1, 6) for n in range(1, 7)}
+    assert combine(DIE, {100: 1}, lambda a, b: a + b) == {
+        n + 100: Fraction(1, 6) for n in range(1, 7)
+    }
 
 
 def test_the_distributions_stay_as_they_were():

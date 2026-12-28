@@ -14,7 +14,10 @@ class Stage:
         return y
 
     def backward(self, i: int, dy: np.ndarray) -> np.ndarray:
-        """Adds to grad and returns the gradient for the x of micro-batch i. dy: (n, d_out). Returns (n, d_in)."""
+        """Adds to grad and returns the gradient for the x of micro-batch i.
+
+        dy: (n, d_out). Returns (n, d_in).
+        """
         x, y = self.kept.pop(i)
         e = dy * (1 - y**2)
         self.grad += x.T @ e
@@ -22,7 +25,8 @@ class Stage:
 
 
 def train_step(stages: list[Stage], X: np.ndarray, Y: np.ndarray, micro: int) -> float:
-    """The loss of a batch that goes through the stages in micro pieces. The gradients are left in the stages.
+    """The loss of a batch that goes through the stages in micro pieces.
+    The gradients are left in the stages.
 
     X: (N, d_in of the first stage). Y: (N, d_out of the last stage).
     """

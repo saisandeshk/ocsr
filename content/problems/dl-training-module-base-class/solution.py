@@ -17,8 +17,13 @@ class Module:
         self._modules[name] = module
 
     def parameters(self) -> list[np.ndarray]:
-        """The arrays of this module and then those of its children, to any depth. The same array comes only once."""
+        """The arrays of this module and then those of its children, to any depth.
+
+        The same array comes only once.
+        """
         found = list(self._parameters.values())
         for child in self._modules.values():
             found += child.parameters()
-        return list({id(p): p for p in found}.values())  # a dictionary keeps the place of the first
+        return list(
+            {id(p): p for p in found}.values()
+        )  # a dictionary keeps the place of the first

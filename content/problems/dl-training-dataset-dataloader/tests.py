@@ -7,8 +7,11 @@ ArrayDataset, DataLoader = _module.ArrayDataset, _module.DataLoader
 
 
 def numbered(n):
-    """n examples whose features are ten times the target, so that a mixed-up pair is noticed."""
-    return ArrayDataset(np.stack([np.arange(n) * 10.0, -np.arange(n)], axis=1), np.arange(n))
+    """n examples whose features are ten times the target,
+    so that a mixed-up pair is noticed."""
+    return ArrayDataset(
+        np.stack([np.arange(n) * 10.0, -np.arange(n)], axis=1), np.arange(n)
+    )
 
 
 def order(loader):
@@ -17,7 +20,9 @@ def order(loader):
 
 
 def test_a_dataset_returns_one_example():
-    data = ArrayDataset(np.array([[1.0, 2.0], [3.0, 4.0], [5.0, 6.0]]), np.array([7, 8, 9]))
+    data = ArrayDataset(
+        np.array([[1.0, 2.0], [3.0, 4.0], [5.0, 6.0]]), np.array([7, 8, 9])
+    )
     x, y = data[1]
     assert len(data) == 3
     assert np.array_equal(x, [3, 4])
@@ -53,7 +58,9 @@ def test_every_pass_has_a_new_order():
 
 
 def test_a_seed_repeats_all_the_passes():
-    first, second = (DataLoader(numbered(50), 8, shuffle=True, seed=3) for _ in range(2))
+    first, second = (
+        DataLoader(numbered(50), 8, shuffle=True, seed=3) for _ in range(2)
+    )
     assert [order(first) for _ in range(3)] == [order(second) for _ in range(3)]
     assert order(first) != order(DataLoader(numbered(50), 8, shuffle=True, seed=4))
 

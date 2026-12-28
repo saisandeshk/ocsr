@@ -1,6 +1,8 @@
 def only(sql, from_day, to_day):
     """The number of parts and pages for a single search."""
-    asked = sql.with_data(f"DELETE FROM searches; INSERT INTO searches VALUES (9, '{from_day}', '{to_day}');")
+    asked = sql.with_data(
+        f"DELETE FROM searches; INSERT INTO searches VALUES (9, '{from_day}', '{to_day}');"
+    )
     ((number, parts, pages),) = asked.rows
     assert number == 9
     return parts, pages

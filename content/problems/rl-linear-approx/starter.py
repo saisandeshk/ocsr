@@ -2,16 +2,30 @@ import numpy as np
 
 
 def linear_td_update(
-    w: np.ndarray, phi: np.ndarray, reward: float, next_phi: np.ndarray, gamma: float, alpha: float
+    w: np.ndarray,
+    phi: np.ndarray,
+    reward: float,
+    next_phi: np.ndarray,
+    gamma: float,
+    alpha: float,
 ) -> np.ndarray:
-    """The weights after one step, (K,). w, phi and next_phi: (K,), with zeros for next_phi at the end of a game."""
+    """The weights after one step, (K,).
+
+    w, phi and next_phi: (K,), with zeros for next_phi at the end of a game.
+    """
     ...
 
 
 def learn_weights(
-    steps: list[tuple[int, float, int | None]], features: np.ndarray, gamma: float, alpha: float
+    steps: list[tuple[int, float, int | None]],
+    features: np.ndarray,
+    gamma: float,
+    alpha: float,
 ) -> np.ndarray:
-    """The weights (K,) after all steps (s, r, t), beginning with zeros. features: (S, K)."""
+    """The weights (K,) after all steps (s, r, t), beginning with zeros.
+
+    features: (S, K).
+    """
     ...
 
 
@@ -19,7 +33,8 @@ def learn_weights(
 
 
 def walks(games: int, rng: np.random.Generator) -> list[tuple[int, float, int | None]]:
-    """The steps of so many walks over the places 0 to 999, from the middle, with jumps of 1 to 100."""
+    """The steps of so many walks over the places 0 to 999, from the middle,
+    with jumps of 1 to 100."""
     steps = []
     for _ in range(games):
         s = 500

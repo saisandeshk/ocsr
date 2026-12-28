@@ -3,7 +3,8 @@ from itertools import chain
 
 
 def outages(up: Iterable[bool]) -> list[tuple[int, int]]:
-    """Each stretch of minutes without an answer as (start, stop), stop being the first minute after it."""
+    """Each stretch of minutes without an answer as (start, stop),
+    stop being the first minute after it."""
     found: list[tuple[int, int]] = []
     start = None
     # One more answer after the end closes an outage that is still open.

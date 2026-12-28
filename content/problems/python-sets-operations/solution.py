@@ -8,7 +8,8 @@ def make_index(recipes: dict[str, list[str]]) -> dict[str, set[str]]:
 
 
 def find(index: dict[str, set[str]], wanted: list[str], without: list[str]) -> set[str]:
-    """The names of all recipes that contain everything in `wanted` and nothing in `without`."""
+    """The names of all recipes that contain everything in `wanted`
+    and nothing in `without`."""
     found = set().union(*index.values())
     for ingredient in wanted:
         found &= index.get(ingredient, set())

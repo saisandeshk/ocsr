@@ -1,8 +1,13 @@
 import numpy as np
 
 
-def dice_coefficient(pred: np.ndarray, target: np.ndarray, eps: float = 1e-6) -> np.ndarray:
-    """How well prediction and target overlap in each picture, (N,). Both are (N, H, W)."""
+def dice_coefficient(
+    pred: np.ndarray, target: np.ndarray, eps: float = 1e-6
+) -> np.ndarray:
+    """How well prediction and target overlap in each picture, (N,).
+
+    Both are (N, H, W).
+    """
     ...
 
 
@@ -11,6 +16,8 @@ def dice_loss(pred: np.ndarray, target: np.ndarray, eps: float = 1e-6) -> float:
     ...
 
 
-def dice_loss_grad(pred: np.ndarray, target: np.ndarray, eps: float = 1e-6) -> np.ndarray:
+def dice_loss_grad(
+    pred: np.ndarray, target: np.ndarray, eps: float = 1e-6
+) -> np.ndarray:
     """The gradient of the loss with respect to pred, with the same shape."""
     ...

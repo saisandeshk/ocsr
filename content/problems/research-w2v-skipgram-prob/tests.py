@@ -20,7 +20,10 @@ def test_the_loss_of_two_words_by_hand():
 def test_the_gradient_for_the_middle_word_agrees_with_small_steps():
     _, dv, _ = loss_and_gradients(V, U, 3)
     steps = 1e-6 * np.eye(4)
-    want = [(loss_and_gradients(V + s, U, 3)[0] - loss_and_gradients(V - s, U, 3)[0]) / 2e-6 for s in steps]
+    want = [
+        (loss_and_gradients(V + s, U, 3)[0] - loss_and_gradients(V - s, U, 3)[0]) / 2e-6
+        for s in steps
+    ]
     np.testing.assert_allclose(dv, want, atol=1e-7)
 
 
@@ -30,7 +33,10 @@ def test_the_gradient_for_the_neighbors_agrees_with_small_steps():
     for i in np.ndindex(*U.shape):
         step = np.zeros_like(U)
         step[i] = 1e-6
-        want[i] = (loss_and_gradients(V, U + step, 3)[0] - loss_and_gradients(V, U - step, 3)[0]) / 2e-6
+        want[i] = (
+            loss_and_gradients(V, U + step, 3)[0]
+            - loss_and_gradients(V, U - step, 3)[0]
+        ) / 2e-6
     np.testing.assert_allclose(dU, want, atol=1e-7)
 
 
@@ -47,7 +53,9 @@ def test_pushes_and_pulls_add_up_to_nothing():
 
 
 def test_large_scores_do_not_overflow():
-    loss, dv, dU = loss_and_gradients(np.array([1.0]), np.array([[900.0], [0.0], [-900.0]]), 2)
+    loss, dv, dU = loss_and_gradients(
+        np.array([1.0]), np.array([[900.0], [0.0], [-900.0]]), 2
+    )
     assert loss == pytest.approx(1800)
     np.testing.assert_allclose(dv, [1800])
     np.testing.assert_allclose(dU.ravel(), [1, 0, -1], atol=1e-12)

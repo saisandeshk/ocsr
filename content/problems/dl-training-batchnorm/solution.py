@@ -11,7 +11,10 @@ def batchnorm_forward(
     eps: float = 1e-5,
     training: bool = True,
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """The normalized batch, and the running mean and variance after it. x: (N, D), all others (D,)."""
+    """The normalized batch, and the running mean and variance after it.
+
+    x: (N, D), all others (D,).
+    """
     mean, var = running_mean, running_var
     if training:
         mean, var = x.mean(axis=0), x.var(axis=0)

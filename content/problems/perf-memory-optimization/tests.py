@@ -32,9 +32,16 @@ def test_a_shared_line_means_that_they_meet():
 
 
 def test_the_largest_one_is_placed_first():
-    assert plan([("small", 1, 0, 5), ("large", 9, 0, 5)]) == ({"large": 0, "small": 9}, 10)
+    assert plan([("small", 1, 0, 5), ("large", 9, 0, 5)]) == (
+        {"large": 0, "small": 9},
+        10,
+    )
     # Equal sizes: the earlier first line, then the name.
-    assert plan([("c", 2, 1, 9), ("b", 2, 0, 9), ("a", 2, 1, 9)])[0] == {"b": 0, "a": 2, "c": 4}
+    assert plan([("c", 2, 1, 9), ("b", 2, 0, 9), ("a", 2, 1, 9)])[0] == {
+        "b": 0,
+        "a": 2,
+        "c": 4,
+    }
 
 
 def test_a_gap_is_used_if_the_tensor_fits():
@@ -55,7 +62,10 @@ def test_no_tensors_need_no_memory():
 
 
 def test_the_most_that_is_there_at_one_time():
-    assert most_alive([("a", 4, 0, 2), ("b", 5, 2, 4), ("c", 6, 3, 3), ("d", 1, 0, 9)]) == 12
+    assert (
+        most_alive([("a", 4, 0, 2), ("b", 5, 2, 4), ("c", 6, 3, 3), ("d", 1, 0, 9)])
+        == 12
+    )
 
 
 def test_random_plans_never_let_two_collide():

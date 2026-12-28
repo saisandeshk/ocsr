@@ -2,13 +2,18 @@ import numpy as np
 
 
 def cast_to_dtype(x: np.ndarray, dtype: str) -> np.ndarray:
-    """A float32 array rounded to "float16", "float32" or "bfloat16". The last one comes back as float32."""
+    """A float32 array rounded to "float16", "float32" or "bfloat16".
+
+    The last one comes back as float32.
+    """
     if dtype != "bfloat16":
         with np.errstate(over="ignore"):
             return x.astype(dtype)
     bits = x.view(np.uint32)
     is_odd = (bits >> 16) & 1
-    rounded = (bits + 0x7FFF + is_odd) & 0xFFFF0000  # half a step for odd numbers, a little less for even ones
+    rounded = (
+        bits + 0x7FFF + is_odd
+    ) & 0xFFFF0000  # half a step for odd numbers, a little less for even ones
     return np.where(np.isnan(x), x, rounded.view(np.float32))
 
 

@@ -15,7 +15,9 @@ def test_two_curves_that_cross_once():
 
 
 def test_a_larger_factor_lets_it_hold_earlier():
-    found = [holds_from(lambda n: 60 * n, lambda n: n * n, C, 1000) for C in (1, 2, 6, 60)]
+    found = [
+        holds_from(lambda n: 60 * n, lambda n: n * n, C, 1000) for C in (1, 2, 6, 60)
+    ]
     assert found == [60, 30, 10, 1]
 
 
@@ -55,4 +57,6 @@ def test_the_largest_quotient_can_lie_anywhere():
 def test_the_two_answers_fit_together():
     f, g = (lambda n: 40 * n + 900), (lambda n: n * math.log2(n + 1))
     for n0 in (5, 77, 300):
-        assert holds_from(f, g, smallest_factor(f, g, n0, 2000) * (1 + 1e-12), 2000) == n0
+        assert (
+            holds_from(f, g, smallest_factor(f, g, n0, 2000) * (1 + 1e-12), 2000) == n0
+        )

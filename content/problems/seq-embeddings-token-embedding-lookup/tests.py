@@ -8,7 +8,10 @@ TABLE = np.array([[0.0, 0.1], [1.0, 1.1], [2.0, 2.1]])
 
 
 def test_a_row_for_each_token():
-    assert embedding_forward(np.array([2, 0]), TABLE).tolist() == [[2.0, 2.1], [0.0, 0.1]]
+    assert embedding_forward(np.array([2, 0]), TABLE).tolist() == [
+        [2.0, 2.1],
+        [0.0, 0.1],
+    ]
 
 
 def test_the_same_token_has_the_same_numbers():
@@ -19,12 +22,21 @@ def test_the_same_token_has_the_same_numbers():
 def test_a_batch_of_sentences():
     ids = np.array([[0, 1, 2, 2], [1, 1, 0, 0]])
     got = embedding_forward(ids, TABLE)
-    assert got.shape == (2, 4, 2) and got[0, 3].tolist() == [2.0, 2.1] and got[1, 2].tolist() == [0.0, 0.1]
+    assert (
+        got.shape == (2, 4, 2)
+        and got[0, 3].tolist() == [2.0, 2.1]
+        and got[1, 2].tolist() == [0.0, 0.1]
+    )
 
 
 def test_other_shapes_of_tokens_work():
     assert embedding_forward(np.array(1), TABLE).tolist() == [1.0, 1.1]
-    assert embedding_forward(np.zeros((2, 3, 4), dtype=int), TABLE).shape == (2, 3, 4, 2)
+    assert embedding_forward(np.zeros((2, 3, 4), dtype=int), TABLE).shape == (
+        2,
+        3,
+        4,
+        2,
+    )
     assert embedding_forward(np.zeros((0,), dtype=int), TABLE).shape == (0, 2)
 
 

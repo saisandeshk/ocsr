@@ -19,24 +19,44 @@ def test_slices_give_a_view():
 
 
 def test_lists_and_arrays_give_a_copy():
-    for key in (KEY[[2, 3]], KEY[np.array([0, 1])], KEY[[]], KEY[np.arange(4).reshape(2, 2)]):
+    for key in (
+        KEY[[2, 3]],
+        KEY[np.array([0, 1])],
+        KEY[[]],
+        KEY[np.arange(4).reshape(2, 2)],
+    ):
         assert is_copy(key) is True, key
 
 
 def test_masks_give_a_copy():
-    assert is_copy(KEY[np.array([True, False])]) is True and is_copy(KEY[[True, False]]) is True
+    assert (
+        is_copy(KEY[np.array([True, False])]) is True
+        and is_copy(KEY[[True, False]]) is True
+    )
 
 
 def test_whole_numbers_give_no_copy():
-    assert is_copy(KEY[3]) is False and is_copy(KEY[-1, 2]) is False and is_copy(KEY[np.int64(3)]) is False
+    assert (
+        is_copy(KEY[3]) is False
+        and is_copy(KEY[-1, 2]) is False
+        and is_copy(KEY[np.int64(3)]) is False
+    )
 
 
 def test_new_axes_and_the_ellipsis_give_a_view():
-    assert is_copy(KEY[None]) is False and is_copy(KEY[..., None]) is False and is_copy(KEY[...]) is False
+    assert (
+        is_copy(KEY[None]) is False
+        and is_copy(KEY[..., None]) is False
+        and is_copy(KEY[...]) is False
+    )
 
 
 def test_one_list_among_slices_is_enough():
-    assert is_copy(KEY[:, [0, 1]]) is True and is_copy(KEY[[0], 1:]) is True and is_copy(KEY[0, ..., [1]]) is True
+    assert (
+        is_copy(KEY[:, [0, 1]]) is True
+        and is_copy(KEY[[0], 1:]) is True
+        and is_copy(KEY[0, ..., [1]]) is True
+    )
 
 
 def test_true_is_no_number_here():

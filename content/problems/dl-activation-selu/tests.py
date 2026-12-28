@@ -10,7 +10,9 @@ ALPHA = 1.6732632423543772
 
 
 def test_positive_inputs_are_scaled():
-    assert np.allclose(selu(np.array([0.0, 1.0, 10.0])), [0, LAMBDA, 10 * LAMBDA], rtol=1e-12)
+    assert np.allclose(
+        selu(np.array([0.0, 1.0, 10.0])), [0, LAMBDA, 10 * LAMBDA], rtol=1e-12
+    )
 
 
 def test_negative_inputs_bend_toward_the_floor():
@@ -31,7 +33,9 @@ def test_the_weights_have_the_shape_and_the_variance():
     w = selu_weights(np.random.default_rng(0), 400, 100)
     assert w.shape == (400, 100)
     assert abs(w.mean()) < 0.001
-    assert abs(w.std() - 0.05) < 0.001  # sqrt(1 / 400); the 40,000 draws leave an error of about 0.0002
+    assert (
+        abs(w.std() - 0.05) < 0.001
+    )  # sqrt(1 / 400); the 40,000 draws leave an error of about 0.0002
 
 
 def test_the_weights_come_from_the_generator():

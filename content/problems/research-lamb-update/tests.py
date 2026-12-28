@@ -13,8 +13,18 @@ def some(shape, seed=0):
 
 
 def test_the_first_step_by_hand():
-    # The direction is the sign of the gradient, (1, -1) of length root 2. The weights have the length 5.
-    w, m, v = lamb_step(np.array([3.0, 4.0]), np.array([0.5, -20.0]), np.zeros(2), np.zeros(2), 1, 0.1, eps=0.0, decay=0.0)
+    # The direction is the sign of the gradient, (1, -1) of length root 2.
+    # The weights have the length 5.
+    w, m, v = lamb_step(
+        np.array([3.0, 4.0]),
+        np.array([0.5, -20.0]),
+        np.zeros(2),
+        np.zeros(2),
+        1,
+        0.1,
+        eps=0.0,
+        decay=0.0,
+    )
     step = 0.1 * 5 / math.sqrt(2)
     assert np.allclose(w, [3 - step, 4 + step])
     assert np.allclose(m, [0.05, -2]) and np.allclose(v, [0.00025, 0.4])
@@ -24,12 +34,24 @@ def test_every_layer_changes_by_the_same_share():
     for size in (1e-3, 1.0, 1e3):
         w, g = some((6, 4))
         new, _, _ = lamb_step(size * w, g, np.zeros((6, 4)), np.zeros((6, 4)), 1, 0.02)
-        assert np.isclose(np.linalg.norm(new - size * w), 0.02 * size * np.linalg.norm(w))
+        assert np.isclose(
+            np.linalg.norm(new - size * w), 0.02 * size * np.linalg.norm(w)
+        )
 
 
 def test_the_decay_turns_the_step_and_does_not_lengthen_it():
-    # r = (1, 1) + 1 * (0, 3) = (1, 4), of the length root 17. The weights have the length 3.
-    w, _, _ = lamb_step(np.array([0.0, 3.0]), np.ones(2), np.zeros(2), np.zeros(2), 1, 1.0, eps=0.0, decay=1.0)
+    # r = (1, 1) + 1 * (0, 3) = (1, 4), of the length root 17.
+    # The weights have the length 3.
+    w, _, _ = lamb_step(
+        np.array([0.0, 3.0]),
+        np.ones(2),
+        np.zeros(2),
+        np.zeros(2),
+        1,
+        1.0,
+        eps=0.0,
+        decay=1.0,
+    )
     assert np.allclose(w, np.array([0, 3]) - 3 / math.sqrt(17) * np.array([1, 4]))
 
 
@@ -52,18 +74,31 @@ def test_the_state_goes_on_from_step_to_step():
 
 
 def test_a_layer_of_zeros_takes_the_step_of_adam():
-    w, _, _ = lamb_step(np.zeros(3), np.array([5.0, -0.01, 0.0]), np.zeros(3), np.zeros(3), 1, 0.1, eps=0.0 + 1e-12)
+    w, _, _ = lamb_step(
+        np.zeros(3),
+        np.array([5.0, -0.01, 0.0]),
+        np.zeros(3),
+        np.zeros(3),
+        1,
+        0.1,
+        eps=0.0 + 1e-12,
+    )
     assert np.allclose(w, [-0.1, 0.1, 0])
 
 
 def test_nothing_to_do_changes_nothing():
-    w, m, v = lamb_step(np.array([1.0, 2.0]), np.zeros(2), np.zeros(2), np.zeros(2), 1, 0.1, decay=0.0)
+    w, m, v = lamb_step(
+        np.array([1.0, 2.0]), np.zeros(2), np.zeros(2), np.zeros(2), 1, 0.1, decay=0.0
+    )
     assert np.array_equal(w, [1, 2]) and not m.any() and not v.any()
 
 
 def test_the_size_of_the_gradient_plays_no_part():
     w, g = some((4, 5), seed=3)
-    small, large = (lamb_step(w, c * g, np.zeros((4, 5)), np.zeros((4, 5)), 1, 0.1, eps=1e-12)[0] for c in (0.01, 100))
+    small, large = (
+        lamb_step(w, c * g, np.zeros((4, 5)), np.zeros((4, 5)), 1, 0.1, eps=1e-12)[0]
+        for c in (0.01, 100)
+    )
     assert np.allclose(small, large)
 
 

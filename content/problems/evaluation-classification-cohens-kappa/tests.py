@@ -46,21 +46,35 @@ def test_the_weighted_kappa_with_a_table():
     a = rng.integers(1, 6, size=50)
     b = np.clip(a + rng.integers(-1, 2, size=50), 1, 5)
     grades = range(1, 6)
-    chance = sum(np.mean(a == i) * np.mean(b == j) * (i - j) ** 2 for i in grades for j in grades)
+    chance = sum(
+        np.mean(a == i) * np.mean(b == j) * (i - j) ** 2 for i in grades for j in grades
+    )
     got = weighted_kappa(a, b)
-    assert got == pytest.approx(1 - np.mean((a - b) ** 2) / chance) and type(got) is float
+    assert (
+        got == pytest.approx(1 - np.mean((a - b) ** 2) / chance) and type(got) is float
+    )
 
 
 def test_chance_is_what_shuffling_gives():
     rng = np.random.default_rng(1)
-    a, b = rng.choice(3, size=200, p=[0.8, 0.15, 0.05]), rng.choice(3, size=200, p=[0.7, 0.2, 0.1])
+    a, b = (
+        rng.choice(3, size=200, p=[0.8, 0.15, 0.05]),
+        rng.choice(3, size=200, p=[0.7, 0.2, 0.1]),
+    )
     assert abs(np.mean([kappa(a, rng.permutation(b)) for _ in range(300)])) < 0.01
-    assert abs(np.mean([weighted_kappa(a, rng.permutation(b)) for _ in range(300)])) < 0.01
+    assert (
+        abs(np.mean([weighted_kappa(a, rng.permutation(b)) for _ in range(300)])) < 0.01
+    )
 
 
 def test_small_whole_numbers_do_not_wrap_around():
-    a, b = np.array([0, 200, 100], dtype=np.uint8), np.array([10, 190, 100], dtype=np.uint8)
-    assert weighted_kappa(a, b) == pytest.approx(weighted_kappa(a.astype(float), b.astype(float)))
+    a, b = (
+        np.array([0, 200, 100], dtype=np.uint8),
+        np.array([10, 190, 100], dtype=np.uint8),
+    )
+    assert weighted_kappa(a, b) == pytest.approx(
+        weighted_kappa(a.astype(float), b.astype(float))
+    )
 
 
 def test_it_agrees_with_scikit_learn():
@@ -69,4 +83,6 @@ def test_it_agrees_with_scikit_learn():
     a = rng.integers(0, 4, size=80)
     b = np.where(rng.random(80) < 0.6, a, rng.integers(0, 4, size=80))
     assert kappa(a, b) == pytest.approx(metrics.cohen_kappa_score(a, b))
-    assert weighted_kappa(a, b) == pytest.approx(metrics.cohen_kappa_score(a, b, weights="quadratic"))
+    assert weighted_kappa(a, b) == pytest.approx(
+        metrics.cohen_kappa_score(a, b, weights="quadratic")
+    )

@@ -26,7 +26,9 @@ def test_the_labels_are_read_only_once():
 
 def test_no_labels_give_no_codes():
     codes, uniques = factorize([])
-    assert codes.shape == (0,) and np.issubdtype(codes.dtype, np.integer) and uniques == []
+    assert (
+        codes.shape == (0,) and np.issubdtype(codes.dtype, np.integer) and uniques == []
+    )
 
 
 def test_the_mean_of_each_group():

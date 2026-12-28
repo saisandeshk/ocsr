@@ -12,16 +12,22 @@ def test_positive_inputs_pass():
 
 def test_negative_inputs_bend_toward_the_floor():
     # exp(-log 2) is 1/2 and exp(-log 4) is 1/4.
-    assert np.allclose(elu(np.array([-np.log(2), -np.log(4), -50.0])), [-0.5, -0.75, -1])
+    assert np.allclose(
+        elu(np.array([-np.log(2), -np.log(4), -50.0])), [-0.5, -0.75, -1]
+    )
 
 
 def test_alpha_sets_the_floor():
-    assert np.allclose(elu(np.array([-np.log(2), -50.0, 2.0]), alpha=3.0), [-1.5, -3, 2])
+    assert np.allclose(
+        elu(np.array([-np.log(2), -50.0, 2.0]), alpha=3.0), [-1.5, -3, 2]
+    )
 
 
 def test_the_slope_on_both_sides():
     x = np.array([-np.log(4), -np.log(2), 0.1, 7.0])
-    assert np.allclose(elu_backward(np.array([1.0, -2.0, 1.0, -2.0]), x), [0.25, -1, 1, -2])
+    assert np.allclose(
+        elu_backward(np.array([1.0, -2.0, 1.0, -2.0]), x), [0.25, -1, 1, -2]
+    )
     assert np.allclose(elu_backward(np.ones(4), x, alpha=2.0), [0.5, 1, 1, 1])
 
 
@@ -34,7 +40,9 @@ def test_the_gradient_is_the_measured_slope():
     grad_output = np.random.default_rng(1).normal(size=(4, 5))
     h = 1e-6
     slope = (elu(x + h, alpha=1.5) - elu(x - h, alpha=1.5)) / (2 * h)
-    assert np.allclose(elu_backward(grad_output, x, alpha=1.5), grad_output * slope, atol=1e-7)
+    assert np.allclose(
+        elu_backward(grad_output, x, alpha=1.5), grad_output * slope, atol=1e-7
+    )
 
 
 def test_nothing_overflows_on_the_side_that_is_not_used():

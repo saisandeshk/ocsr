@@ -3,11 +3,24 @@ from collections.abc import Callable
 import numpy as np
 
 FP16_OPS = {"matmul", "linear", "conv2d", "relu"}
-FP32_OPS = {"softmax", "log_softmax", "layer_norm", "batch_norm", "cross_entropy", "sum", "mean", "exp", "log"}
+FP32_OPS = {
+    "softmax",
+    "log_softmax",
+    "layer_norm",
+    "batch_norm",
+    "cross_entropy",
+    "sum",
+    "mean",
+    "exp",
+    "log",
+}
 
 
 def should_run_in_fp16(op_name: str) -> bool:
-    """Whether this operation runs with 16 bits. A ValueError for one that is in neither set."""
+    """Whether this operation runs with 16 bits.
+
+    A ValueError for one that is in neither set.
+    """
     if op_name not in FP16_OPS | FP32_OPS:
         raise ValueError(f"nobody has said which type {op_name!r} needs")
     return op_name in FP16_OPS
@@ -21,4 +34,6 @@ def autocast_dtype_for(op_name: str) -> str:
 def autocast(op_name: str, op: Callable, *inputs: np.ndarray) -> np.ndarray:
     """What op returns for the inputs in the right type. Only floats are cast."""
     dtype = autocast_dtype_for(op_name)
-    return op(*(x.astype(dtype) if np.issubdtype(x.dtype, np.floating) else x for x in inputs))
+    return op(
+        *(x.astype(dtype) if np.issubdtype(x.dtype, np.floating) else x for x in inputs)
+    )

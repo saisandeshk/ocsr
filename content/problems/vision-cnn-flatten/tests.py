@@ -54,5 +54,9 @@ def test_the_array_stays_as_it_was():
 
 
 def test_the_way_back_is_your_own():
-    names = {node.attr for node in ast.walk(ast.parse(Path(_module.__file__).read_text())) if isinstance(node, ast.Attribute)}
+    names = {
+        node.attr
+        for node in ast.walk(ast.parse(Path(_module.__file__).read_text()))
+        if isinstance(node, ast.Attribute)
+    }
     assert not names & {"unravel_index", "ndindex", "argwhere"}

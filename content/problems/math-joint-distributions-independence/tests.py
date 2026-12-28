@@ -12,7 +12,12 @@ def test_a_small_table_by_hand():
     assert np.allclose(expected(counts), [[6, 4], [6, 4]])
     value, free = chi_square(counts)
     # 4/6 + 4/4 + 4/6 + 4/4
-    assert np.isclose(value, 10 / 3) and free == 1 and isinstance(value, float) and isinstance(free, int)
+    assert (
+        np.isclose(value, 10 / 3)
+        and free == 1
+        and isinstance(value, float)
+        and isinstance(free, int)
+    )
 
 
 def test_rows_with_the_same_shares_are_independent():
@@ -25,7 +30,9 @@ def test_the_margins_stay_the_same():
     counts = np.random.default_rng(0).integers(1, 50, size=(3, 5))
     e = expected(counts)
     assert e.shape == (3, 5)
-    assert np.allclose(e.sum(axis=0), counts.sum(axis=0)) and np.allclose(e.sum(axis=1), counts.sum(axis=1))
+    assert np.allclose(e.sum(axis=0), counts.sum(axis=0)) and np.allclose(
+        e.sum(axis=1), counts.sum(axis=1)
+    )
 
 
 def test_agrees_with_loops_over_all_cells():

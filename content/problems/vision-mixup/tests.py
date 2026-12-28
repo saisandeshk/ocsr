@@ -17,7 +17,9 @@ def test_images_and_labels_with_the_same_shares():
 def test_the_two_ends_are_the_images_themselves():
     rng = np.random.default_rng(0)
     a, b = rng.normal(size=(3, 4, 4)), rng.normal(size=(3, 4, 4))
-    assert np.allclose(mixup(a, CAT, b, DOG, 1.0)[0], a) and np.allclose(mixup(a, CAT, b, DOG, 0.0)[0], b)
+    assert np.allclose(mixup(a, CAT, b, DOG, 1.0)[0], a) and np.allclose(
+        mixup(a, CAT, b, DOG, 0.0)[0], b
+    )
 
 
 def test_two_images_of_the_same_class():
@@ -42,7 +44,10 @@ def test_the_share_is_drawn_once():
 
 def test_alpha_says_how_strongly_is_mixed():
     rng = np.random.default_rng(1)
-    middle = [np.mean([0.25 < sample_lambda(a, rng) < 0.75 for _ in range(1000)]) for a in (0.2, 1.0, 8.0)]
+    middle = [
+        np.mean([0.25 < sample_lambda(a, rng) < 0.75 for _ in range(1000)])
+        for a in (0.2, 1.0, 8.0)
+    ]
     assert middle[0] < 0.25 and 0.4 < middle[1] < 0.6 and middle[2] > 0.9
 
 

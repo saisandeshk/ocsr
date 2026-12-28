@@ -11,8 +11,12 @@ def test_the_table_of_the_page():
 
 
 def test_only_one_token_is_missing():
-    assert np.allclose(residual_distribution(np.array([0.6, 0.4]), np.array([0.3, 0.7])), [1.0, 0.0])
-    assert np.allclose(residual_distribution(np.array([0.2, 0.8]), np.array([0.5, 0.5])), [0.0, 1.0])
+    assert np.allclose(
+        residual_distribution(np.array([0.6, 0.4]), np.array([0.3, 0.7])), [1.0, 0.0]
+    )
+    assert np.allclose(
+        residual_distribution(np.array([0.2, 0.8]), np.array([0.5, 0.5])), [0.0, 1.0]
+    )
 
 
 def test_what_the_small_model_likes_more_never_comes():
@@ -47,7 +51,9 @@ def test_a_simulation_ends_at_the_large_model():
     p, q = np.array([0.1, 0.6, 0.3]), np.array([0.5, 0.3, 0.2])
     drawn = rng.choice(3, size=40000, p=q)
     kept = rng.random(40000) < np.minimum(1, p / q)[drawn]
-    text = np.where(kept, drawn, rng.choice(3, size=40000, p=residual_distribution(p, q)))
+    text = np.where(
+        kept, drawn, rng.choice(3, size=40000, p=residual_distribution(p, q))
+    )
     assert np.allclose(np.bincount(text, minlength=3) / 40000, p, atol=0.012)
 
 

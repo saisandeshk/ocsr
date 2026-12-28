@@ -18,7 +18,10 @@ def test_one_step_by_hand():
 def test_every_step_has_its_own_noise():
     x, noises = np.array([2.0]), np.array([[1.0], [-1.0]])
     first = np.sqrt(0.9) * 2 + np.sqrt(0.1)
-    assert np.allclose(step_by_step(x, np.array([0.1, 0.5]), noises), np.sqrt(0.5) * first - np.sqrt(0.5))
+    assert np.allclose(
+        step_by_step(x, np.array([0.1, 0.5]), noises),
+        np.sqrt(0.5) * first - np.sqrt(0.5),
+    )
 
 
 def test_no_step_changes_nothing():
@@ -35,10 +38,16 @@ def test_a_jump_by_hand():
 def test_each_picture_has_a_step_of_its_own():
     # 3 pictures of 3 x 3 pixels: factors that lie along the columns would fit as well.
     rng = np.random.default_rng(0)
-    x, noise, t = rng.normal(size=(3, 3, 3)), rng.normal(size=(3, 3, 3)), np.array([11, 0, 5])
+    x, noise, t = (
+        rng.normal(size=(3, 3, 3)),
+        rng.normal(size=(3, 3, 3)),
+        np.array([11, 0, 5]),
+    )
     got = q_sample(x, t, BARS, noise)
     for i in range(3):
-        assert np.allclose(got[i], np.sqrt(BARS[t[i]]) * x[i] + np.sqrt(1 - BARS[t[i]]) * noise[i])
+        assert np.allclose(
+            got[i], np.sqrt(BARS[t[i]]) * x[i] + np.sqrt(1 - BARS[t[i]]) * noise[i]
+        )
 
 
 def test_any_number_of_axes_goes():
@@ -47,7 +56,9 @@ def test_any_number_of_axes_goes():
     for shape in ((2,), (2, 5), (2, 3, 4, 5)):
         x, noise = rng.normal(size=shape), rng.normal(size=shape)
         got = q_sample(x, t, BARS, noise)
-        assert got.shape == shape and np.allclose(got[1], np.sqrt(BARS[7]) * x[1] + np.sqrt(1 - BARS[7]) * noise[1])
+        assert got.shape == shape and np.allclose(
+            got[1], np.sqrt(BARS[7]) * x[1] + np.sqrt(1 - BARS[7]) * noise[1]
+        )
 
 
 def test_the_steps_and_the_jump_agree_without_noise():
@@ -60,8 +71,13 @@ def test_the_noise_of_all_steps_adds_up_to_one_portion():
     rng = np.random.default_rng(3)
     noises = rng.normal(size=(12, 100_000))
     noise_part = step_by_step(np.zeros(100_000), BETAS, noises)
-    jump = q_sample(np.zeros((1, 100_000)), np.array([11]), BARS, rng.normal(size=(1, 100_000)))
-    assert abs(noise_part.std() - np.sqrt(1 - BARS[11])) < 0.01 and abs(jump.std() - noise_part.std()) < 0.01
+    jump = q_sample(
+        np.zeros((1, 100_000)), np.array([11]), BARS, rng.normal(size=(1, 100_000))
+    )
+    assert (
+        abs(noise_part.std() - np.sqrt(1 - BARS[11])) < 0.01
+        and abs(jump.std() - noise_part.std()) < 0.01
+    )
 
 
 def test_pictures_and_noise_stay_as_they_were():

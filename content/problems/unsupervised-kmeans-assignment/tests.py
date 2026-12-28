@@ -11,16 +11,22 @@ def test_points_on_a_line():
 
 
 def test_all_features_count():
-    # The first feature alone would send the point to center 0, the second alone to center 1.
+    # The first feature alone would send the point to center 0,
+    # the second alone to center 1.
     centers = np.array([[0.0, 9.0], [9.0, 0.0], [3.0, 3.0]])
     assert kmeans_assign(np.array([[1.0, 1.0]]), centers).tolist() == [2]
 
 
 def test_the_straight_distance_and_not_the_way_around_the_block():
-    # To center 0: 4 straight on. To center 1: 3 and 3, which is 4.24 across and 6 around the block.
-    assert kmeans_assign(np.array([[0.0, 0.0]]), np.array([[4.0, 0.0], [3.0, 3.0]])).tolist() == [0]
+    # To center 0: 4 straight on.
+    # To center 1: 3 and 3, which is 4.24 across and 6 around the block.
+    assert kmeans_assign(
+        np.array([[0.0, 0.0]]), np.array([[4.0, 0.0], [3.0, 3.0]])
+    ).tolist() == [0]
     # To center 0: 5 straight on. To center 1: 3 and 3 again.
-    assert kmeans_assign(np.array([[0.0, 0.0]]), np.array([[5.0, 0.0], [3.0, 3.0]])).tolist() == [1]
+    assert kmeans_assign(
+        np.array([[0.0, 0.0]]), np.array([[5.0, 0.0], [3.0, 3.0]])
+    ).tolist() == [1]
 
 
 def test_of_equally_near_centers_the_first():
@@ -29,17 +35,25 @@ def test_of_equally_near_centers_the_first():
 
 
 def test_a_single_center_gets_everything():
-    assert kmeans_assign(np.random.default_rng(0).normal(size=(7, 3)), np.zeros((1, 3))).tolist() == [0] * 7
+    assert (
+        kmeans_assign(
+            np.random.default_rng(0).normal(size=(7, 3)), np.zeros((1, 3))
+        ).tolist()
+        == [0] * 7
+    )
 
 
 def test_as_many_points_as_centers():
-    # A square table of distances: the smallest one of each column would have the right shape too.
+    # A square table of distances: the smallest one of each column would have
+    # the right shape too.
     points, centers = np.array([[0.0], [1.0], [2.0]]), np.array([[0.4], [50.0], [60.0]])
     assert kmeans_assign(points, centers).tolist() == [0, 0, 0]
 
 
 def test_whole_numbers_and_more_centers_than_points():
-    assert kmeans_assign(np.array([[5, 5]]), np.array([[0, 0], [9, 9], [6, 5], [5, 7]])).tolist() == [2]
+    assert kmeans_assign(
+        np.array([[5, 5]]), np.array([[0, 0], [9, 9], [6, 5], [5, 7]])
+    ).tolist() == [2]
 
 
 def test_it_agrees_with_a_slow_search():

@@ -4,7 +4,11 @@ import pytest
 from _load import load_solution
 
 _module = load_solution(__file__)
-patch_rows, recovery, patching_scan = _module.patch_rows, _module.recovery, _module.patching_scan
+patch_rows, recovery, patching_scan = (
+    _module.patch_rows,
+    _module.recovery,
+    _module.patching_scan,
+)
 
 
 def _runs(T=4, d=3, seed=0):
@@ -13,7 +17,12 @@ def _runs(T=4, d=3, seed=0):
 
 def test_two_rows_are_patched():
     clean, corrupt = np.arange(8.0).reshape(4, 2), -np.ones((4, 2))
-    assert patch_rows(clean, corrupt, [0, 2]).tolist() == [[0, 1], [-1, -1], [4, 5], [-1, -1]]
+    assert patch_rows(clean, corrupt, [0, 2]).tolist() == [
+        [0, 1],
+        [-1, -1],
+        [4, 5],
+        [-1, -1],
+    ]
 
 
 def test_no_row_and_all_rows():
@@ -50,14 +59,19 @@ def test_a_sum_is_shared_out():
     # m = 1*a + 2*b + 1*c goes from 2 to 8, and the patches give 3, 5 and 4.
     weights = np.array([[1.0], [2.0], [1.0]])
     got = patching_scan(
-        lambda acts: (weights * acts).sum(), np.array([[1.0], [2.0], [3.0]]), np.array([[0.0], [0.5], [1.0]])
+        lambda acts: (weights * acts).sum(),
+        np.array([[1.0], [2.0], [3.0]]),
+        np.array([[0.0], [0.5], [1.0]]),
     )
     assert np.allclose(got, [1 / 6, 3 / 6, 2 / 6])
 
 
 def test_the_one_position_that_the_model_reads():
     clean, corrupt = _runs(T=5)
-    assert np.allclose(patching_scan(lambda acts: np.tanh(acts[3]).sum(), clean, corrupt), [0, 0, 0, 1, 0])
+    assert np.allclose(
+        patching_scan(lambda acts: np.tanh(acts[3]).sum(), clean, corrupt),
+        [0, 0, 0, 1, 0],
+    )
 
 
 def test_a_model_in_which_positions_work_together():
@@ -70,7 +84,10 @@ def test_a_model_in_which_positions_work_together():
     assert got.shape == (4,)
     for t in range(4):
         rows = [clean[i] if i == t else corrupt[i] for i in range(4)]
-        assert np.isclose(got[t], (model(np.stack(rows)) - model(corrupt)) / (model(clean) - model(corrupt)))
+        assert np.isclose(
+            got[t],
+            (model(np.stack(rows)) - model(corrupt)) / (model(clean) - model(corrupt)),
+        )
 
 
 def test_no_run_of_the_model_is_wasted():

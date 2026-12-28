@@ -15,7 +15,10 @@ def test_a_filter_reads_everything_and_hands_on_less():
 
 def test_a_sort_keeps_equal_rows_in_their_order():
     rows = [("a", 2), ("b", 1), ("c", 2), ("d", 1)]
-    assert run(rows, [("sort", lambda row: row[1])]) == ([("b", 1), ("d", 1), ("a", 2), ("c", 2)], [4, 4])
+    assert run(rows, [("sort", lambda row: row[1])]) == (
+        [("b", 1), ("d", 1), ("a", 2), ("c", 2)],
+        [4, 4],
+    )
 
 
 def test_a_limit_asks_for_no_row_too_many():
@@ -41,7 +44,10 @@ def test_a_sort_reads_everything_but_hands_on_what_is_wanted():
 
 
 def test_a_limit_before_the_sort_is_another_question():
-    assert run([4, 9, 1, 7], [("limit", 2), ("sort", lambda n: -n)]) == ([9, 4], [2, 2, 2])
+    assert run([4, 9, 1, 7], [("limit", 2), ("sort", lambda n: -n)]) == (
+        [9, 4],
+        [2, 2, 2],
+    )
 
 
 def test_a_limit_of_zero_reads_nothing():

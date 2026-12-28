@@ -212,6 +212,19 @@ test("of several that ask for the same, one is offered, and the others lead to i
   assert.deepEqual([doc.no, doc.prev, doc.next?.ref], [undefined, undefined, "trentorch/" + by]);
 });
 
+test("a starter fits into the editor beside its page, on a laptop too", async (t) => {
+  const { trentorch } = lib.index;
+  if (!trentorch) return t.skip("TrenTorch is not on this machine");
+  const shown = new Set(Object.values(trentorch.sections).flatMap((s) => s.problems));
+  const faults: string[] = [];
+  for (const ref of shown) {
+    const starter = (await lib.doc(ref)).files?.find((f) => f.role === "starter")?.text ?? "";
+    for (const l of starter.split("\n")) if (l.length > 88) faults.push(`${ref}: ${l.trim().slice(0, 80)}`);
+  }
+  assert.ok(shown.size > 1000);
+  none(faults);
+});
+
 test("what a starter takes from other problems is on its page: how each is called, and what it gives", async (t) => {
   const { trentorch } = lib.index;
   const tree = lib.trees.trentorch;
@@ -219,7 +232,7 @@ test("what a starter takes from other problems is on its page: how each is calle
   const faults: string[] = [];
   for (const n of names) {
     const starter = read(n, "starter.py");
-    const taken = [...starter.matchAll(/^(\w+) = load_solution\(["'][\w-]+["']\)(\.\w+)?/gm)];
+    const taken = [...starter.matchAll(/^(\w+) = load_solution\(\s*["'][\w-]+["']\s*\)(\.\w+)?/gm)];
     const p = trentorch.problems[`trentorch/${n}`];
     if (!taken.length || !p) continue;
     const there = brought(trentorch, p, tree, own);

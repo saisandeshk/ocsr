@@ -13,12 +13,16 @@ def test_a_slice_leaves_out_its_end():
 
 def test_a_mask_keeps_the_rows_that_are_true():
     a = np.array([[1, 2], [3, 4], [5, 6]])
-    assert np.array_equal(boolean_mask(a, np.array([True, False, True])), [[1, 2], [5, 6]])
+    assert np.array_equal(
+        boolean_mask(a, np.array([True, False, True])), [[1, 2], [5, 6]]
+    )
 
 
 def test_indices_choose_the_order_and_may_repeat():
     a = np.array([[1, 2], [3, 4], [5, 6]])
-    assert np.array_equal(fancy_index(a, np.array([1, 0, 1, -1])), [[3, 4], [1, 2], [3, 4], [5, 6]])
+    assert np.array_equal(
+        fancy_index(a, np.array([1, 0, 1, -1])), [[3, 4], [1, 2], [3, 4], [5, 6]]
+    )
 
 
 def test_writing_into_a_slice_changes_the_array():

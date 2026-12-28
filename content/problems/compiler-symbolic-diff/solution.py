@@ -2,7 +2,8 @@ Expr = int | str | tuple[str, "Expr", "Expr"]
 
 
 def derivative(e: Expr, by: str) -> Expr:
-    """The derivative of an expression by a variable, without parts that are 0 or a factor of 1."""
+    """The derivative of an expression by a variable,
+    without parts that are 0 or a factor of 1."""
     if not isinstance(e, tuple):
         return 1 if e == by else 0
     op, a, b = e
@@ -23,7 +24,8 @@ def times(a: Expr, b: Expr) -> Expr:
 
 
 def size(e: Expr) -> tuple[int, int]:
-    """How many operations there are when it is written out, and how many different ones."""
+    """How many operations there are when it is written out,
+    and how many different ones."""
     seen: dict[Expr, int] = {}
 
     def count(e: Expr) -> int:

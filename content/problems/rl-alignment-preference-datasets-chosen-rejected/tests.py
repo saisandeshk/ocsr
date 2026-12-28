@@ -3,7 +3,10 @@ import numpy as np
 from _load import load_solution
 
 _module = load_solution(__file__)
-build_preference_pair, collate_pairs = _module.build_preference_pair, _module.collate_pairs
+build_preference_pair, collate_pairs = (
+    _module.build_preference_pair,
+    _module.collate_pairs,
+)
 answer_logprobs = _module.answer_logprobs
 
 PAIRS = [([1, 2, 3], [4, 5], [6]), ([3, 3], [1, 2, 0, 4], [5, 0])]
@@ -18,8 +21,18 @@ def test_a_pair_begins_twice_with_the_question():
 
 def test_chosen_rows_first_and_then_the_rejected_ones():
     ids, mask = collate_pairs([build_preference_pair(*p) for p in PAIRS], pad_id=0)
-    assert ids.tolist() == [[1, 2, 3, 4, 5, 0], [3, 3, 1, 2, 0, 4], [1, 2, 3, 6, 0, 0], [3, 3, 5, 0, 0, 0]]
-    want = [[0, 0, 0, 1, 1, 0], [0, 0, 1, 1, 1, 1], [0, 0, 0, 1, 0, 0], [0, 0, 1, 1, 0, 0]]
+    assert ids.tolist() == [
+        [1, 2, 3, 4, 5, 0],
+        [3, 3, 1, 2, 0, 4],
+        [1, 2, 3, 6, 0, 0],
+        [3, 3, 5, 0, 0, 0],
+    ]
+    want = [
+        [0, 0, 0, 1, 1, 0],
+        [0, 0, 1, 1, 1, 1],
+        [0, 0, 0, 1, 0, 0],
+        [0, 0, 1, 1, 0, 0],
+    ]
     assert mask.dtype == bool and np.issubdtype(ids.dtype, np.integer)
     assert np.array_equal(mask, want)
 
@@ -34,7 +47,9 @@ def test_the_probability_of_an_answer_is_a_product():
     # Word 1 has the probability 3/4 and word 0 has 1/4, everywhere.
     logits = np.broadcast_to(np.log([1.0, 3.0]), (2, 4, 2))
     ids = np.array([[0, 1, 1, 0], [0, 1, 0, 0]])
-    chosen, rejected = answer_logprobs(logits, ids, np.array([[0, 1, 1, 1], [0, 1, 0, 0]]) == 1)
+    chosen, rejected = answer_logprobs(
+        logits, ids, np.array([[0, 1, 1, 1], [0, 1, 0, 0]]) == 1
+    )
     assert np.allclose(np.exp(chosen), [9 / 64])
     assert np.allclose(np.exp(rejected), [3 / 4])
 
@@ -67,7 +82,9 @@ def test_large_scores_do_not_overflow():
     logits = np.zeros((2, 3, 2))
     logits[..., 0] = 3000
     with np.errstate(over="raise", invalid="raise", divide="raise"):
-        chosen, rejected = answer_logprobs(logits, np.array([[0, 0, 0], [0, 0, 1]]), np.array([[0, 1, 1]] * 2) == 1)
+        chosen, rejected = answer_logprobs(
+            logits, np.array([[0, 0, 0], [0, 0, 1]]), np.array([[0, 1, 1]] * 2) == 1
+        )
     assert np.allclose(chosen, [0]) and np.allclose(rejected, [-3000])
 
 

@@ -18,7 +18,9 @@ def written_out(T0, Tmult, cycles, low, high):
 
 
 def test_the_rates_of_a_first_cycle():
-    assert np.allclose([sgdr_lr(t, 4, 2, 0.0, 1.0) for t in range(4)], [1, 0.853553, 0.5, 0.146447])
+    assert np.allclose(
+        [sgdr_lr(t, 4, 2, 0.0, 1.0) for t in range(4)], [1, 0.853553, 0.5, 0.146447]
+    )
 
 
 def test_each_restart_goes_back_to_the_top():
@@ -30,7 +32,9 @@ def test_each_restart_goes_back_to_the_top():
 def test_all_rates_agree_with_cycles_written_out():
     for T0, Tmult, cycles in ((3, 1, 5), (1, 2, 6), (5, 3, 4), (7, 2, 3)):
         want = written_out(T0, Tmult, cycles, 0.02, 0.5)
-        assert np.allclose([sgdr_lr(t, T0, Tmult, 0.02, 0.5) for t in range(len(want))], want)
+        assert np.allclose(
+            [sgdr_lr(t, T0, Tmult, 0.02, 0.5) for t in range(len(want))], want
+        )
 
 
 def test_borders_far_out_are_exact():
@@ -38,7 +42,10 @@ def test_borders_far_out_are_exact():
     for i in (20, 30, 40, 50):
         assert sgdr_lr(2**i - 1, 1, 2, 0.0, 1.0) == 1.0
         assert sgdr_lr(2**i - 2, 1, 2, 0.0, 1.0) < 1e-6
-    assert sgdr_lr(3**20, 1, 3, 0.0, 1.0) < 1.0 and sgdr_lr((3**20 - 1) // 2, 1, 3, 0.0, 1.0) == 1.0
+    assert (
+        sgdr_lr(3**20, 1, 3, 0.0, 1.0) < 1.0
+        and sgdr_lr((3**20 - 1) // 2, 1, 3, 0.0, 1.0) == 1.0
+    )
 
 
 def test_the_snapshots_are_taken_at_the_ends():
@@ -51,7 +58,9 @@ def test_the_snapshots_are_taken_at_the_ends():
     got = snapshots(np.array([0.0, 10.0]), grad, 2, 3, 3, 0.1, 0.7)
     rates = np.cumsum(written_out(2, 3, 3, 0.1, 0.7))
     assert got.shape == (3, 2) and len(seen) == 26
-    assert np.allclose(got[:, 0], -rates[[1, 7, 25]]) and np.allclose(got[:, 1], 10 + 2 * rates[[1, 7, 25]])
+    assert np.allclose(got[:, 0], -rates[[1, 7, 25]]) and np.allclose(
+        got[:, 1], 10 + 2 * rates[[1, 7, 25]]
+    )
 
 
 def test_the_weights_go_on_after_a_restart():
@@ -62,7 +71,8 @@ def test_the_weights_go_on_after_a_restart():
 
 
 def test_a_restart_leaves_a_shallow_minimum():
-    # Waves on the floor of a valley. The start lies in a high wave, and the ends get lower.
+    # Waves on the floor of a valley.
+    # The start lies in a high wave, and the ends get lower.
     loss = lambda x: 0.05 * x**2 + 0.6 * np.sin(3 * x)
     starts = np.linspace(4, 9, 200)
     got = snapshots(starts, lambda x: 0.1 * x + 1.8 * np.cos(3 * x), 10, 2, 4, 0.0, 1.0)
@@ -73,4 +83,6 @@ def test_a_restart_leaves_a_shallow_minimum():
 def test_the_start_stays_and_no_cycles_give_nothing():
     w = np.array([1.0, 2.0])
     snapshots(w, lambda w: w, 2, 2, 2, 0.0, 0.5)
-    assert np.array_equal(w, [1, 2]) and snapshots(w, lambda w: w, 2, 2, 0, 0.0, 0.5).shape == (0, 2)
+    assert np.array_equal(w, [1, 2]) and snapshots(
+        w, lambda w: w, 2, 2, 0, 0.0, 0.5
+    ).shape == (0, 2)

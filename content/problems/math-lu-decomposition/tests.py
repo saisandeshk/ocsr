@@ -54,6 +54,8 @@ def test_whole_numbers_and_unchanged_inputs():
     A, b = np.array([[2, 1], [1, 3]]), np.array([3, 4])
     L, U = lu_decompose(A)
     before = L.copy(), U.copy()
-    assert np.allclose(L @ U, [[2, 1], [1, 3]]) and np.allclose(lu_solve(L, U, b), [1, 1])
+    assert np.allclose(L @ U, [[2, 1], [1, 3]]) and np.allclose(
+        lu_solve(L, U, b), [1, 1]
+    )
     assert A.tolist() == [[2, 1], [1, 3]] and b.tolist() == [3, 4]
     assert np.array_equal(L, before[0]) and np.array_equal(U, before[1])

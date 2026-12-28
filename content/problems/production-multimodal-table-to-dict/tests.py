@@ -5,12 +5,21 @@ rows_to_records, record_to_text = mod.rows_to_records, mod.record_to_text
 
 
 def test_each_cell_gets_the_name_of_its_column():
-    got = rows_to_records(["city", "people"], [["Bern", "134,794"], ["Basel", "173,863"]])
-    assert got == [{"city": "Bern", "people": "134,794"}, {"city": "Basel", "people": "173,863"}]
+    got = rows_to_records(
+        ["city", "people"], [["Bern", "134,794"], ["Basel", "173,863"]]
+    )
+    assert got == [
+        {"city": "Bern", "people": "134,794"},
+        {"city": "Basel", "people": "173,863"},
+    ]
 
 
 def test_a_short_row_has_no_entry_for_what_is_missing():
-    assert rows_to_records(["a", "b", "c"], [["1"], ["1", "2"], []]) == [{"a": "1"}, {"a": "1", "b": "2"}, {}]
+    assert rows_to_records(["a", "b", "c"], [["1"], ["1", "2"], []]) == [
+        {"a": "1"},
+        {"a": "1", "b": "2"},
+        {},
+    ]
 
 
 def test_a_long_row_loses_what_has_no_name():
@@ -38,4 +47,8 @@ def test_records_and_rows_stay_as_they_were():
     records = rows_to_records(header, rows)
     lines = [record_to_text("T", r) for r in records]
     assert lines == ["T. a: 1", "T. a: 2, b: x"]
-    assert records[0] == {"a": "1", "b": ""} and rows == [["1", ""], ["2", "x"]] and header == ["a", "b"]
+    assert (
+        records[0] == {"a": "1", "b": ""}
+        and rows == [["1", ""], ["2", "x"]]
+        and header == ["a", "b"]
+    )

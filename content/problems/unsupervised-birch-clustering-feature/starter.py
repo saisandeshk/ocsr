@@ -19,5 +19,6 @@ def radius(a: Summary) -> float:
 
 
 def birch(X: np.ndarray, threshold: float) -> list[Summary]:
-    """Summaries of small heaps, each with a radius of at most the threshold, from one pass through X, (N, D)."""
+    """Summaries of small heaps, each with a radius of at most the threshold,
+    from one pass through X, (N, D)."""
     ...

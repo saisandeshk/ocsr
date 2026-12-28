@@ -6,7 +6,8 @@ best_of_n = load_solution("rl-alignment-best-of-n-sampling").best_of_n
 
 
 def shown(proxy: np.ndarray, true: np.ndarray, n: int) -> tuple[float, float]:
-    """The expected proxy and the expected true reward of the best of n answers, chosen by the proxy."""
+    """The expected proxy and the expected true reward of the best of n answers,
+    chosen by the proxy."""
     ...
 
 

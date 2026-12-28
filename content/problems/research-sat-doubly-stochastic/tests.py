@@ -5,11 +5,16 @@ import numpy as np
 from _load import load_solution
 
 _module = load_solution(__file__)
-doubly_stochastic_penalty, penalty_gradient = _module.doubly_stochastic_penalty, _module.penalty_gradient
+doubly_stochastic_penalty, penalty_gradient = (
+    _module.doubly_stochastic_penalty,
+    _module.penalty_gradient,
+)
 
 
 def weights(scores):
-    return np.array([[math.exp(s) / sum(math.exp(r) for r in row) for s in row] for row in scores])
+    return np.array(
+        [[math.exp(s) / sum(math.exp(r) for r in row) for s in row] for row in scores]
+    )
 
 
 def test_a_place_for_each_word_costs_nothing():
@@ -32,7 +37,10 @@ def test_equal_shares_are_the_least_that_is_possible():
     least = L * (1 - T / L) ** 2
     assert np.isclose(doubly_stochastic_penalty(np.full((T, L), 1 / L)), least)
     rng = np.random.default_rng(0)
-    assert all(doubly_stochastic_penalty(weights(rng.normal(size=(T, L)))) > least for _ in range(20))
+    assert all(
+        doubly_stochastic_penalty(weights(rng.normal(size=(T, L)))) > least
+        for _ in range(20)
+    )
 
 
 def test_the_gradient_agrees_with_small_differences():
@@ -43,7 +51,9 @@ def test_the_gradient_agrees_with_small_differences():
         for index in np.ndindex(shape):
             step = np.zeros(shape)
             step[index] = 1e-6
-            up, down = (doubly_stochastic_penalty(weights(scores + s * step)) for s in (1, -1))
+            up, down = (
+                doubly_stochastic_penalty(weights(scores + s * step)) for s in (1, -1)
+            )
             assert np.isclose(grad[index], (up - down) / 2e-6, atol=1e-6)
 
 
@@ -65,4 +75,7 @@ def test_large_scores_and_unchanged_input():
     with np.errstate(over="raise", invalid="raise"):
         grad = penalty_gradient(scores)
     # Weights (1, 0) and (1/2, 1/2): coverage 1.5 and 0.5, slopes 1 and -1.
-    assert np.allclose(grad, [[0, 0], [0.5, -0.5]]) and scores.tolist() == [[1000, 0], [1000, 1000]]
+    assert np.allclose(grad, [[0, 0], [0.5, -0.5]]) and scores.tolist() == [
+        [1000, 0],
+        [1000, 1000],
+    ]

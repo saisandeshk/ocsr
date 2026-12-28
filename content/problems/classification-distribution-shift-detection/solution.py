@@ -6,9 +6,15 @@ Score = Callable[[np.ndarray], np.ndarray]
 
 
 def shift_score(
-    old: np.ndarray, new: np.ndarray, fit: Callable[[np.ndarray, np.ndarray], Score], rng: np.random.Generator
+    old: np.ndarray,
+    new: np.ndarray,
+    fit: Callable[[np.ndarray, np.ndarray], Score],
+    rng: np.random.Generator,
 ) -> float:
-    """The AUC, on rows held back, of a classifier that tells new rows from old ones. old: (N, D). new: (M, D)."""
+    """The AUC, on rows held back, of a classifier that tells new rows from old ones.
+
+    old: (N, D). new: (M, D).
+    """
     X = np.vstack([old, new])
     y = np.concatenate([np.zeros(len(old)), np.ones(len(new))])
     order = rng.permutation(len(X))
@@ -22,7 +28,8 @@ def shift_score(
 
 
 def fit_curved(X: np.ndarray, y: np.ndarray) -> Score:
-    """Logistic regression on the columns and all products of two of them, by Newton's method."""
+    """Logistic regression on the columns and all products of two of them,
+    by Newton's method."""
 
     def features(X: np.ndarray) -> np.ndarray:
         i, j = np.triu_indices(X.shape[1])

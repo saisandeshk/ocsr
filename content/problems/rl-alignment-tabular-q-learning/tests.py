@@ -30,7 +30,9 @@ def test_without_chance_the_first_best_action_is_taken():
 
 def test_chance_picks_every_action():
     Q, rng = np.array([[0.0, 9.0, 0.0]]), np.random.default_rng(0)
-    picks = np.bincount([choose(Q, 0, 0.3, rng) for _ in range(6000)], minlength=3) / 6000
+    picks = (
+        np.bincount([choose(Q, 0, 0.3, rng) for _ in range(6000)], minlength=3) / 6000
+    )
     np.testing.assert_allclose(picks, [0.1, 0.8, 0.1], atol=0.02)
 
 
@@ -48,7 +50,17 @@ def corridor(s, a, rng):
 
 
 def test_it_finds_the_values_of_a_world_without_chance():
-    Q = learn(corridor, 1, 4, 2, 3000, lr=0.2, gamma=0.5, eps=0.3, rng=np.random.default_rng(0))
+    Q = learn(
+        corridor,
+        1,
+        4,
+        2,
+        3000,
+        lr=0.2,
+        gamma=0.5,
+        eps=0.3,
+        rng=np.random.default_rng(0),
+    )
     # From 2, right gives 10. From 1, right leads there: 5. Left ends with 1.
     assert Q[2, 1] == pytest.approx(10, abs=0.01)
     assert Q[1] == pytest.approx([1, 5], abs=0.01)
@@ -57,11 +69,24 @@ def test_it_finds_the_values_of_a_world_without_chance():
 
 
 def test_no_games_teach_nothing():
-    Q = learn(corridor, 1, 4, 2, 0, lr=0.1, gamma=0.9, eps=0.1, rng=np.random.default_rng(0))
+    Q = learn(
+        corridor, 1, 4, 2, 0, lr=0.1, gamma=0.9, eps=0.1, rng=np.random.default_rng(0)
+    )
     np.testing.assert_array_equal(Q, np.zeros((4, 2)))
 
 
 def test_the_best_way_is_learned_although_the_player_errs():
-    # The player acts at random half of the time, and still learns what the best way is worth
-    Q = learn(corridor, 2, 4, 2, 4000, lr=0.1, gamma=0.9, eps=0.5, rng=np.random.default_rng(1))
+    # The player acts at random half of the time,
+    # and still learns what the best way is worth
+    Q = learn(
+        corridor,
+        2,
+        4,
+        2,
+        4000,
+        lr=0.1,
+        gamma=0.9,
+        eps=0.5,
+        rng=np.random.default_rng(1),
+    )
     assert Q[1, 1] == pytest.approx(9.0, abs=0.05)

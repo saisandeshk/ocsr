@@ -22,21 +22,29 @@ def test_values_with_whole_logarithms():
 
 
 def test_a_quiet_value_is_stretched():
-    assert np.isclose(mu_law_encode(np.array([0.01]))[0], math.log(3.55) / math.log(256))
-    assert np.isclose(mu_law_encode(np.array([-0.01]))[0], -math.log(3.55) / math.log(256))
+    assert np.isclose(
+        mu_law_encode(np.array([0.01]))[0], math.log(3.55) / math.log(256)
+    )
+    assert np.isclose(
+        mu_law_encode(np.array([-0.01]))[0], -math.log(3.55) / math.log(256)
+    )
 
 
 def test_there_and_back_also_for_tiny_values():
     x = np.concatenate([np.linspace(-1, 1, 101), 10.0 ** np.arange(-12, 0)])
     for mu in (1, 255, 65535):
-        assert np.allclose(mu_law_decode(mu_law_encode(x, mu), mu), x, rtol=1e-9, atol=1e-24)
+        assert np.allclose(
+            mu_law_decode(mu_law_encode(x, mu), mu), x, rtol=1e-9, atol=1e-24
+        )
 
 
 def test_the_codes_cover_exactly_256_numbers():
     codes = to_codes(np.linspace(-1, 1, 200_001))
     assert np.issubdtype(codes.dtype, np.integer)
     assert codes.min() == 0 and codes.max() == 255 and len(np.unique(codes)) == 256
-    assert (np.diff(codes) >= 0).all() and to_codes(np.array([[0.0]])).tolist() == [[128]]
+    assert (np.diff(codes) >= 0).all() and to_codes(np.array([[0.0]])).tolist() == [
+        [128]
+    ]
 
 
 def test_every_code_comes_back_to_itself():
@@ -50,7 +58,9 @@ def test_loud_and_less_loud_tones_keep_the_same_quality():
     quality = []
     for loud in (0.9, 0.09, 0.01):
         x = loud * wave
-        quality.append(10 * np.log10(np.mean(x**2) / np.mean((x - from_codes(to_codes(x))) ** 2)))
+        quality.append(
+            10 * np.log10(np.mean(x**2) / np.mean((x - from_codes(to_codes(x))) ** 2))
+        )
     assert min(quality) > 25 and quality[0] - quality[1] < 4
 
 

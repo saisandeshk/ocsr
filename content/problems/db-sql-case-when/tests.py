@@ -17,7 +17,9 @@ def test_the_level_of_each_station(sql):
 
 
 def test_there_is_no_hole_between_the_levels(sql):
-    more = sql.with_data("DELETE FROM air; INSERT INTO air VALUES ('a', 0), ('b', 10.01), ('c', 10.5), ('d', 24.99), ('e', 25.01);")
+    more = sql.with_data(
+        "DELETE FROM air; INSERT INTO air VALUES ('a', 0), ('b', 10.01), ('c', 10.5), ('d', 24.99), ('e', 25.01);"
+    )
     assert [row[2] for row in more.rows] == ["good", "fair", "fair", "fair", "poor"]
 
 
@@ -33,4 +35,13 @@ def test_without_any_sensor_everything_is_unknown(sql):
 
 def test_the_stations_come_in_alphabetical_order(sql):
     more = sql.with_data("INSERT INTO air VALUES ('Zoo', 1), ('Center', 30);")
-    assert [row[0] for row in more.rows] == ["Bridge", "Center", "Harbor", "Hill", "Park", "School", "Tunnel", "Zoo"]
+    assert [row[0] for row in more.rows] == [
+        "Bridge",
+        "Center",
+        "Harbor",
+        "Hill",
+        "Park",
+        "School",
+        "Tunnel",
+        "Zoo",
+    ]

@@ -7,11 +7,16 @@ def build_pretraining_example(token_ids: list[int]) -> dict:
 
 
 def build_chat_example(turns: list[tuple[str, list[int]]], eos_token_id: int) -> dict:
-    """The turns of a chat in a row. Learned are those of the assistant, and the end sign after each of them."""
+    """The turns of a chat in a row.
+
+    Learned are those of the assistant, and the end sign after each of them.
+    """
     ...
 
 
-def build_instruction_example(prompt_ids: list[int], response_ids: list[int], eos_token_id: int) -> dict:
+def build_instruction_example(
+    prompt_ids: list[int], response_ids: list[int], eos_token_id: int
+) -> dict:
     """A chat of one question and one answer."""
     ...
 

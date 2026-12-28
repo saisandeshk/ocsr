@@ -2,7 +2,8 @@ import re
 
 
 def final_number(text: str) -> float | None:
-    """The number that the text gives as its answer: from a box, after "answer is", or the last one."""
+    """The number that the text gives as its answer: from a box, after "answer is",
+    or the last one."""
     ...
 
 

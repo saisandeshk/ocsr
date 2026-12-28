@@ -12,11 +12,20 @@ context_vector, context_backward = _module.context_vector, _module.context_backw
 def _random(*batch, seed=0):
     """Five words of length 3, and a gradient for the context."""
     rng = np.random.default_rng(seed)
-    return rng.normal(size=(*batch, 3)), rng.dirichlet(np.ones(5), size=batch or None), rng.normal(size=(*batch, 5, 3))
+    return (
+        rng.normal(size=(*batch, 3)),
+        rng.dirichlet(np.ones(5), size=batch or None),
+        rng.normal(size=(*batch, 5, 3)),
+    )
 
 
 def test_two_words_by_hand():
-    assert np.allclose(context_vector(np.array([0.25, 0.75]), np.array([[4.0, 0.0, 8.0], [0.0, 4.0, 8.0]])), [1, 3, 8])
+    assert np.allclose(
+        context_vector(
+            np.array([0.25, 0.75]), np.array([[4.0, 0.0, 8.0], [0.0, 4.0, 8.0]])
+        ),
+        [1, 3, 8],
+    )
 
 
 def test_all_attention_on_one_word_gives_its_vector():
@@ -47,7 +56,9 @@ def test_the_gradients_have_the_shapes_of_the_inputs():
 def test_a_word_without_attention_learns_nothing():
     grad_c, _, H = _random(seed=1)
     _, grad_H = context_backward(grad_c, np.array([0.5, 0.0, 0.5, 0.0, 0.0]), H)
-    assert np.allclose(grad_H, [grad_c / 2, 0 * grad_c, grad_c / 2, 0 * grad_c, 0 * grad_c])
+    assert np.allclose(
+        grad_H, [grad_c / 2, 0 * grad_c, grad_c / 2, 0 * grad_c, 0 * grad_c]
+    )
 
 
 def test_the_gradients_agree_with_small_steps():
@@ -69,7 +80,9 @@ def test_the_gradients_agree_with_small_steps():
 def test_there_is_no_loop_over_the_words():
     tree = ast.parse(inspect.getsource(_module))
     loops = (ast.For, ast.While, ast.ListComp, ast.GeneratorExp)
-    assert not any(isinstance(n, loops) for n in ast.walk(tree)), "sum over all words at once"
+    assert not any(isinstance(n, loops) for n in ast.walk(tree)), (
+        "sum over all words at once"
+    )
 
 
 def test_the_arrays_stay_as_they_were():

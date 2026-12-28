@@ -10,7 +10,8 @@ class Experience:
         self.runs.append((set(task.lower().split()), tuple(steps), success))
 
     def best_plan(self, task: str) -> list[str] | None:
-        """The steps with the best score for this task, or None if nothing similar was ever done."""
+        """The steps with the best score for this task,
+        or None if nothing similar was ever done."""
         words = set(task.lower().split())
         sums: dict[tuple[str, ...], tuple[float, float]] = {}
         for other, steps, success in self.runs:
@@ -19,4 +20,6 @@ class Experience:
                 sums[steps] = won + near * success, all_ + near
         if not sums:
             return None
-        return list(max(sums, key=lambda plan: (0.5 + sums[plan][0]) / (1 + sums[plan][1])))
+        return list(
+            max(sums, key=lambda plan: (0.5 + sums[plan][0]) / (1 + sums[plan][1]))
+        )

@@ -17,7 +17,11 @@ def test_what_was_not_sent_is_added_to_the_next():
     s.send(np.array([4.0, 3.0, 1.0]))
     assert s.rest.tolist() == [0, 3, 1]
     places, values = s.send(np.array([4.0, 3.0, 1.0]))
-    assert places.tolist() == [1] and values.tolist() == [6] and s.rest.tolist() == [4, 0, 2]
+    assert (
+        places.tolist() == [1]
+        and values.tolist() == [6]
+        and s.rest.tolist() == [4, 0, 2]
+    )
 
 
 def test_equal_entries_go_from_the_front():
@@ -44,7 +48,10 @@ def test_a_small_steady_entry_gets_its_turn():
 
 
 def test_two_cards_are_added_place_by_place():
-    messages = [(np.array([0, 2]), np.array([4.0, 6.0])), (np.array([2, 3]), np.array([2.0, -8.0]))]
+    messages = [
+        (np.array([0, 2]), np.array([4.0, 6.0])),
+        (np.array([2, 3]), np.array([2.0, -8.0])),
+    ]
     assert mean_of(messages, 5).tolist() == [2, 0, 4, -4, 0]
 
 

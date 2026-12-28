@@ -8,7 +8,10 @@ linear_shares, by_group = mod.linear_shares, mod.by_group
 
 def test_the_distance_from_the_mean_counts():
     X = np.array([[0.0, 1.0, 5.0], [2.0, 3.0, 5.0]])
-    assert np.allclose(linear_shares(np.array([10.0, -1.0, 7.0]), X, np.array([3.0, 0.0, 5.0])), [20, 2, 0])
+    assert np.allclose(
+        linear_shares(np.array([10.0, -1.0, 7.0]), X, np.array([3.0, 0.0, 5.0])),
+        [20, 2, 0],
+    )
 
 
 def test_an_average_row_has_nothing_to_explain():
@@ -42,8 +45,14 @@ def test_groups_can_cancel_out():
 
 
 def test_equally_large_groups_keep_their_order():
-    assert list(by_group(np.array([-2.0, 2.0, 1.0, 1.0]), ["z", "a", "m", "m"])) == ["z", "a", "m"]
+    assert list(by_group(np.array([-2.0, 2.0, 1.0, 1.0]), ["z", "a", "m", "m"])) == [
+        "z",
+        "a",
+        "m",
+    ]
 
 
 def test_the_sums_are_plain_floats():
-    assert all(type(v) is float for v in by_group(np.array([1.0, 2.0]), ["a", "b"]).values())
+    assert all(
+        type(v) is float for v in by_group(np.array([1.0, 2.0]), ["a", "b"]).values()
+    )

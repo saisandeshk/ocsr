@@ -42,7 +42,16 @@ def test_tiles_make_the_same_accesses_too():
 def test_the_steps_inside_a_tile_and_from_tile_to_tile():
     got = steps(4, "ikj", 2)
     # The first tile, with j as the fastest loop, then the next one along j.
-    assert got[:8] == [(0, 0, 0), (0, 1, 0), (0, 0, 1), (0, 1, 1), (1, 0, 0), (1, 1, 0), (1, 0, 1), (1, 1, 1)]
+    assert got[:8] == [
+        (0, 0, 0),
+        (0, 1, 0),
+        (0, 0, 1),
+        (0, 1, 1),
+        (1, 0, 0),
+        (1, 1, 0),
+        (1, 0, 1),
+        (1, 1, 1),
+    ]
     assert got[8] == (0, 2, 0) and got[16] == (0, 0, 2) and got[32] == (2, 0, 0)
 
 
@@ -54,15 +63,23 @@ def test_a_tile_is_finished_before_the_next_one_begins():
 
 
 def test_a_tile_as_large_as_the_matrix_changes_nothing():
-    assert list(trace(4, "jki", 4)) == list(trace(4, "jki", 100)) == list(trace(4, "jki"))
+    assert (
+        list(trace(4, "jki", 4)) == list(trace(4, "jki", 100)) == list(trace(4, "jki"))
+    )
 
 
 def test_the_trace_is_not_kept_in_a_list():
-    assert inspect.isgenerator(trace(10**6, "ikj")) and next(iter(trace(10**6, "ikj"))) == 0
+    assert (
+        inspect.isgenerator(trace(10**6, "ikj"))
+        and next(iter(trace(10**6, "ikj"))) == 0
+    )
 
 
 def test_neighbors_come_with_their_line():
-    assert misses(range(16), lines=4, width=8) == 2 and misses(range(0, 128, 8), lines=4, width=8) == 16
+    assert (
+        misses(range(16), lines=4, width=8) == 2
+        and misses(range(0, 128, 8), lines=4, width=8) == 16
+    )
     assert misses([], lines=4, width=8) == 0
 
 
@@ -78,10 +95,15 @@ def test_a_loop_that_is_one_line_too_long_never_hits():
 
 
 def test_the_good_order_is_far_better_and_tiles_are_better_still():
-    count = {order: misses(trace(48, order), lines=32, width=8) for order in ("ijk", "jki", "ikj")}
+    count = {
+        order: misses(trace(48, order), lines=32, width=8)
+        for order in ("ijk", "jki", "ikj")
+    }
     assert count["ikj"] * 5 < count["ijk"] < count["jki"]
     assert misses(trace(48, "ikj", 8), lines=32, width=8) * 3 < count["ikj"]
 
 
 def test_with_a_cache_for_everything_the_order_does_not_matter():
-    assert {misses(trace(8, order), lines=24, width=8) for order in ("ijk", "jki", "ikj")} == {24}
+    assert {
+        misses(trace(8, order), lines=24, width=8) for order in ("ijk", "jki", "ikj")
+    } == {24}

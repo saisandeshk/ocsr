@@ -27,7 +27,9 @@ def test_agrees_with_the_dot_products_of_the_rows():
     for M, D in ((2, 5), (5, 2), (3, 3), (1, 4), (4, 1)):
         A, x = some(M, D, seed=M)
         got = mix_columns(A, x)
-        assert got.shape == (M,) and np.allclose(got, [sum(a * b for a, b in zip(row, x)) for row in A])
+        assert got.shape == (M,) and np.allclose(
+            got, [sum(a * b for a, b in zip(row, x)) for row in A]
+        )
 
 
 def test_a_column_without_a_share_is_not_looked_at():
@@ -47,7 +49,9 @@ def test_one_input_changes():
 def test_only_the_column_of_that_input_is_read():
     A = np.full((3, 4), np.nan)
     A[:, 1] = [1.0, 2.0, -1.0]
-    assert np.allclose(after_change(np.array([10.0, 20.0, 30.0]), A, 1, 5.0), [15, 30, 25])
+    assert np.allclose(
+        after_change(np.array([10.0, 20.0, 30.0]), A, 1, 5.0), [15, 30, 25]
+    )
 
 
 def test_many_small_changes_lead_to_the_same_place():

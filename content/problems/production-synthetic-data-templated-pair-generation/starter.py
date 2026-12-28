@@ -11,7 +11,10 @@ def make_pairs(rows: list[dict], templates: list[tuple[str, str]]) -> list[dict]
 
 
 def split(pairs: list[dict], share: float, seed: int) -> tuple[list[dict], list[dict]]:
-    """The pairs for the training and those for the test. All pairs of a row stay together."""
+    """The pairs for the training and those for the test.
+
+    All pairs of a row stay together.
+    """
     ...
 
 

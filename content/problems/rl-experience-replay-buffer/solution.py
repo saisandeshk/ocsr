@@ -16,17 +16,25 @@ class Replay:
     def add(self, state: np.ndarray, action: int, reward: float, done: bool) -> None:
         """Puts in one step, in the place of the oldest one if there is no room left."""
         i = self.added % self.capacity
-        self.state[i], self.action[i], self.reward[i], self.done[i] = state, action, reward, done
+        self.state[i], self.action[i], self.reward[i], self.done[i] = (
+            state,
+            action,
+            reward,
+            done,
+        )
         self.added += 1
 
     def __len__(self) -> int:
         """The number of steps from which one can learn at the moment."""
         kept = min(self.added, self.capacity)
-        waits = kept > 0 and not self.done[(self.added - 1) % self.capacity]  # for the state after it
+        waits = (
+            kept > 0 and not self.done[(self.added - 1) % self.capacity]
+        )  # for the state after it
         return kept - int(waits)
 
     def sample(self, n: int, rng: np.random.Generator) -> dict[str, np.ndarray]:
-        """n random steps: state and next_state, (n, *shape), and action, reward and done, (n,)."""
+        """n random steps: state and next_state, (n, *shape), and action,
+        reward and done, (n,)."""
         oldest = max(0, self.added - self.capacity)
         steps = oldest + rng.integers(len(self), size=n)
         i = steps % self.capacity

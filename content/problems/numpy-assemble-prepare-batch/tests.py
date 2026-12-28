@@ -11,7 +11,11 @@ MEAN, STD = np.array([0.485, 0.456, 0.406]), np.array([0.229, 0.224, 0.225])
 
 
 def pictures(n, height, width, seed=0):
-    return list(np.random.default_rng(seed).integers(256, size=(n, height, width, 3), dtype=np.uint8))
+    return list(
+        np.random.default_rng(seed).integers(
+            256, size=(n, height, width, 3), dtype=np.uint8
+        )
+    )
 
 
 def test_the_shape_and_the_type_of_a_batch():
@@ -23,24 +27,43 @@ def test_each_color_becomes_a_plane():
     picture = np.zeros((2, 4, 3), dtype=np.uint8)
     picture[:, 0, 1] = 255  # green on the left edge
     batch = to_batch([picture], ZERO, ONE)
-    assert batch[0, 1].tolist() == [[1, 0, 0, 0], [1, 0, 0, 0]] and not batch[0, 0].any() and not batch[0, 2].any()
+    assert (
+        batch[0, 1].tolist() == [[1, 0, 0, 0], [1, 0, 0, 0]]
+        and not batch[0, 0].any()
+        and not batch[0, 2].any()
+    )
 
 
 def test_every_element_is_at_its_place():
     images = pictures(2, 3, 4)
     batch = to_batch(images, MEAN, STD)
     for n, c, h, w in np.ndindex(2, 3, 3, 4):
-        assert np.isclose(batch[n, c, h, w], (images[n][h, w, c] / 255 - MEAN[c]) / STD[c], atol=1e-6)
+        assert np.isclose(
+            batch[n, c, h, w], (images[n][h, w, c] / 255 - MEAN[c]) / STD[c], atol=1e-6
+        )
 
 
 def test_the_colors_are_scaled_even_if_the_width_is_three():
-    batch = to_batch([np.full((3, 3, 3), 255, dtype=np.uint8)], np.array([0.0, 0.5, 1.0]), np.array([1.0, 0.5, 2.0]))
-    assert np.allclose(batch[0, 0], 1) and np.allclose(batch[0, 1], 1) and np.allclose(batch[0, 2], 0)
+    batch = to_batch(
+        [np.full((3, 3, 3), 255, dtype=np.uint8)],
+        np.array([0.0, 0.5, 1.0]),
+        np.array([1.0, 0.5, 2.0]),
+    )
+    assert (
+        np.allclose(batch[0, 0], 1)
+        and np.allclose(batch[0, 1], 1)
+        and np.allclose(batch[0, 2], 0)
+    )
 
 
 def test_a_single_picture_keeps_the_axis_of_the_batch():
     assert to_batch(pictures(1, 1, 1), ZERO, ONE).shape == (1, 3, 1, 1)
-    assert to_images(np.zeros((1, 3, 1, 1), dtype=np.float32), ZERO, ONE).shape == (1, 1, 1, 3)
+    assert to_images(np.zeros((1, 3, 1, 1), dtype=np.float32), ZERO, ONE).shape == (
+        1,
+        1,
+        1,
+        3,
+    )
 
 
 def test_there_and_back_gives_every_byte_again():
@@ -66,4 +89,6 @@ def test_the_pictures_and_the_batch_stay():
     batch = to_batch(images, MEAN, STD)
     copy = batch.copy()
     to_images(batch, MEAN, STD)
-    assert all(np.array_equal(a, b) for a, b in zip(images, before)) and np.array_equal(batch, copy)
+    assert all(np.array_equal(a, b) for a, b in zip(images, before)) and np.array_equal(
+        batch, copy
+    )

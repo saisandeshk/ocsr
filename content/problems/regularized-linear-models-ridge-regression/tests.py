@@ -16,7 +16,8 @@ def cost(X, y, w, b, alpha):
 
 
 def test_one_feature_by_hand():
-    # Around their means, x is -1, 0, 1 and y is -2, 0, 2. The weight is 4 / (2 + alpha).
+    # Around their means, x is -1, 0, 1 and y is -2, 0, 2.
+    # The weight is 4 / (2 + alpha).
     x, y = np.array([[0.0], [1.0], [2.0]]), np.array([5.0, 7.0, 9.0])
     for alpha, w in ((0.0, 2.0), (2.0, 1.0), (6.0, 0.5)):
         weight, bias = ridge_regression_closed_form(x, y, alpha)
@@ -53,7 +54,10 @@ def test_the_bias_is_free():
 
 def test_a_higher_price_makes_the_weights_shorter():
     X, y = some(30, 4, seed=3)
-    lengths = [np.linalg.norm(ridge_regression_closed_form(X, y, a)[0]) for a in (0.0, 1.0, 10.0, 100.0, 1e6)]
+    lengths = [
+        np.linalg.norm(ridge_regression_closed_form(X, y, a)[0])
+        for a in (0.0, 1.0, 10.0, 100.0, 1e6)
+    ]
     assert lengths == sorted(lengths, reverse=True) and lengths[-1] < 1e-3
 
 

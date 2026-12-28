@@ -49,7 +49,9 @@ def test_pairs_are_counted():
     x = np.array(["a", "a", "a", "b", "b", "b", "b", "b"])
     y = np.array([7, 7, 9, 9, 9, 9, 7, 8])
     joint = np.array([[2, 0, 1], [1, 1, 3]]) / 8
-    assert np.isclose(bits_about(x, y), H(joint.sum(axis=0)) + H(joint.sum(axis=1)) - H(joint))
+    assert np.isclose(
+        bits_about(x, y), H(joint.sum(axis=0)) + H(joint.sum(axis=1)) - H(joint)
+    )
 
 
 def test_the_names_of_the_labels_play_no_part():
@@ -67,7 +69,15 @@ def test_two_switches_alone_tell_nothing_and_together_all():
 
 
 def test_nothing_is_changed():
-    joint, x, y = np.array([[0.4, 0.1], [0.1, 0.4]]), np.array([3, 1, 3]), np.array([1, 1, 0])
+    joint, x, y = (
+        np.array([[0.4, 0.1], [0.1, 0.4]]),
+        np.array([3, 1, 3]),
+        np.array([1, 1, 0]),
+    )
     mutual_information(joint)
     bits_about(x, y)
-    assert joint.tolist() == [[0.4, 0.1], [0.1, 0.4]] and x.tolist() == [3, 1, 3] and y.tolist() == [1, 1, 0]
+    assert (
+        joint.tolist() == [[0.4, 0.1], [0.1, 0.4]]
+        and x.tolist() == [3, 1, 3]
+        and y.tolist() == [1, 1, 0]
+    )

@@ -45,5 +45,11 @@ def test_one_value_makes_one_box():
 def test_nothing_gets_lost_and_numpy_agrees():
     x = np.random.default_rng(2).normal(10, 3, 5000)
     edges, counts = histogram(x, 0.7)
-    assert counts.sum() == 5000 and counts.dtype.kind == "i" and len(edges) == len(counts) + 1
-    assert np.array_equal(counts, np.histogram(x, edges)[0]) and np.allclose(np.diff(edges), 0.7)
+    assert (
+        counts.sum() == 5000
+        and counts.dtype.kind == "i"
+        and len(edges) == len(counts) + 1
+    )
+    assert np.array_equal(counts, np.histogram(x, edges)[0]) and np.allclose(
+        np.diff(edges), 0.7
+    )

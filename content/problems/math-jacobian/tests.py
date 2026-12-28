@@ -9,17 +9,23 @@ network = _module.network
 
 def some_layers(sizes, seed=0):
     rng = np.random.default_rng(seed)
-    return [(rng.normal(size=(M, N)), rng.normal(size=M)) for N, M in zip(sizes, sizes[1:])]
+    return [
+        (rng.normal(size=(M, N)), rng.normal(size=M)) for N, M in zip(sizes, sizes[1:])
+    ]
 
 
 def by_differences(f, x, eps=1e-6):
-    return np.stack([(f(x + h) - f(x - h)) / (2 * eps) for h in eps * np.eye(len(x))], axis=1)
+    return np.stack(
+        [(f(x + h) - f(x - h)) / (2 * eps) for h in eps * np.eye(len(x))], axis=1
+    )
 
 
 def test_one_input_and_one_output():
     # tanh(0.5) = 0.462117, and the slope is 2 * (1 - 0.462117^2).
     y, J = layer(np.array([[2.0]]), np.array([0.5]), np.array([0.0]))
-    assert np.allclose(y, [0.462117], atol=1e-6) and np.allclose(J, [[1.572895]], atol=1e-6)
+    assert np.allclose(y, [0.462117], atol=1e-6) and np.allclose(
+        J, [[1.572895]], atol=1e-6
+    )
 
 
 def test_where_tanh_is_steepest_the_jacobian_is_the_matrix():
@@ -39,7 +45,9 @@ def test_a_row_for_each_output_and_a_column_for_each_input():
 def test_a_square_layer_scales_the_rows():
     [(W, b)] = some_layers([3, 3], seed=4)
     x = np.array([1.0, -0.5, 0.3])
-    assert np.allclose(layer(W, b, x)[1], by_differences(lambda z: np.tanh(W @ z + b), x))
+    assert np.allclose(
+        layer(W, b, x)[1], by_differences(lambda z: np.tanh(W @ z + b), x)
+    )
 
 
 def test_several_layers_agree_with_differences():

@@ -3,7 +3,12 @@ import numpy as np
 from _load import load_solution
 
 mod = load_solution(__file__)
-tokens, features, classify, random_params = mod.tokens, mod.features, mod.classify, mod.random_params
+tokens, features, classify, random_params = (
+    mod.tokens,
+    mod.features,
+    mod.classify,
+    mod.random_params,
+)
 
 
 def small(seed=0, **other):
@@ -20,7 +25,9 @@ def softmax(s):
 def test_the_class_token_stands_in_front():
     params, image = small()
     got = tokens(image, params)
-    assert got.shape == (5, 8) and np.allclose(got[0], params["cls"] + params["positions"][0])
+    assert got.shape == (5, 8) and np.allclose(
+        got[0], params["cls"] + params["positions"][0]
+    )
 
 
 def test_the_patches_follow_with_their_positions():
@@ -28,7 +35,9 @@ def test_the_patches_follow_with_their_positions():
     got = tokens(image, params)
     for n, (i, j) in enumerate([(0, 0), (0, 4), (4, 0), (4, 4)]):
         patch = image[:, i : i + 4, j : j + 4]
-        want = [(params["kernel"][d] * patch).sum() + params["bias"][d] for d in range(8)]
+        want = [
+            (params["kernel"][d] * patch).sum() + params["bias"][d] for d in range(8)
+        ]
         assert np.allclose(got[1 + n], want + params["positions"][1 + n])
 
 
@@ -36,7 +45,9 @@ def test_without_blocks_only_the_layer_norm_is_left():
     params, image = small(2, layers=0)
     params["gamma"], params["beta"] = np.arange(8.0), np.full(8, 0.5)
     x = tokens(image, params)
-    normed = (x - x.mean(axis=1, keepdims=True)) / np.sqrt(x.var(axis=1, keepdims=True) + 1e-5)
+    normed = (x - x.mean(axis=1, keepdims=True)) / np.sqrt(
+        x.var(axis=1, keepdims=True) + 1e-5
+    )
     assert np.allclose(features(image, 2, params), normed * params["gamma"] + 0.5)
 
 
@@ -44,7 +55,9 @@ def test_the_class_is_read_from_the_class_token():
     params, image = small(3)
     params["head_bias"] = np.array([0.0, 1.0, -2.0])
     x = features(image, 2, params)
-    assert np.allclose(classify(image, 2, params), softmax(params["head"] @ x[0] + params["head_bias"]))
+    assert np.allclose(
+        classify(image, 2, params), softmax(params["head"] @ x[0] + params["head_bias"])
+    )
 
 
 def test_the_mean_is_that_of_the_patches_alone():

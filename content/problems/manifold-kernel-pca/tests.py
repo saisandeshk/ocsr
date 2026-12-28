@@ -12,12 +12,16 @@ def rbf(A, B, gamma=0.3):
 
 
 def same_up_to_sign(A, B):
-    return A.shape == B.shape and np.allclose(A * np.sign((A * B).sum(axis=0)), B, atol=1e-7)
+    return A.shape == B.shape and np.allclose(
+        A * np.sign((A * B).sum(axis=0)), B, atol=1e-7
+    )
 
 
 def data(seed, N=30, D=4):
     rng = np.random.default_rng(seed)
-    return rng.normal(3, 1, size=(N, D)) * np.arange(1, D + 1), rng.normal(3, 1, size=(9, D)) * np.arange(1, D + 1)
+    return rng.normal(3, 1, size=(N, D)) * np.arange(1, D + 1), rng.normal(
+        3, 1, size=(9, D)
+    ) * np.arange(1, D + 1)
 
 
 def test_three_points_on_a_line():
@@ -34,7 +38,9 @@ def test_the_dot_product_gives_ordinary_pca():
     a = kernel_pca_fit(K, 3)
     assert a.shape == (30, 3)
     assert same_up_to_sign(kernel_pca_transform(K, K, a), (X - mean) @ V[:3].T)
-    assert same_up_to_sign(kernel_pca_transform(X_new @ X.T, K, a), (X_new - mean) @ V[:3].T)
+    assert same_up_to_sign(
+        kernel_pca_transform(X_new @ X.T, K, a), (X_new - mean) @ V[:3].T
+    )
 
 
 def test_the_columns_of_a_known_space_give_the_same():
@@ -50,7 +56,9 @@ def test_a_single_new_point_is_not_zero():
     K = rbf(X, X, 0.05)
     a = kernel_pca_fit(K, 2)
     all_at_once = kernel_pca_transform(rbf(X_new, X, 0.05), K, a)
-    alone = np.vstack([kernel_pca_transform(rbf(x[None], X, 0.05), K, a) for x in X_new])
+    alone = np.vstack(
+        [kernel_pca_transform(rbf(x[None], X, 0.05), K, a) for x in X_new]
+    )
     assert np.allclose(alone, all_at_once) and np.abs(all_at_once).max() > 0.05
 
 

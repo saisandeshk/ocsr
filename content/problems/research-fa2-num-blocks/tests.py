@@ -7,7 +7,8 @@ units_by_block = _module.units_by_block
 
 
 def simulate(jobs, cores):
-    """Hands out jobs of the given lengths in rounds, and adds up the longest of each round."""
+    """Hands out jobs of the given lengths in rounds,
+    and adds up the longest of each round."""
     total = 0
     while jobs:
         total += max(jobs[:cores])
@@ -46,13 +47,24 @@ def test_on_one_core_both_ways_take_the_same():
 
 
 def test_it_agrees_with_handing_out_the_jobs():
-    for batch, heads, n, block, cores in ((3, 5, 70, 16, 4), (1, 7, 33, 8, 10), (6, 2, 9, 9, 5), (4, 12, 1000, 64, 108)):
+    for batch, heads, n, block, cores in (
+        (3, 5, 70, 16, 4),
+        (1, 7, 33, 8, 10),
+        (6, 2, 9, 9, 5),
+        (4, 12, 1000, 64, 108),
+    ):
         blocks = len(range(0, n, block))
         jobs = batch * heads
-        assert units_by_head(batch, heads, n, block, cores) == simulate([blocks] * jobs, cores)
-        assert units_by_block(batch, heads, n, block, cores) == simulate([1] * (jobs * blocks), cores)
+        assert units_by_head(batch, heads, n, block, cores) == simulate(
+            [blocks] * jobs, cores
+        )
+        assert units_by_block(batch, heads, n, block, cores) == simulate(
+            [1] * (jobs * blocks), cores
+        )
 
 
 def test_small_jobs_are_never_slower():
     for batch in range(1, 30):
-        assert units_by_block(batch, 12, 2048, 128, 108) <= units_by_head(batch, 12, 2048, 128, 108)
+        assert units_by_block(batch, 12, 2048, 128, 108) <= units_by_head(
+            batch, 12, 2048, 128, 108
+        )

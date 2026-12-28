@@ -2,7 +2,8 @@ import re
 
 
 def unsupported(answer: str, sources: list[str]) -> list[str]:
-    """The numbers without support in the sources that their sentences name, and marks without a source."""
+    """The numbers without support in the sources that their sentences name,
+    and marks without a source."""
     ...
 
 

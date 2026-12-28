@@ -24,7 +24,9 @@ def test_three_labels_equally_often():
 
 
 def test_labels_with_gaps_and_below_0():
-    assert np.isclose(gini_impurity(np.array([-5, 900000, -5, 7, 7])), 1 - (0.16 + 0.04 + 0.16))
+    assert np.isclose(
+        gini_impurity(np.array([-5, 900000, -5, 7, 7])), 1 - (0.16 + 0.04 + 0.16)
+    )
 
 
 def test_labels_can_be_words():

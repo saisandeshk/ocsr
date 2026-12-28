@@ -6,9 +6,13 @@ def reward_model_loss(r_chosen: np.ndarray, r_rejected: np.ndarray) -> float:
     return float(np.logaddexp(0, r_rejected - r_chosen).mean())
 
 
-def reward_gradients(r_chosen: np.ndarray, r_rejected: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+def reward_gradients(
+    r_chosen: np.ndarray, r_rejected: np.ndarray
+) -> tuple[np.ndarray, np.ndarray]:
     """The gradients of the loss with respect to both arrays of scores."""
-    surprise = np.exp(-np.logaddexp(0, r_chosen - r_rejected)) / len(r_chosen)  # P(rejected wins) / N
+    surprise = np.exp(-np.logaddexp(0, r_chosen - r_rejected)) / len(
+        r_chosen
+    )  # P(rejected wins) / N
     return -surprise, surprise
 
 

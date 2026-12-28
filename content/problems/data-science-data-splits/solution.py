@@ -4,7 +4,10 @@ import numpy as np
 
 
 def group_folds(groups: np.ndarray, k: int) -> np.ndarray:
-    """The fold (0 to k - 1) of each row, shape (N,). All rows of a group share one fold. groups: (N,), labels."""
+    """The fold (0 to k - 1) of each row, shape (N,).
+
+    All rows of a group share one fold. groups: (N,), labels.
+    """
     sizes = Counter(groups.tolist())
     if len(sizes) < k:
         raise ValueError(f"{len(sizes)} groups cannot fill {k} folds")

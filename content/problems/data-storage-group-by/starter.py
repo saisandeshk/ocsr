@@ -4,7 +4,8 @@ Summary = dict[object, tuple[int, float]]
 
 
 def partial(rows: Iterable[tuple[object, float | None]]) -> Summary:
-    """The number and the sum of the known values for each key, from the pairs (key, value) of one machine."""
+    """The number and the sum of the known values for each key,
+    from the pairs (key, value) of one machine."""
     ...
 
 

@@ -11,7 +11,11 @@ FRESH, IMPORTANT, SIMILAR = (1.0, 0.0, 0.0), (0.0, 1.0, 0.0), (0.0, 0.0, 1.0)
 
 
 def _memory(embedding=(1.0,), importance=5, last_access=0.0):
-    return {"embedding": list(embedding), "importance": importance, "last_access": last_access}
+    return {
+        "embedding": list(embedding),
+        "importance": importance,
+        "last_access": last_access,
+    }
 
 
 def test_the_cosine_by_hand():
@@ -26,7 +30,9 @@ def test_the_cosine_without_a_direction():
 
 def test_a_whole_score_by_hand():
     # 2 * 1/2^3 + 3 * 4/10 + 5 * 0.6 = 0.25 + 1.2 + 3.
-    got = memory_scores([_memory([3.0, 4.0], 4, 7.0)], [1.0, 0.0], 10.0, 0.5, (2.0, 3.0, 5.0))
+    got = memory_scores(
+        [_memory([3.0, 4.0], 4, 7.0)], [1.0, 0.0], 10.0, 0.5, (2.0, 3.0, 5.0)
+    )
     assert isinstance(got, list) and math.isclose(got[0], 4.45)
 
 
@@ -75,7 +81,11 @@ def test_recalling_refreshes_the_chosen_ones_only():
 
 
 def test_what_is_recalled_stays_ahead():
-    # Both are equally old. The second fits better once, and is then fresher for a question that fits none.
+    # Both are equally old. The second fits better once,
+    # and is then fresher for a question that fits none.
     memories = [_memory([1.0, 0.0, 0.0]), _memory([0.0, 1.0, 0.0])]
     recall(memories, [0.0, 1.0, 0.0], 50.0, 1, 0.9, (1.0, 1.0, 1.0))
-    assert top_memories(memories, [0.0, 0.0, 1.0], 51.0, 2, 0.9, (1.0, 1.0, 1.0)) == [1, 0]
+    assert top_memories(memories, [0.0, 0.0, 1.0], 51.0, 2, 0.9, (1.0, 1.0, 1.0)) == [
+        1,
+        0,
+    ]

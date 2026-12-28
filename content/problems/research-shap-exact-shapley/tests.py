@@ -21,20 +21,30 @@ def by_orders(f, x, b):
 
 
 def test_one_feature_gets_everything():
-    assert np.allclose(shapley(lambda z: z[0] ** 2, np.array([3.0]), np.array([1.0])), [8])
+    assert np.allclose(
+        shapley(lambda z: z[0] ** 2, np.array([3.0]), np.array([1.0])), [8]
+    )
 
 
 def test_a_sum_gives_each_its_own_part():
-    got = shapley(lambda z: 2 * z[0] - z[1] + 5, np.array([1.0, 4.0]), np.array([0.0, 1.0]))
+    got = shapley(
+        lambda z: 2 * z[0] - z[1] + 5, np.array([1.0, 4.0]), np.array([0.0, 1.0])
+    )
     assert np.allclose(got, [2, -3])
 
 
 def test_what_needs_both_is_divided():
-    assert np.allclose(shapley(lambda z: z[0] * z[1], np.array([1.0, 6.0]), np.zeros(2)), [3, 3])
+    assert np.allclose(
+        shapley(lambda z: z[0] * z[1], np.array([1.0, 6.0]), np.zeros(2)), [3, 3]
+    )
 
 
 def test_a_feature_that_is_not_used_gets_nothing():
-    got = shapley(lambda z: np.sin(z[0]) * z[2], np.array([1.0, 7.0, 2.0]), np.array([0.0, 3.0, 1.0]))
+    got = shapley(
+        lambda z: np.sin(z[0]) * z[2],
+        np.array([1.0, 7.0, 2.0]),
+        np.array([0.0, 3.0, 1.0]),
+    )
     assert np.isclose(got[1], 0)
 
 
@@ -62,9 +72,16 @@ def test_the_model_is_asked_once_per_set():
 
     x = np.arange(1.0, 7.0)
     assert np.allclose(shapley(f, x, np.zeros(6)), np.arange(1.0, 7.0))
-    assert len(calls) <= 64 and len(set(calls)) == len(calls) and np.array_equal(x, np.arange(1.0, 7.0))
+    assert (
+        len(calls) <= 64
+        and len(set(calls)) == len(calls)
+        and np.array_equal(x, np.arange(1.0, 7.0))
+    )
 
 
 def test_twelve_features_are_possible():
     f = lambda z: float(z @ np.arange(12) + z[0] * z[11])
-    assert np.allclose(shapley(f, np.ones(12), np.zeros(12)), np.arange(12) + 0.5 * np.isin(np.arange(12), [0, 11]))
+    assert np.allclose(
+        shapley(f, np.ones(12), np.zeros(12)),
+        np.arange(12) + 0.5 * np.isin(np.arange(12), [0, 11]),
+    )

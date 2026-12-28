@@ -49,24 +49,34 @@ def test_a_question_that_leaves_too_few_rows_is_not_asked():
     tree = build_tree_pre_pruned(X, Y, max_depth=9, min_samples_leaf=2)
     assert tree == ask(4.5, ask(2.5, leaf(0), leaf(0)), leaf(1), default=1)
     # One row on the left of the best question, five on the right.
-    assert build_tree_pre_pruned(X[:6], np.array([1, 0, 0, 0, 0, 0]), 9, min_samples_leaf=2) == leaf(0)
+    assert build_tree_pre_pruned(
+        X[:6], np.array([1, 0, 0, 0, 0, 0]), 9, min_samples_leaf=2
+    ) == leaf(0)
 
 
 def test_exactly_as_many_rows_as_needed_are_enough():
     y = np.array([0, 0, 1, 1])
-    assert build_tree_pre_pruned(X[:4], y, 9, min_samples_leaf=2) == ask(2.5, leaf(0), leaf(1))
+    assert build_tree_pre_pruned(X[:4], y, 9, min_samples_leaf=2) == ask(
+        2.5, leaf(0), leaf(1)
+    )
     assert build_tree_pre_pruned(X[:4], y, 9, min_samples_leaf=3) == leaf(0)
 
 
 def test_each_node_remembers_its_most_frequent_label():
     tree = build_tree_pre_pruned(X, Y, max_depth=9)
-    assert (tree["default"], tree["left"]["default"], tree["right"]["default"]) == (1, 0, 1)
+    assert (tree["default"], tree["left"]["default"], tree["right"]["default"]) == (
+        1,
+        0,
+        1,
+    )
     assert all(n["prediction"] == n["default"] for n in nodes(tree) if n["leaf"])
 
 
 def test_an_accident_is_cut_away():
     tree = build_tree_pre_pruned(X, Y, max_depth=9)
-    small = prune_tree(tree, np.array([[1.9], [2.2], [3.0], [6.0]]), np.array([0, 0, 0, 1]))
+    small = prune_tree(
+        tree, np.array([[1.9], [2.2], [3.0], [6.0]]), np.array([0, 0, 0, 1])
+    )
     assert small == ask(4.5, leaf(0), leaf(1), default=1)
 
 
@@ -78,13 +88,17 @@ def test_a_question_that_helps_stays():
 def test_the_smaller_tree_wins_a_draw():
     # The branch and the leaf both make one mistake.
     tree = ask(4.5, leaf(0), leaf(1), default=0)
-    assert prune_tree(tree, np.array([[2.0], [6.0], [7.0]]), np.array([0, 0, 1])) == leaf(0)
+    assert prune_tree(
+        tree, np.array([[2.0], [6.0], [7.0]]), np.array([0, 0, 1])
+    ) == leaf(0)
 
 
 def test_what_a_new_leaf_says_comes_from_the_training_rows():
     # Two of the three new rows have the label 1, but the training rows had mostly 0.
     tree = ask(4.5, leaf(1), leaf(0), default=0)
-    assert prune_tree(tree, np.array([[2.0], [6.0], [7.0]]), np.array([0, 1, 1])) == leaf(0)
+    assert prune_tree(
+        tree, np.array([[2.0], [6.0], [7.0]]), np.array([0, 1, 1])
+    ) == leaf(0)
 
 
 def test_a_branch_that_no_new_row_visits_goes():
@@ -95,7 +109,12 @@ def test_a_branch_that_no_new_row_visits_goes():
 
 def test_the_bad_questions_go_first_and_the_good_one_stays():
     # Judged from the top as it is, the tree makes 3 mistakes and the leaf only 2.
-    tree = ask(4.5, ask(2.5, leaf(1), leaf(0), default=0), ask(6.5, leaf(1), leaf(0), default=1), default=0)
+    tree = ask(
+        4.5,
+        ask(2.5, leaf(1), leaf(0), default=0),
+        ask(6.5, leaf(1), leaf(0), default=1),
+        default=0,
+    )
     X_val = np.array([[1.0], [2.0], [3.0], [4.0], [6.0], [7.0]])
     y_val = np.array([0, 0, 0, 0, 1, 1])
     assert mistakes(tree, X_val, y_val) == 3

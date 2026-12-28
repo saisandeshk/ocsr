@@ -10,7 +10,13 @@ init_blocks = load_solution("txf-block-stack-blocks").init_blocks
 
 def _model(seed=0, V=9, d=8):
     rng = np.random.default_rng(seed)
-    return rng.normal(size=(V, d)), init_blocks(rng, 2, d, 16, std=0.3), 2, False, rng.normal(size=(V, d))
+    return (
+        rng.normal(size=(V, d)),
+        init_blocks(rng, 2, d, 16, std=0.3),
+        2,
+        False,
+        rng.normal(size=(V, d)),
+    )
 
 
 def _slowly(ids, model, n):
@@ -26,7 +32,8 @@ def _slowly(ids, model, n):
 
 
 def test_a_model_that_counts():
-    # Word i is followed by i + 1: the output row of i + 1 is the large row of i. Positions do not matter then.
+    # Word i is followed by i + 1: the output row of i + 1 is the large row of i.
+    # Positions do not matter then.
     E = 100 * np.eye(6)
     got = greedy_decode(np.array([[0, 1]]), E, [], 1, False, np.roll(E, 1, axis=0), 4)
     assert got.tolist() == [[0, 1, 2, 3, 4, 5]] and np.issubdtype(got.dtype, np.integer)
@@ -39,7 +46,8 @@ def test_a_batch_is_continued_as_text_by_text():
 
 
 def test_the_mask_is_used():
-    # With the future in sight, the scores at the last position would come from other vectors.
+    # With the future in sight, the scores at the last position would come
+    # from other vectors.
     model, ids = _model(5), np.random.default_rng(5).integers(0, 9, size=(8, 5))
     masked = greedy_decode(ids, *model, 1)[:, -1]
     assert np.array_equal(masked, _slowly(ids, model, 1)[:, -1])
@@ -48,7 +56,8 @@ def test_the_mask_is_used():
 def test_a_finished_text_only_gets_the_end():
     E = 100 * np.eye(6)
     model = E, [], 1, False, np.roll(E, 1, axis=0)
-    # Everybody counts up to 3, which is the end. Without it, the first would go on with 4.
+    # Everybody counts up to 3, which is the end.
+    # Without it, the first would go on with 4.
     got = greedy_decode(np.array([[1], [0]]), *model, 6, end_token=3)
     assert got.tolist() == [[1, 2, 3, 3], [0, 1, 2, 3]]
 
@@ -69,13 +78,18 @@ def test_an_end_in_the_question_does_not_count():
 def test_the_word_zero_can_be_the_end():
     E = 100 * np.eye(4)
     model = E, [], 1, False, np.roll(E, 1, axis=0)
-    assert greedy_decode(np.array([[1], [2]]), *model, 9, end_token=0).tolist() == [[1, 2, 3, 0], [2, 3, 0, 0]]
+    assert greedy_decode(np.array([[1], [2]]), *model, 9, end_token=0).tolist() == [
+        [1, 2, 3, 0],
+        [2, 3, 0, 0],
+    ]
 
 
 def test_the_limit_holds_without_an_end():
     E = 100 * np.eye(6)
     model = E, [], 1, False, np.roll(E, 1, axis=0)
-    assert greedy_decode(np.array([[0]]), *model, 2, end_token=5).tolist() == [[0, 1, 2]]
+    assert greedy_decode(np.array([[0]]), *model, 2, end_token=5).tolist() == [
+        [0, 1, 2]
+    ]
     assert greedy_decode(np.array([[0, 3]]), *model, 0).tolist() == [[0, 3]]
 
 

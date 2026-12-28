@@ -6,6 +6,9 @@ def win_rate(wins: np.ndarray) -> float:
     ...
 
 
-def at_equal_length(wins: np.ndarray, new_length: np.ndarray, old_length: np.ndarray) -> tuple[float, float]:
-    """The win rate if both answers were equally long, and how much the length counts."""
+def at_equal_length(
+    wins: np.ndarray, new_length: np.ndarray, old_length: np.ndarray
+) -> tuple[float, float]:
+    """The win rate if both answers were equally long,
+    and how much the length counts."""
     ...

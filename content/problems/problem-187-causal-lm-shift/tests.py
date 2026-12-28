@@ -7,7 +7,9 @@ rng = np.random.default_rng(0)
 
 def test_the_first_layer_predicts_the_next_token():
     ids = np.array([[1, 2, 3], [4, 5, 6]])
-    np.testing.assert_array_equal(shifted_targets(ids, 1), [[[2, 3, -100], [5, 6, -100]]])
+    np.testing.assert_array_equal(
+        shifted_targets(ids, 1), [[[2, 3, -100], [5, 6, -100]]]
+    )
 
 
 def test_each_further_layer_looks_one_place_further():
@@ -19,14 +21,18 @@ def test_each_further_layer_looks_one_place_further():
 
 def test_a_model_that_knows_nothing_pays_the_logarithm():
     ids = rng.integers(0, 6, size=(2, 5))
-    assert multi_token_loss(np.ones((1, 2, 5, 6)), ids, [1.0]) == pytest.approx(np.log(6))
+    assert multi_token_loss(np.ones((1, 2, 5, 6)), ids, [1.0]) == pytest.approx(
+        np.log(6)
+    )
 
 
 def test_the_loss_of_one_layer_by_hand():
     # Two places have a target, with the probabilities 3/4 and 1/2
     logits = np.log(np.array([[[[1.0, 3.0], [1.0, 1.0], [9.0, 1.0]]]]))
     ids = np.array([[0, 1, 0]])
-    assert multi_token_loss(logits, ids, [1.0]) == pytest.approx(-(np.log(0.75) + np.log(0.5)) / 2)
+    assert multi_token_loss(logits, ids, [1.0]) == pytest.approx(
+        -(np.log(0.75) + np.log(0.5)) / 2
+    )
 
 
 def test_every_layer_has_a_mean_of_its_own():
@@ -53,7 +59,9 @@ def test_scores_at_places_without_a_target_do_not_matter():
 def test_large_scores_do_not_overflow():
     logits = np.zeros((1, 1, 3, 2))
     logits[0, 0, :, 0] = 1000.0
-    assert multi_token_loss(logits, np.array([[0, 0, 1]]), [1.0]) == pytest.approx(500.0)
+    assert multi_token_loss(logits, np.array([[0, 0, 1]]), [1.0]) == pytest.approx(
+        500.0
+    )
 
 
 def test_text_and_scores_stay_as_they_were():

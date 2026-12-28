@@ -9,8 +9,16 @@ conv_transpose2d, coverage = mod.conv_transpose2d, mod.coverage
 def conv(image, kernel, stride):
     """An ordinary convolution without a frame."""
     kH, kW = kernel.shape
-    rows, columns = range(0, image.shape[0] - kH + 1, stride), range(0, image.shape[1] - kW + 1, stride)
-    return np.array([[(image[i : i + kH, j : j + kW] * kernel).sum() for j in columns] for i in rows])
+    rows, columns = (
+        range(0, image.shape[0] - kH + 1, stride),
+        range(0, image.shape[1] - kW + 1, stride),
+    )
+    return np.array(
+        [
+            [(image[i : i + kH, j : j + kW] * kernel).sum() for j in columns]
+            for i in rows
+        ]
+    )
 
 
 def test_one_number_paints_the_filter():
@@ -24,7 +32,9 @@ def test_one_number_paints_the_filter():
 
 
 def test_patches_that_overlap_are_added():
-    got = conv_transpose2d(np.array([[1.0, 10.0, 100.0]]), np.array([[1.0, 2.0, 3.0]]), 1)
+    got = conv_transpose2d(
+        np.array([[1.0, 10.0, 100.0]]), np.array([[1.0, 2.0, 3.0]]), 1
+    )
     assert np.allclose(got, [[1, 12, 123, 230, 300]])
 
 
@@ -45,7 +55,9 @@ def test_it_is_the_transpose_of_the_convolution():
         kernel, v = rng.normal(size=(3, 2)), rng.normal(size=(4, 3))
         u = rng.normal(size=(3 * s + 3, 2 * s + 2))
         assert conv(u, kernel, s).shape == v.shape
-        assert np.isclose((conv(u, kernel, s) * v).sum(), (u * conv_transpose2d(v, kernel, s)).sum())
+        assert np.isclose(
+            (conv(u, kernel, s) * v).sum(), (u * conv_transpose2d(v, kernel, s)).sum()
+        )
 
 
 def test_how_often_each_place_is_covered():

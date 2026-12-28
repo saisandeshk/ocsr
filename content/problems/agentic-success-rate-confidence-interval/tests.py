@@ -8,25 +8,36 @@ runs_needed = _module.runs_needed
 
 
 def test_the_rate_by_hand():
-    assert success_rate(3, 4) == 0.75 and success_rate(0, 5) == 0 and success_rate(0, 0) == 0
+    assert (
+        success_rate(3, 4) == 0.75
+        and success_rate(0, 5) == 0
+        and success_rate(0, 0) == 0
+    )
 
 
 def test_an_interval_by_hand():
-    # z = 2, 2 of 4: the center is (1/2 + 1/2) / 2 = 1/2, half the width 2 * sqrt(1/16 + 1/16) / 2.
+    # z = 2, 2 of 4: the center is (1/2 + 1/2) / 2 = 1/2,
+    # half the width 2 * sqrt(1/16 + 1/16) / 2.
     low, high = wilson_interval(2, 4, z=2)
-    assert math.isclose(low, 0.5 - math.sqrt(1 / 8)) and math.isclose(high, 0.5 + math.sqrt(1 / 8))
+    assert math.isclose(low, 0.5 - math.sqrt(1 / 8)) and math.isclose(
+        high, 0.5 + math.sqrt(1 / 8)
+    )
 
 
 def test_an_interval_from_a_table():
     # 8 of 10 at 95%, as statsmodels and others give it: 0.4902 to 0.9433.
     low, high = wilson_interval(8, 10)
-    assert math.isclose(low, 0.4902, abs_tol=1e-4) and math.isclose(high, 0.9433, abs_tol=1e-4)
+    assert math.isclose(low, 0.4902, abs_tol=1e-4) and math.isclose(
+        high, 0.9433, abs_tol=1e-4
+    )
 
 
 def test_the_ends_are_exactly_z_deviations_away():
     for successes, n in ((1, 7), (5, 9), (30, 40)):
         for p in wilson_interval(successes, n, z=1.5):
-            assert math.isclose(abs(successes / n - p), 1.5 * math.sqrt(p * (1 - p) / n))
+            assert math.isclose(
+                abs(successes / n - p), 1.5 * math.sqrt(p * (1 - p) / n)
+            )
 
 
 def test_no_failures_do_not_prove_perfection():
@@ -59,7 +70,8 @@ def test_a_larger_z_is_more_careful():
 
 
 def test_the_number_of_runs_by_hand():
-    # z = 2 and a width of 1/2: (2 / 0.5)^2 - 4 = 12. With 12 runs and 6 successes the interval is 1/4 to 3/4.
+    # z = 2 and a width of 1/2: (2 / 0.5)^2 - 4 = 12.
+    # With 12 runs and 6 successes the interval is 1/4 to 3/4.
     assert runs_needed(0.5, z=2) == 12
     assert math.isclose(wilson_interval(6, 12, z=2)[0], 0.25)
     assert isinstance(runs_needed(0.3), int)

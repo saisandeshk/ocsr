@@ -18,7 +18,11 @@ def _close():
 
 
 X = np.array([0, 1, 5])
-SERIES = {"b": np.array([4, 5, 6]), "a": np.array([0.1, 0.3, 0.2]), "c": np.array([7, 7, 8])}
+SERIES = {
+    "b": np.array([4, 5, 6]),
+    "a": np.array([0.1, 0.3, 0.2]),
+    "c": np.array([7, 7, 8]),
+}
 
 
 def test_one_panel_with_one_line_for_each_entry():
@@ -33,7 +37,10 @@ def test_the_panels_stand_from_top_to_bottom():
     fig, axes = panels(X, SERIES)
     assert [ax.get_ylabel() for ax in axes] == ["b", "a", "c"]
     heights = [ax.get_position().y0 for ax in axes]
-    assert heights == sorted(heights, reverse=True) and len({round(ax.get_position().x0, 6) for ax in axes}) == 1
+    assert (
+        heights == sorted(heights, reverse=True)
+        and len({round(ax.get_position().x0, 6) for ax in axes}) == 1
+    )
 
 
 def test_all_panels_show_the_same_range():
@@ -50,7 +57,10 @@ def test_each_quantity_keeps_its_own_scale():
 def test_only_the_lowest_panel_has_numbers():
     fig, axes = panels(X, SERIES)
     fig.canvas.draw()
-    shown = [any(t.get_visible() and t.get_text() for t in ax.get_xticklabels()) for ax in axes]
+    shown = [
+        any(t.get_visible() and t.get_text() for t in ax.get_xticklabels())
+        for ax in axes
+    ]
     assert shown == [False, False, True]
 
 
@@ -61,7 +71,11 @@ def test_one_entry_makes_a_list_of_one():
 
 def test_percent_of_the_first_value():
     got = indexed({"x": np.array([50, 100, 25]), "y": np.array([-2.0, -1.0, 2.0])})
-    assert list(got) == ["x", "y"] and got["x"].tolist() == [100, 200, 50] and got["y"].tolist() == [100, 50, -100]
+    assert (
+        list(got) == ["x", "y"]
+        and got["x"].tolist() == [100, 200, 50]
+        and got["y"].tolist() == [100, 50, -100]
+    )
 
 
 def test_what_is_passed_in_stays():

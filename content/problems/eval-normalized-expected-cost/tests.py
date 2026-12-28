@@ -12,12 +12,19 @@ NEVER, ALWAYS = [1.0, 0.0], [0.0, 1.0]
 
 def test_frequency_and_price_in_one_number():
     assert miss_share(0.5, 3, 3) == 0.5 and miss_share(0.1, 9, 1) == pytest.approx(0.5)
-    assert miss_share(0.2, 1, 1) == pytest.approx(0.2) and type(miss_share(0.2, 5, 1)) is float
+    assert (
+        miss_share(0.2, 1, 1) == pytest.approx(0.2)
+        and type(miss_share(0.2, 5, 1)) is float
+    )
 
 
 def test_a_line_from_false_alarms_to_misses():
-    got = cost_lines(np.array([[0.4, 0.1], NEVER, ALWAYS]), np.array([0.0, 0.5, 1.0, 0.2]))
-    assert np.allclose(got, [[0.1, 0.25, 0.4, 0.16], [0, 0.5, 1, 0.2], [1, 0.5, 0, 0.8]])
+    got = cost_lines(
+        np.array([[0.4, 0.1], NEVER, ALWAYS]), np.array([0.0, 0.5, 1.0, 0.2])
+    )
+    assert np.allclose(
+        got, [[0.1, 0.25, 0.4, 0.16], [0, 0.5, 1, 0.2], [1, 0.5, 0, 0.8]]
+    )
 
 
 def test_the_line_is_the_true_cost_over_the_worst_one():
@@ -26,22 +33,32 @@ def test_the_line_is_the_true_cost_over_the_worst_one():
         p, miss, false, m, f = rng.random(5) + 1e-3
         p = p / 2
         cost = (p * m * miss + (1 - p) * f * false) / (p * miss + (1 - p) * false)
-        assert cost_lines(np.array([[m, f]]), np.array([miss_share(p, miss, false)]))[0, 0] == pytest.approx(cost)
+        assert cost_lines(np.array([[m, f]]), np.array([miss_share(p, miss, false)]))[
+            0, 0
+        ] == pytest.approx(cost)
 
 
 def test_never_and_always_share_the_range():
     got = best_ranges(np.array([NEVER, ALWAYS]))
-    assert got == [(0, 0.0, 0.5), (1, 0.5, 1.0)] and [type(v) for v in got[0]] == [int, float, float]
+    assert got == [(0, 0.0, 0.5), (1, 0.5, 1.0)] and [type(v) for v in got[0]] == [
+        int,
+        float,
+        float,
+    ]
 
 
 def test_a_good_model_takes_the_middle():
     got = best_ranges(np.array([NEVER, ALWAYS, [0.2, 0.2]]))
-    assert [m for m, _, _ in got] == [0, 2, 1] and np.allclose([r[1:] for r in got], [[0, 0.2], [0.2, 0.8], [0.8, 1]])
+    assert [m for m, _, _ in got] == [0, 2, 1] and np.allclose(
+        [r[1:] for r in got], [[0, 0.2], [0.2, 0.8], [0.8, 1]]
+    )
 
 
 def test_a_single_model_and_one_that_always_wins():
     assert best_ranges(np.array([[0.3, 0.6]])) == [(0, 0.0, 1.0)]
-    assert best_ranges(np.array([[0.3, 0.6], [0.2, 0.1], [0.9, 0.2]])) == [(1, 0.0, 1.0)]
+    assert best_ranges(np.array([[0.3, 0.6], [0.2, 0.1], [0.9, 0.2]])) == [
+        (1, 0.0, 1.0)
+    ]
 
 
 def test_equal_models_give_the_range_to_the_first():

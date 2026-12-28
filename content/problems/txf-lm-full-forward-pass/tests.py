@@ -5,12 +5,18 @@ from _load import load_solution
 _module = load_solution(__file__)
 full_lm_forward, sees_the_future = _module.full_lm_forward, _module.sees_the_future
 _blocks = load_solution("txf-block-stack-blocks")
-encoding = load_solution("research-sinusoidal-positional-encoding").sinusoidal_positional_encoding
+encoding = load_solution(
+    "research-sinusoidal-positional-encoding"
+).sinusoidal_positional_encoding
 
 
 def _model(V=11, d=8, layers=2, seed=0):
     rng = np.random.default_rng(seed)
-    return rng.normal(size=(V, d)), _blocks.init_blocks(rng, layers, d, 16, std=0.3), rng.normal(size=(V, d))
+    return (
+        rng.normal(size=(V, d)),
+        _blocks.init_blocks(rng, layers, d, 16, std=0.3),
+        rng.normal(size=(V, d)),
+    )
 
 
 def _causal(T, shift=1):
@@ -22,7 +28,9 @@ def test_without_blocks_by_hand():
     E = np.array([[1.0, 0.0], [0.0, 2.0], [1.0, 1.0]])
     got = full_lm_forward(np.array([[1, 0]]), E, [], 1, tied=True)
     x = np.array([[0.0, 3.0], [1 + np.sin(1), np.cos(1)]])
-    assert got.shape == (1, 2, 3) and np.allclose(got[0], [[v @ row for row in E] for v in x])
+    assert got.shape == (1, 2, 3) and np.allclose(
+        got[0], [[v @ row for row in E] for v in x]
+    )
 
 
 def test_blocks_and_an_output_table_of_its_own():
@@ -50,20 +58,32 @@ def test_texts_of_a_batch_do_not_mix():
     E, blocks, _ = _model(seed=3)
     ids = np.array([[1, 2, 3, 4], [5, 6, 7, 8]])
     both = full_lm_forward(ids, E, blocks, 2, True, mask=_causal(4))
-    assert np.allclose(both[1:], full_lm_forward(ids[1:], E, blocks, 2, True, mask=_causal(4)))
+    assert np.allclose(
+        both[1:], full_lm_forward(ids[1:], E, blocks, 2, True, mask=_causal(4))
+    )
 
 
 def test_a_causal_model_does_not_peek():
     E, blocks, _ = _model(seed=4)
     ids = np.array([[3, 1, 4, 10], [2, 7, 10, 0]])
-    assert sees_the_future(lambda t: full_lm_forward(t, E, blocks, 2, True, mask=_causal(4)), ids, 11) is False
+    assert (
+        sees_the_future(
+            lambda t: full_lm_forward(t, E, blocks, 2, True, mask=_causal(4)), ids, 11
+        )
+        is False
+    )
 
 
 def test_missing_and_shifted_masks_are_found():
     E, blocks, _ = _model(seed=5)
     ids = np.array([[3, 1, 4, 1, 5]])
     for mask in (None, _causal(5, shift=2)):
-        assert sees_the_future(lambda t: full_lm_forward(t, E, blocks, 2, True, mask=mask), ids, 11) is True
+        assert (
+            sees_the_future(
+                lambda t: full_lm_forward(t, E, blocks, 2, True, mask=mask), ids, 11
+            )
+            is True
+        )
 
 
 def test_a_leak_at_a_single_place_is_found():

@@ -11,7 +11,9 @@ correlation = _module.correlation
 
 def test_a_fair_die():
     die, p = np.arange(1, 7), np.full(6, 1 / 6)
-    assert np.isclose(expectation(die, p), 3.5) and np.isclose(variance(die, p), 35 / 12)
+    assert np.isclose(expectation(die, p), 3.5) and np.isclose(
+        variance(die, p), 35 / 12
+    )
 
 
 def test_likely_values_count_more():
@@ -20,13 +22,18 @@ def test_likely_values_count_more():
 
 
 def test_a_certain_value_has_no_variance():
-    assert expectation(np.array([7.0]), np.array([1.0])) == 7 and variance(np.array([7.0]), np.array([1.0])) == 0
+    assert (
+        expectation(np.array([7.0]), np.array([1.0])) == 7
+        and variance(np.array([7.0]), np.array([1.0])) == 0
+    )
 
 
 def test_covariance_by_hand():
     # Distances: -1, 0, 1 and -3, 1, 2.
     x, y = np.array([1.0, 2.0, 3.0]), np.array([0.0, 4.0, 5.0])
-    assert np.isclose(covariance(x, y), 5 / 3) and np.isclose(covariance(x, y, ddof=1), 5 / 2)
+    assert np.isclose(covariance(x, y), 5 / 3) and np.isclose(
+        covariance(x, y, ddof=1), 5 / 2
+    )
     assert np.isclose(covariance(x, -y), -5 / 3)
 
 
@@ -39,11 +46,16 @@ def test_agrees_with_numpy():
 
 def test_points_on_a_line_have_the_correlation_one():
     x = np.array([3.0, -1.0, 4.0, 1.5])
-    assert np.isclose(correlation(x, 100 * x + 7), 1) and np.isclose(correlation(x, 2 - 0.01 * x), -1)
+    assert np.isclose(correlation(x, 100 * x + 7), 1) and np.isclose(
+        correlation(x, 2 - 0.01 * x), -1
+    )
 
 
 def test_another_unit_changes_only_the_covariance():
-    celsius, sold = np.array([14.0, 19.0, 23.0, 30.0]), np.array([20.0, 35.0, 40.0, 65.0])
+    celsius, sold = (
+        np.array([14.0, 19.0, 23.0, 30.0]),
+        np.array([20.0, 35.0, 40.0, 65.0]),
+    )
     fahrenheit = celsius * 1.8 + 32
     assert np.isclose(covariance(fahrenheit, sold), 1.8 * covariance(celsius, sold))
     assert np.isclose(correlation(fahrenheit, sold), correlation(celsius, sold))
@@ -56,6 +68,10 @@ def test_a_curve_that_the_correlation_does_not_see():
 
 def test_plain_floats_and_unchanged_arrays():
     x, y = np.array([1, 2, 4]), np.array([3, 3, 9])
-    got = [expectation(x, np.array([0.5, 0.25, 0.25])), covariance(x, y), correlation(x, y)]
+    got = [
+        expectation(x, np.array([0.5, 0.25, 0.25])),
+        covariance(x, y),
+        correlation(x, y),
+    ]
     assert all(type(v) is float for v in got)
     assert x.tolist() == [1, 2, 4] and y.tolist() == [3, 3, 9]

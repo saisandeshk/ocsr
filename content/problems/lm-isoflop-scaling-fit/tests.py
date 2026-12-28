@@ -17,7 +17,9 @@ def test_the_bottom_of_an_exact_bowl():
 
 def test_the_bottom_lies_between_the_runs():
     # Over ln(N) = 0, 1, 2, 3 the losses are symmetric around 1.5.
-    assert math.isclose(valley(np.exp([0.0, 1, 2, 3]), np.array([5.0, 1, 1, 5])), math.exp(1.5))
+    assert math.isclose(
+        valley(np.exp([0.0, 1, 2, 3]), np.array([5.0, 1, 1, 5])), math.exp(1.5)
+    )
 
 
 def test_the_bottom_can_lie_outside_of_the_runs():
@@ -28,7 +30,10 @@ def test_the_bottom_can_lie_outside_of_the_runs():
 def test_noise_moves_the_bottom_only_a_little():
     rng = np.random.default_rng(0)
     N = np.geomspace(1e6, 1e9, 9)
-    got = [valley(N, 2 + 0.03 * (np.log(N) - math.log(3e7)) ** 2 + rng.normal(0, 0.01, 9)) for _ in range(50)]
+    got = [
+        valley(N, 2 + 0.03 * (np.log(N) - math.log(3e7)) ** 2 + rng.normal(0, 0.01, 9))
+        for _ in range(50)
+    ]
     assert np.std(np.log(got)) < 0.2 and abs(np.mean(np.log(got)) - math.log(3e7)) < 0.1
 
 
@@ -55,4 +60,8 @@ def test_the_law_minimizes_the_errors_of_the_logarithms():
     y = 5 * x**0.7 * np.exp(rng.normal(0, 0.3, 30))
     a, b = power_law(x, y)
     error = lambda a, b: np.sum((np.log(y) - math.log(a) - b * np.log(x)) ** 2)
-    assert all(error(a, b) <= error(a * k, b + d) for k in (0.99, 1, 1.01) for d in (-1e-3, 0, 1e-3))
+    assert all(
+        error(a, b) <= error(a * k, b + d)
+        for k in (0.99, 1, 1.01)
+        for d in (-1e-3, 0, 1e-3)
+    )

@@ -16,7 +16,8 @@ def lstm_cell_forward(
 ) -> tuple[np.ndarray, np.ndarray]:
     """The new hidden state and the new cell state, both (N, H), after one step.
 
-    x: (N, D). h_prev, c_prev: (N, H). weight_ih: (4H, D). weight_hh: (4H, H). bias_ih, bias_hh: (4H,).
+    x: (N, D). h_prev, c_prev: (N, H). weight_ih: (4H, D). weight_hh: (4H, H).
+    bias_ih, bias_hh: (4H,).
     The four parts of the weights: input gate, forget gate, candidate, output gate.
     """
     ...

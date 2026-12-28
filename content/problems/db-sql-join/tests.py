@@ -3,11 +3,21 @@ def test_the_columns_have_the_right_names(sql):
 
 
 def test_each_ride_has_the_name_of_its_zone(sql):
-    sql.expect_rows([(1, "Airport", 52.0), (2, "Harbor", 9.5), (4, "Airport", 48.0), (6, "Old town", 7.0)], ordered=False)
+    sql.expect_rows(
+        [
+            (1, "Airport", 52.0),
+            (2, "Harbor", 9.5),
+            (4, "Airport", 48.0),
+            (6, "Old town", 7.0),
+        ],
+        ordered=False,
+    )
 
 
 def test_the_rides_come_in_order(sql):
-    more = sql.with_data("INSERT INTO rides VALUES (20, 1, 5.0), (8, 4, 6.0), (11, 2, 7.0);")
+    more = sql.with_data(
+        "INSERT INTO rides VALUES (20, 1, 5.0), (8, 4, 6.0), (11, 2, 7.0);"
+    )
     assert [row[0] for row in more.rows] == [1, 2, 4, 6, 8, 11, 20]
 
 

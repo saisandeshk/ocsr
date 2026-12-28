@@ -5,7 +5,11 @@ import numpy as np
 from _load import load_solution
 
 mod = load_solution(__file__)
-alpha_bars, cosine_alpha_bars, betas_from = mod.alpha_bars, mod.cosine_alpha_bars, mod.betas_from
+alpha_bars, cosine_alpha_bars, betas_from = (
+    mod.alpha_bars,
+    mod.cosine_alpha_bars,
+    mod.betas_from,
+)
 
 
 def test_three_steps_by_hand():
@@ -19,7 +23,9 @@ def test_it_is_what_is_left_of_the_picture_after_many_steps():
     x = start
     for b, bar in zip(betas, alpha_bars(betas)):
         x = np.sqrt(1 - b) * x + np.sqrt(b) * rng.normal(size=x.shape)
-        assert abs(np.mean(x * start) - math.sqrt(bar)) < 0.01 and abs(x.var() - 1) < 0.02
+        assert (
+            abs(np.mean(x * start) - math.sqrt(bar)) < 0.01 and abs(x.var() - 1) < 0.02
+        )
 
 
 def test_the_cosine_as_a_formula():
@@ -30,7 +36,12 @@ def test_the_cosine_as_a_formula():
 
 def test_the_cosine_falls_all_the_way():
     bars = cosine_alpha_bars(200)
-    assert bars.shape == (200,) and (np.diff(bars) < 0).all() and 0.99 < bars[0] < 1 and 0 <= bars[-1] < 1e-20
+    assert (
+        bars.shape == (200,)
+        and (np.diff(bars) < 0).all()
+        and 0.99 < bars[0] < 1
+        and 0 <= bars[-1] < 1e-20
+    )
 
 
 def test_without_the_small_shift_the_middle_is_a_half():

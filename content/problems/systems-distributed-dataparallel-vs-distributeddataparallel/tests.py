@@ -25,7 +25,9 @@ def whole(w, X, y, lr):
 
 def test_the_gradient_of_one_gpu_by_hand():
     # Errors 1 and 3: 2 / 2 * (1 * 1 + 2 * 3).
-    got = local_gradient(np.array([2.0]), np.array([[1.0], [2.0]]), np.array([1.0, 1.0]))
+    got = local_gradient(
+        np.array([2.0]), np.array([[1.0], [2.0]]), np.array([1.0, 1.0])
+    )
     assert np.allclose(got, [7.0])
 
 
@@ -46,7 +48,9 @@ def test_a_gpu_without_examples_still_takes_the_step():
     w, X, y = some(6, seed=2)
     assert np.array_equal(local_gradient(w, X[:0], y[:0]), np.zeros(3))
     got = parallel_step([w, w, w], cut(X, y, 6, 6), lr=0.1)
-    assert len(got) == 3 and all(np.allclose(new, whole(w, X, y, 0.1), atol=1e-6) for new in got)
+    assert len(got) == 3 and all(
+        np.allclose(new, whole(w, X, y, 0.1), atol=1e-6) for new in got
+    )
 
 
 def test_the_copies_stay_equal_over_many_steps():
@@ -55,7 +59,9 @@ def test_the_copies_stay_equal_over_many_steps():
     for _ in range(50):
         weights = parallel_step(weights, cut(X, y, 3, 11), lr=0.05)
         alone = alone - 0.05 * 2 / 20 * X.T @ (X @ alone - y)
-    assert all(np.array_equal(v, weights[0]) for v in weights) and np.allclose(weights[0], alone)
+    assert all(np.array_equal(v, weights[0]) for v in weights) and np.allclose(
+        weights[0], alone
+    )
 
 
 def test_the_copies_do_not_share_their_memory():

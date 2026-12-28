@@ -2,7 +2,8 @@ import re
 
 
 def parse(reference: str) -> dict[str, str | None]:
-    """The registry, name, tag and digest of an image, with what was left out filled in."""
+    """The registry, name, tag and digest of an image,
+    with what was left out filled in."""
     ...
 
 

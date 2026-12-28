@@ -41,7 +41,9 @@ def test_for_two_cards_the_ring_never_wins():
 
 def test_bundles_are_filled_in_order():
     # 3 + 4, then 5 + 2, then 1. With two cards, doubling takes 2 + n / 10 for each.
-    assert bundled_seconds(2, [3, 4, 5, 2, 1], 7, **NET) == pytest.approx(3 * 2 + 15 / 10)
+    assert bundled_seconds(2, [3, 4, 5, 2, 1], 7, **NET) == pytest.approx(
+        3 * 2 + 15 / 10
+    )
 
 
 def test_a_bundle_may_be_exactly_full():
@@ -55,4 +57,6 @@ def test_a_large_gradient_travels_alone():
 def test_each_bundle_takes_the_faster_way():
     small, large = 1.0, 1e6
     total = bundled_seconds(8, [small, large], 10, **NET)
-    assert total == pytest.approx(doubling_seconds(8, small, **NET) + ring_seconds(8, large, **NET))
+    assert total == pytest.approx(
+        doubling_seconds(8, small, **NET) + ring_seconds(8, large, **NET)
+    )

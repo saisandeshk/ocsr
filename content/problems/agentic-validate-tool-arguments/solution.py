@@ -10,9 +10,16 @@ KINDS = {
 
 
 def check_arguments(args: dict, schema: dict[str, dict]) -> list[str]:
-    """All problems of the arguments of a tool call, one line each, sorted. An empty list means that all is well."""
+    """All problems of the arguments of a tool call, one line each, sorted.
+
+    An empty list means that all is well.
+    """
     known = ", ".join(sorted(schema))
-    problems = [f"{name}: unknown, expected one of {known}" for name in args if name not in schema]
+    problems = [
+        f"{name}: unknown, expected one of {known}"
+        for name in args
+        if name not in schema
+    ]
     for name, rule in schema.items():
         if name not in args:
             if rule.get("required"):
@@ -23,7 +30,9 @@ def check_arguments(args: dict, schema: dict[str, dict]) -> list[str]:
             problems.append(f"{name}: expected {want}, got {got}")
             continue
         if "choices" in rule and value not in rule["choices"]:
-            problems.append(f"{name}: must be one of {', '.join(map(repr, rule['choices']))}")
+            problems.append(
+                f"{name}: must be one of {', '.join(map(repr, rule['choices']))}"
+            )
         if "min" in rule and value < rule["min"]:
             problems.append(f"{name}: must be at least {rule['min']}")
         if "max" in rule and value > rule["max"]:

@@ -9,7 +9,15 @@ fit_paged = _module.fit_paged
 
 
 def test_a_block_that_is_begun_counts():
-    assert [vllm_num_blocks(n, 16) for n in (0, 1, 15, 16, 17, 32, 33)] == [0, 1, 1, 1, 2, 2, 3]
+    assert [vllm_num_blocks(n, 16) for n in (0, 1, 15, 16, 17, 32, 33)] == [
+        0,
+        1,
+        1,
+        1,
+        2,
+        2,
+        3,
+    ]
 
 
 def test_reserved_room_does_not_depend_on_the_lengths():
@@ -49,7 +57,8 @@ def test_with_blocks_of_one_token_nothing_is_wasted():
 
 
 def test_paging_never_lets_fewer_in():
-    # The largest length is a whole number of blocks, so reserved room consists of blocks as well.
+    # The largest length is a whole number of blocks,
+    # so reserved room consists of blocks as well.
     rng = random.Random(1)
     for _ in range(100):
         lengths = [rng.randint(0, 64) for _ in range(30)]

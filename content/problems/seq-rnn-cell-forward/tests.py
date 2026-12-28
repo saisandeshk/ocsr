@@ -12,19 +12,25 @@ def some(N, D, H, seed=0):
 
 def test_one_number_by_hand():
     one = np.ones((1, 1))
-    got = rnn_cell_forward(2 * one, 3 * one, 0.1 * one, 0.2 * one, np.array([0.3]), np.array([-0.4]))
+    got = rnn_cell_forward(
+        2 * one, 3 * one, 0.1 * one, 0.2 * one, np.array([0.3]), np.array([-0.4])
+    )
     assert np.allclose(got, np.tanh(0.2 + 0.6 + 0.3 - 0.4))
 
 
 def test_the_new_memory_has_the_shape_of_the_old_one():
-    assert rnn_cell_forward(*some(5, 3, 4)).shape == (5, 4) and rnn_cell_forward(*some(1, 7, 2)).shape == (1, 2)
+    assert rnn_cell_forward(*some(5, 3, 4)).shape == (5, 4) and rnn_cell_forward(
+        *some(1, 7, 2)
+    ).shape == (1, 2)
 
 
 def test_every_number_agrees_with_the_formula():
     x, h, W_ih, W_hh, b_ih, b_hh = some(3, 2, 4, seed=1)
     got = rnn_cell_forward(x, h, W_ih, W_hh, b_ih, b_hh)
     for n, j in np.ndindex(3, 4):
-        inside = sum(x[n, d] * W_ih[j, d] for d in range(2)) + sum(h[n, k] * W_hh[j, k] for k in range(4))
+        inside = sum(x[n, d] * W_ih[j, d] for d in range(2)) + sum(
+            h[n, k] * W_hh[j, k] for k in range(4)
+        )
         assert np.isclose(got[n, j], np.tanh(inside + b_ih[j] + b_hh[j]))
 
 

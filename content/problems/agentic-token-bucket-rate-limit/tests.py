@@ -30,7 +30,10 @@ def test_tokens_come_back_at_the_rate():
     bucket, clock = new(rate=4, burst=10)
     bucket.take(10)
     clock.now += 0.5
-    assert [bucket.take(), bucket.take()] == [0.0, 0.0] and bucket.take() == pytest.approx(0.25)
+    assert [bucket.take(), bucket.take()] == [
+        0.0,
+        0.0,
+    ] and bucket.take() == pytest.approx(0.25)
 
 
 def test_the_bucket_does_not_overflow():

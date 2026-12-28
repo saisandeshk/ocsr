@@ -9,7 +9,12 @@ mask_logits = _module.mask_logits
 
 NUMBER = {("whole", "."): "point"}
 for _d in "0123456789":
-    NUMBER |= {("start", _d): "whole", ("whole", _d): "whole", ("point", _d): "part", ("part", _d): "part"}
+    NUMBER |= {
+        ("start", _d): "whole",
+        ("whole", _d): "whole",
+        ("point", _d): "part",
+        ("part", _d): "part",
+    }
 
 
 def test_a_token_is_read_character_by_character():
@@ -54,7 +59,9 @@ def test_the_mask_keeps_what_is_allowed():
 
 
 def test_the_mask_takes_whole_numbers():
-    assert np.array_equal(mask_logits(np.array([4, 5, 6]), [1]), [-np.inf, 5.0, -np.inf])
+    assert np.array_equal(
+        mask_logits(np.array([4, 5, 6]), [1]), [-np.inf, 5.0, -np.inf]
+    )
 
 
 def test_the_scores_are_left_as_they_were():
@@ -70,7 +77,9 @@ def test_with_the_mask_every_text_is_a_number():
     for _ in range(200):
         text, state = "", "start"
         while len(text) < 30:
-            allowed = allowed_token_ids(NUMBER, state, vocab) + ([end] if state in ("whole", "part") else [])
+            allowed = allowed_token_ids(NUMBER, state, vocab) + (
+                [end] if state in ("whole", "part") else []
+            )
             z = mask_logits(rng.normal(size=end + 1), allowed)
             p = np.exp(z - z.max())
             pick = int(rng.choice(end + 1, p=p / p.sum()))

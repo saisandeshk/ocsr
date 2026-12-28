@@ -1,5 +1,8 @@
 def place(index: tuple[int, ...], shape: tuple[int, ...]) -> int:
-    """Where in one long row the entry of a tensor with this shape lies. The last axis runs fastest."""
+    """Where in one long row the entry of a tensor with this shape lies.
+
+    The last axis runs fastest.
+    """
     ...
 
 

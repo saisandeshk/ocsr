@@ -11,7 +11,11 @@ def plan(facts: set[str], goal: set[str], actions: list[Action]) -> list[str] | 
 
 
 def reach(
-    facts: set[str], goal: set[str], actions: list[Action], attempt: Callable[[str], bool]
+    facts: set[str],
+    goal: set[str],
+    actions: list[Action],
+    attempt: Callable[[str], bool],
 ) -> tuple[bool, list[str]]:
-    """Whether the goal was reached in the real world, and everything that was attempted."""
+    """Whether the goal was reached in the real world,
+    and everything that was attempted."""
     ...

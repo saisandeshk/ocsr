@@ -17,7 +17,9 @@ def test_two_pure_groups_of_different_size():
 
 def test_a_question_that_changes_nothing():
     parent = np.array([0, 1, 0, 1, 0, 1])
-    assert np.isclose(information_gain(parent, np.array([0, 1]), np.array([0, 1, 0, 1])), 0.0)
+    assert np.isclose(
+        information_gain(parent, np.array([0, 1]), np.array([0, 1, 0, 1])), 0.0
+    )
 
 
 def test_the_larger_group_counts_more():
@@ -50,4 +52,6 @@ def test_the_gain_is_never_below_0():
 def test_a_group_with_three_labels():
     # Before: 2/3. After: a pure group of 2, and one of 4 with two halves.
     parent = np.array([0, 0, 1, 1, 2, 2])
-    assert np.isclose(information_gain(parent, parent[:2], parent[2:]), 2 / 3 - 4 / 6 * 0.5)
+    assert np.isclose(
+        information_gain(parent, parent[:2], parent[2:]), 2 / 3 - 4 / 6 * 0.5
+    )

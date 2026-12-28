@@ -24,7 +24,12 @@ def test_a_chain_of_five():
 
 
 def test_fused_traffic_does_not_grow_with_the_chain():
-    assert [traffic_fused(chain(k), {f"t{k}"}, 1) for k in (1, 2, 10, 50)] == [2, 2, 2, 2]
+    assert [traffic_fused(chain(k), {f"t{k}"}, 1) for k in (1, 2, 10, 50)] == [
+        2,
+        2,
+        2,
+        2,
+    ]
 
 
 def test_an_input_that_is_used_twice_is_read_once():
@@ -70,5 +75,7 @@ def test_a_random_program_against_a_run_with_registers():
 def test_whole_numbers_and_nothing_is_changed():
     ops, keep = [("b", ["a", "a"]), ("c", ["b"])], {"c"}
     before = copy.deepcopy((ops, keep))
-    assert type(traffic_apart(ops, 4)) is int and type(traffic_fused(ops, keep, 4)) is int
+    assert (
+        type(traffic_apart(ops, 4)) is int and type(traffic_fused(ops, keep, 4)) is int
+    )
     assert (ops, keep) == before

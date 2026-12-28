@@ -21,13 +21,18 @@ def test_the_caller_gets_the_answer_of_the_live_model():
 def test_both_answers_are_written_down():
     shadow = Shadow(twice, lambda r: r["x"] + 1)
     shadow({"x": 5})
-    assert shadow.log == [{"request": {"x": 5}, "live": 10.0, "candidate": 6, "error": None}]
+    assert shadow.log == [
+        {"request": {"x": 5}, "live": 10.0, "candidate": 6, "error": None}
+    ]
 
 
 def test_a_candidate_that_breaks_hurts_nobody():
     shadow = Shadow(twice, broken)
     assert shadow({"x": 5}) == 10
-    assert shadow.log[0]["candidate"] is None and shadow.log[0]["error"] == "ZeroDivisionError"
+    assert (
+        shadow.log[0]["candidate"] is None
+        and shadow.log[0]["error"] == "ZeroDivisionError"
+    )
 
 
 def test_a_candidate_that_changes_the_request_is_not_noticed():
@@ -38,7 +43,12 @@ def test_a_candidate_that_changes_the_request_is_not_noticed():
 
     shadow, request = Shadow(twice, greedy), {"x": 5, "tags": ["a", "b"]}
     assert shadow(request) == 10 and shadow(request) == 10
-    assert request == {"x": 5, "tags": ["a", "b"]} == shadow.log[0]["request"] == shadow.log[1]["request"]
+    assert (
+        request
+        == {"x": 5, "tags": ["a", "b"]}
+        == shadow.log[0]["request"]
+        == shadow.log[1]["request"]
+    )
 
 
 def test_the_log_keeps_the_request_as_it_was():

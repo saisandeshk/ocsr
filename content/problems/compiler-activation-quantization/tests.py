@@ -23,13 +23,18 @@ def test_the_gradient_passes_inside_of_the_range():
 
 
 def test_no_steps_only_round_the_weights():
-    assert train(np.array([0.6, -2.2]), np.ones((3, 2)), np.ones(3), 1.0, 0.1, 0).tolist() == [1, -2]
+    assert train(
+        np.array([0.6, -2.2]), np.ones((3, 2)), np.ones(3), 1.0, 0.1, 0
+    ).tolist() == [1, -2]
 
 
 def test_small_steps_add_up_to_a_stair():
-    # The gradient is -2 * (3 - w) with the rounded w, so the fine weight climbs by 0.06, then by less.
+    # The gradient is -2 * (3 - w) with the rounded w,
+    # so the fine weight climbs by 0.06, then by less.
     w, X, y = np.zeros(1), np.array([[1.0]]), np.array([3.0])
-    assert train(w, X, y, 1.0, 0.01, 8).tolist() == [0] and train(w, X, y, 1.0, 0.01, 9).tolist() == [1]
+    assert train(w, X, y, 1.0, 0.01, 8).tolist() == [0] and train(
+        w, X, y, 1.0, 0.01, 9
+    ).tolist() == [1]
     assert train(w, X, y, 1.0, 0.01, 200).tolist() == [3]
 
 
@@ -55,7 +60,9 @@ def test_more_steps_never_give_a_worse_answer():
     X = rng.normal(size=(100, 1)) + 0.2 * rng.normal(size=(100, 3))
     w = np.array([1.3, 0.45, -0.7])
     y = X @ w
-    errors = [np.mean((X @ train(w, X, y, 1.0, 0.03, steps) - y) ** 2) for steps in range(40)]
+    errors = [
+        np.mean((X @ train(w, X, y, 1.0, 0.03, steps) - y) ** 2) for steps in range(40)
+    ]
     assert np.all(np.diff(errors) <= 0) and errors[-1] < errors[0]
 
 
@@ -68,4 +75,8 @@ def test_nothing_that_was_passed_in_is_changed():
     w, X, y = np.array([0.3, 0.4]), np.ones((2, 2)), np.ones(2)
     train(w, X, y, 1.0, 0.1, 5)
     fake_round(w, 0.5)
-    assert w.tolist() == [0.3, 0.4] and np.array_equal(X, np.ones((2, 2))) and np.array_equal(y, np.ones(2))
+    assert (
+        w.tolist() == [0.3, 0.4]
+        and np.array_equal(X, np.ones((2, 2)))
+        and np.array_equal(y, np.ones(2))
+    )

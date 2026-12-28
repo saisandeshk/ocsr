@@ -10,11 +10,17 @@ def _counts(a: np.ndarray, b: np.ndarray) -> tuple[float, float, float, float]:
     """The pairs that are together in a, in b, in both, and all pairs."""
     i, j = (np.unique(labels, return_inverse=True)[1] for labels in (a, b))
     together = np.unique(i * (j.max() + 1) + j, return_counts=True)[1]
-    return _pairs(np.bincount(i)), _pairs(np.bincount(j)), _pairs(together), _pairs(np.array([len(i)]))
+    return (
+        _pairs(np.bincount(i)),
+        _pairs(np.bincount(j)),
+        _pairs(together),
+        _pairs(np.array([len(i)])),
+    )
 
 
 def rand_index(a: np.ndarray, b: np.ndarray) -> float:
-    """The share of all pairs of points on which two clusterings, (N,) each, give the same answer."""
+    """The share of all pairs of points on which two clusterings, (N,) each,
+    give the same answer."""
     in_a, in_b, both, total = _counts(a, b)
     return (total - in_a - in_b + 2 * both) / total
 

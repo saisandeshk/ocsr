@@ -10,7 +10,9 @@ L = np.array([2.0, 1.0, 0.5])
 
 
 def test_a_stretched_arm_and_a_bent_one():
-    assert hand(np.zeros(3), L) == pytest.approx([3.5, 0]) and hand(np.array([np.pi / 2, 0, 0]), L) == pytest.approx([0, 3.5])
+    assert hand(np.zeros(3), L) == pytest.approx([3.5, 0]) and hand(
+        np.array([np.pi / 2, 0, 0]), L
+    ) == pytest.approx([0, 3.5])
     # Up, then to the right, then to the right again.
     assert hand(np.array([np.pi / 2, -np.pi / 2, 0]), L) == pytest.approx([1.5, 2])
 
@@ -27,7 +29,9 @@ def test_the_jacobian_is_the_derivative():
         assert J.shape == (2, n)
         for j in range(n):
             e = 1e-6 * np.eye(n)[j]
-            assert J[:, j] == pytest.approx((hand(a + e, l) - hand(a - e, l)) / 2e-6, abs=1e-6)
+            assert J[:, j] == pytest.approx(
+                (hand(a + e, l) - hand(a - e, l)) / 2e-6, abs=1e-6
+            )
 
 
 def test_the_hand_gets_to_the_target():
@@ -41,9 +45,13 @@ def test_one_step_by_the_formula():
     J, e = jacobian(a, L), target - hand(a, L)
     turn = J.T @ np.linalg.inv(J @ J.T + 0.25 * np.eye(2))
     # The way is longer than 0.5, and then it is a short one.
-    assert reach(target, a, L, 1, 0.5) == pytest.approx(a + turn @ e * 0.5 / np.linalg.norm(e))
+    assert reach(target, a, L, 1, 0.5) == pytest.approx(
+        a + turn @ e * 0.5 / np.linalg.norm(e)
+    )
     near = hand(a, L) + [0.1, -0.2]
-    assert reach(near, a, L, 1, 0.5) == pytest.approx(a + turn @ [0.1, -0.2]) and reach(target, a, L, 0, 0.5) == pytest.approx(a)
+    assert reach(near, a, L, 1, 0.5) == pytest.approx(a + turn @ [0.1, -0.2]) and reach(
+        target, a, L, 0, 0.5
+    ) == pytest.approx(a)
 
 
 def test_a_target_out_of_reach_stretches_the_arm():

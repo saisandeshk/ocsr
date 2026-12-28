@@ -4,7 +4,8 @@ import numpy as np
 
 
 def team_reward(choices: np.ndarray, evenings: int, c: float) -> float:
-    """What the week is worth for all together, if the people, (N,), have chosen these evenings."""
+    """What the week is worth for all together, if the people, (N,),
+    have chosen these evenings."""
     x = np.bincount(choices, minlength=evenings)
     return float(np.sum(_worth(x, c)))
 
@@ -20,8 +21,13 @@ def _worth(x: np.ndarray, c: float) -> np.ndarray:
 
 
 # Ready to use:
-def learn(reward: Callable[[np.ndarray], np.ndarray], rounds: int, seed: int) -> np.ndarray:
-    """The choices of 60 agents after so many weeks. Each one remembers what each evening has brought."""
+def learn(
+    reward: Callable[[np.ndarray], np.ndarray], rounds: int, seed: int
+) -> np.ndarray:
+    """The choices of 60 agents after so many weeks.
+
+    Each one remembers what each evening has brought.
+    """
     rng = np.random.default_rng(seed)
     value = np.zeros((60, 6))
     everybody = np.arange(60)

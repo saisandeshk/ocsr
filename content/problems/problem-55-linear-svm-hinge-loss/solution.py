@@ -8,8 +8,13 @@ def _margins(X: np.ndarray, y: np.ndarray, w: np.ndarray, b: float) -> np.ndarra
     return y * (X @ w + b)
 
 
-def svm_objective(X: np.ndarray, y: np.ndarray, w: np.ndarray, b: float, reg: float) -> float:
-    """reg / 2 times the squared length of w, plus the mean hinge loss. X: (N, d). y: (N,), -1 or 1."""
+def svm_objective(
+    X: np.ndarray, y: np.ndarray, w: np.ndarray, b: float, reg: float
+) -> float:
+    """reg / 2 times the squared length of w, plus the mean hinge loss.
+
+    X: (N, d). y: (N,), -1 or 1.
+    """
     return float(reg / 2 * w @ w + np.maximum(0, 1 - _margins(X, y, w, b)).mean())
 
 

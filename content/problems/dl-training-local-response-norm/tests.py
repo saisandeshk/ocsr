@@ -20,7 +20,8 @@ def by_hand(x, k, alpha, beta, n):
 
 
 def test_five_channels_by_hand():
-    # The sums are 1 + 1, 1 + 1 + 100, 1 + 100 + 1, and so on back. k adds 1, and beta takes the root.
+    # The sums are 1 + 1, 1 + 1 + 100, 1 + 100 + 1, and so on back.
+    # k adds 1, and beta takes the root.
     x = np.array([1.0, 1.0, 10.0, 1.0, 1.0]).reshape(1, 5, 1, 1)
     got = local_response_norm(x, k=1.0, alpha=1.0, beta=0.5, n=3).ravel()
     assert np.allclose(got, np.array([1, 1, 10, 1, 1]) / np.sqrt([3, 103, 103, 103, 3]))
@@ -61,7 +62,9 @@ def test_images_and_places_do_not_mix():
     assert not np.isclose(got[touched], far[touched]).any()
 
 
-@pytest.mark.parametrize("wrong", [{"k": 0}, {"alpha": -1e-4}, {"beta": 0.0}, {"n": 0}, {"n": -5}])
+@pytest.mark.parametrize(
+    "wrong", [{"k": 0}, {"alpha": -1e-4}, {"beta": 0.0}, {"n": 0}, {"n": -5}]
+)
 def test_constants_have_to_be_positive(wrong):
     with pytest.raises(ValueError):
         local_response_norm(np.ones((1, 2, 1, 1)), **wrong)
@@ -69,7 +72,10 @@ def test_constants_have_to_be_positive(wrong):
 
 def test_it_is_written_without_a_loop():
     loops = (ast.For, ast.While, ast.ListComp, ast.GeneratorExp)
-    assert not any(isinstance(node, loops) for node in ast.walk(ast.parse(Path(_module.__file__).read_text())))
+    assert not any(
+        isinstance(node, loops)
+        for node in ast.walk(ast.parse(Path(_module.__file__).read_text()))
+    )
 
 
 def test_the_array_stays_as_it_was():

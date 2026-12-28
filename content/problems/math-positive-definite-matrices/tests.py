@@ -28,17 +28,29 @@ def test_a_triangle_with_a_positive_diagonal():
     for n in (1, 2, 5, 12):
         C = some(n, seed=n)
         L = cholesky(C)
-        assert np.allclose(L @ L.T, C) and np.array_equal(L, np.tril(L)) and (np.diag(L) > 0).all(), n
+        assert (
+            np.allclose(L @ L.T, C)
+            and np.array_equal(L, np.tril(L))
+            and (np.diag(L) > 0).all()
+        ), n
 
 
 def test_a_negative_direction_is_refused():
-    for C in ([[1.0, 2.0], [2.0, 1.0]], [[-1.0, 0.0], [0.0, 1.0]], [[2.0, 0, 0], [0, 1, 3], [0, 3, 4]]):
+    for C in (
+        [[1.0, 2.0], [2.0, 1.0]],
+        [[-1.0, 0.0], [0.0, 1.0]],
+        [[2.0, 0, 0], [0, 1, 3], [0, 3, 4]],
+    ):
         with pytest.raises(ValueError):
             cholesky(np.array(C))
 
 
 def test_a_direction_without_any_spread_is_refused():
-    for C in ([[1.0, 1.0], [1.0, 1.0]], [[0.0]], [[4.0, 2.0, 0.0], [2.0, 1.0, 0.0], [0.0, 0.0, 1.0]]):
+    for C in (
+        [[1.0, 1.0], [1.0, 1.0]],
+        [[0.0]],
+        [[4.0, 2.0, 0.0], [2.0, 1.0, 0.0], [0.0, 0.0, 1.0]],
+    ):
         with pytest.raises(ValueError):
             cholesky(np.array(C))
 

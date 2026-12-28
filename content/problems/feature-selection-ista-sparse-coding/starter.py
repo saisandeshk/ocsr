@@ -6,7 +6,10 @@ soft_threshold = load_solution("problem-53-lasso-soft-threshold").soft_threshold
 
 
 def objective(D: np.ndarray, y: np.ndarray, x: np.ndarray, lam: float) -> float:
-    """Half the squared error of D x, plus lam times the sum of the absolute values. D: (n, d), y: (n,), x: (d,)."""
+    """Half the squared error of D x, plus lam times the sum of the absolute values.
+
+    D: (n, d), y: (n,), x: (d,).
+    """
     ...
 
 

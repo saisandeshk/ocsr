@@ -16,7 +16,9 @@ def test_the_probability_of_what_happened_counts():
 
 def test_the_mean_over_three_days():
     want = -(np.log(0.9) + np.log(0.8) + np.log(0.9)) / 3
-    assert np.isclose(bce_loss(np.array([0.9, 0.8, 0.1]), np.array([1.0, 1.0, 0.0])), want)
+    assert np.isclose(
+        bce_loss(np.array([0.9, 0.8, 0.1]), np.array([1.0, 1.0, 0.0])), want
+    )
 
 
 def test_a_false_certainty_costs_more_than_a_doubt():

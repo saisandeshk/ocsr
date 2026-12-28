@@ -26,7 +26,11 @@ def grown(seed, parents, N=1500, wrong=0.15, values=2):
     X = np.zeros((N, len(parents)), dtype=int)
     for i, parent in enumerate(parents):
         fresh = rng.integers(0, values, size=N)
-        X[:, i] = fresh if parent is None else np.where(rng.random(N) < wrong, fresh, X[:, parent])
+        X[:, i] = (
+            fresh
+            if parent is None
+            else np.where(rng.random(N) < wrong, fresh, X[:, parent])
+        )
     return X
 
 
@@ -50,26 +54,40 @@ def test_a_chain_is_found_and_not_its_shortcuts():
 
 def test_a_star_and_mixed_columns():
     X = grown(1, [None, 0, 0, 0, 2], values=4)
-    names = np.array([3, 0, 4, 1, 2])  # column i of the old table is column names[i] of the new one
+    names = np.array(
+        [3, 0, 4, 1, 2]
+    )  # column i of the old table is column names[i] of the new one
     Y = np.zeros_like(X)
     Y[:, names] = X
-    want = sorted(tuple(sorted((int(names[a]), int(names[b])))) for a, b in ((0, 1), (0, 2), (0, 3), (2, 4)))
+    want = sorted(
+        tuple(sorted((int(names[a]), int(names[b]))))
+        for a, b in ((0, 1), (0, 2), (0, 3), (2, 4))
+    )
     assert chow_liu_tree(Y) == want
 
 
 def test_it_is_a_tree_even_without_any_dependence():
     X = np.random.default_rng(2).integers(0, 3, size=(200, 7))
     edges = chow_liu_tree(X)
-    assert len(edges) == 6 and connected(edges, 7) and edges == sorted(edges) and all(a < b for a, b in edges)
+    assert (
+        len(edges) == 6
+        and connected(edges, 7)
+        and edges == sorted(edges)
+        and all(a < b for a, b in edges)
+    )
 
 
 def test_no_other_tree_has_more_bits():
     X = grown(3, [None, 0, 0, 1, 1], N=60, wrong=0.6, values=3)
-    table = {(i, j): bits(X[:, i], X[:, j]) for i, j in itertools.combinations(range(5), 2)}
+    table = {
+        (i, j): bits(X[:, i], X[:, j]) for i, j in itertools.combinations(range(5), 2)
+    }
     trees = [t for t in itertools.combinations(table, 4) if connected(t, 5)]
     assert len(trees) == 125
     got = chow_liu_tree(X)
-    assert sum(table[e] for e in got) == pytest.approx(max(sum(table[e] for e in t) for t in trees))
+    assert sum(table[e] for e in got) == pytest.approx(
+        max(sum(table[e] for e in t) for t in trees)
+    )
 
 
 def test_the_bits_along_the_edges():
@@ -88,4 +106,6 @@ def test_exactly_one_of_two_leaves_no_trace_in_pairs():
     a, b = np.array([0, 0, 1, 1]), np.array([0, 1, 0, 1])
     X = np.column_stack([a, b, a ^ b])
     copy = X.copy()
-    assert total_bits(X, chow_liu_tree(X)) == pytest.approx(0, abs=1e-12) and np.array_equal(X, copy)
+    assert total_bits(X, chow_liu_tree(X)) == pytest.approx(
+        0, abs=1e-12
+    ) and np.array_equal(X, copy)

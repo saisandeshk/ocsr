@@ -38,7 +38,9 @@ def test_the_best_threshold_follows_from_the_costs():
     truth = (rng.random(200000) < p).astype(int)
     costs = np.array([[0.0, 1.0], [9.0, 0.0]])
     thresholds = np.linspace(0.02, 0.5, 25)
-    means = [cost_sensitive_error(truth, (p >= t).astype(int), costs) for t in thresholds]
+    means = [
+        cost_sensitive_error(truth, (p >= t).astype(int), costs) for t in thresholds
+    ]
     assert abs(thresholds[np.argmin(means)] - 0.1) < 0.03
 
 
@@ -50,4 +52,8 @@ def test_no_examples_cost_nothing():
 def test_the_result_is_a_float_and_nothing_is_changed():
     truth, answer, costs = np.array([0, 1]), np.array([1, 0]), COSTS.copy()
     assert type(cost_sensitive_error(truth, answer, costs)) is float
-    assert np.array_equal(truth, [0, 1]) and np.array_equal(answer, [1, 0]) and np.array_equal(costs, COSTS)
+    assert (
+        np.array_equal(truth, [0, 1])
+        and np.array_equal(answer, [1, 0])
+        and np.array_equal(costs, COSTS)
+    )

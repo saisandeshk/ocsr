@@ -37,9 +37,14 @@ def test_a_name_without_values():
 
 
 def test_the_average_looks_back():
-    assert np.allclose(tracker(2.0, 4.0, 6.0, 8.0).moving_average("loss", 2), [2, 3, 5, 7])
+    assert np.allclose(
+        tracker(2.0, 4.0, 6.0, 8.0).moving_average("loss", 2), [2, 3, 5, 7]
+    )
     # A centered window would already see the 9 one step earlier.
-    assert np.allclose(tracker(0.0, 0.0, 9.0, 0.0, 0.0, 0.0).moving_average("loss", 3), [0, 0, 3, 3, 3, 0])
+    assert np.allclose(
+        tracker(0.0, 0.0, 9.0, 0.0, 0.0, 0.0).moving_average("loss", 3),
+        [0, 0, 3, 3, 3, 0],
+    )
 
 
 def test_the_narrowest_and_the_widest_window():

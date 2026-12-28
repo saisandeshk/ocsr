@@ -8,8 +8,11 @@ def dual_objective(alpha: np.ndarray, y: np.ndarray, K: np.ndarray) -> float:
     ...
 
 
-def improve_pair(alpha: np.ndarray, y: np.ndarray, K: np.ndarray, C: float, i: int, j: int) -> np.ndarray:
-    """A copy of alpha with the best allowed values for the rows i and j, while all others stay."""
+def improve_pair(
+    alpha: np.ndarray, y: np.ndarray, K: np.ndarray, C: float, i: int, j: int
+) -> np.ndarray:
+    """A copy of alpha with the best allowed values for the rows i and j,
+    while all others stay."""
     ...
 
 

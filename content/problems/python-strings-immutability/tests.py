@@ -12,7 +12,10 @@ def test_one_part_is_replaced():
 
 
 def test_positions_belong_to_the_old_text():
-    assert replace_spans("one two three", [(0, 3, "first"), (4, 7, "2"), (8, 13, "third")]) == "first 2 third"
+    assert (
+        replace_spans("one two three", [(0, 3, "first"), (4, 7, "2"), (8, 13, "third")])
+        == "first 2 third"
+    )
 
 
 def test_the_order_of_the_changes_does_not_matter():
@@ -22,7 +25,10 @@ def test_the_order_of_the_changes_does_not_matter():
 
 
 def test_nothing_to_replace_and_an_empty_text():
-    assert replace_spans("same", []) == "same" and replace_spans("", [(0, 0, "new")]) == "new"
+    assert (
+        replace_spans("same", []) == "same"
+        and replace_spans("", [(0, 0, "new")]) == "new"
+    )
 
 
 def test_putting_in_takes_nothing_away():

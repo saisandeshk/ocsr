@@ -7,7 +7,12 @@ mse_gradient = load_solution(__file__).mse_gradient
 
 def some(N, D, K, seed=0):
     rng = np.random.default_rng(seed)
-    return rng.normal(size=(N, D)), rng.normal(size=(K, D)), rng.normal(size=K), rng.normal(size=(N, K))
+    return (
+        rng.normal(size=(N, D)),
+        rng.normal(size=(K, D)),
+        rng.normal(size=K),
+        rng.normal(size=(N, K)),
+    )
 
 
 def loss(X, W, b, Y):
@@ -27,12 +32,16 @@ def slopes(f, at, step=1e-6):
 
 def test_one_example_by_hand():
     # 2 * (7 - 5) for the bias, and 3 times that for the weight.
-    W, b = mse_gradient(np.array([[3.0]]), np.array([[2.0]]), np.array([1.0]), np.array([[5.0]]))
+    W, b = mse_gradient(
+        np.array([[3.0]]), np.array([[2.0]]), np.array([1.0]), np.array([[5.0]])
+    )
     assert np.allclose(W, [[12.0]]) and np.allclose(b, [4.0])
 
 
 def test_the_mean_over_two_examples():
-    W, b = mse_gradient(np.array([[1.0], [2.0]]), np.array([[3.0]]), np.array([0.0]), np.zeros((2, 1)))
+    W, b = mse_gradient(
+        np.array([[1.0], [2.0]]), np.array([[3.0]]), np.array([0.0]), np.zeros((2, 1))
+    )
     assert np.allclose(W, [[15.0]]) and np.allclose(b, [9.0])
 
 
@@ -46,8 +55,12 @@ def test_every_weight_agrees_with_two_small_steps():
     for sizes in ((6, 3, 1), (5, 2, 4), (3, 3, 3)):
         X, W, b, Y = some(*sizes, seed=sum(sizes))
         got_W, got_b = mse_gradient(X, W, b, Y)
-        assert np.allclose(got_W, slopes(lambda w: loss(X, w, b, Y), W), atol=1e-6), sizes
-        assert np.allclose(got_b, slopes(lambda c: loss(X, W, c, Y), b), atol=1e-6), sizes
+        assert np.allclose(got_W, slopes(lambda w: loss(X, w, b, Y), W), atol=1e-6), (
+            sizes
+        )
+        assert np.allclose(got_b, slopes(lambda c: loss(X, W, c, Y), b), atol=1e-6), (
+            sizes
+        )
 
 
 def test_without_a_bias_there_is_no_gradient_for_it():
@@ -65,7 +78,10 @@ def test_at_the_right_answer_nothing_has_to_move():
 
 def test_the_same_examples_twice_change_nothing():
     X, W, b, Y = some(4, 3, 2)
-    once, twice = mse_gradient(X, W, b, Y), mse_gradient(np.vstack([X, X]), W, b, np.vstack([Y, Y]))
+    once, twice = (
+        mse_gradient(X, W, b, Y),
+        mse_gradient(np.vstack([X, X]), W, b, np.vstack([Y, Y])),
+    )
     assert np.allclose(once[0], twice[0]) and np.allclose(once[1], twice[1])
 
 

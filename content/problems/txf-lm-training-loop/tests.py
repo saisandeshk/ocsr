@@ -9,11 +9,16 @@ loss_of = load_solution("txf-lm-next-token-cross-entropy").next_token_cross_entr
 
 def _random(seed=0, B=2, T=5, d=3, V=7):
     rng = np.random.default_rng(seed)
-    return rng.normal(size=(B, T, d)), rng.integers(0, V, size=(B, T)), rng.normal(size=(V, d))
+    return (
+        rng.normal(size=(B, T, d)),
+        rng.integers(0, V, size=(B, T)),
+        rng.normal(size=(V, d)),
+    )
 
 
 def test_one_step_by_hand():
-    # One exercise: vector [2], answer word 1. Both words have p = 1/2, so the errors are [1/2, -1/2].
+    # One exercise: vector [2], answer word 1.
+    # Both words have p = 1/2, so the errors are [1/2, -1/2].
     W, loss = step(np.array([[2.0], [7.0]]), np.array([0, 1]), np.zeros((2, 1)), lr=0.1)
     assert np.isclose(loss, np.log(2)) and np.allclose(W, [[-0.1], [0.1]])
 
@@ -69,7 +74,9 @@ def test_two_answers_to_one_question():
     h = np.array([[1.0, 0.0], [1.0, 0.0], [0.0, 1.0]])
     W, losses = train(h, np.array([0, 1, 2]), np.zeros((4, 2)), 2.0, 2000)
     p = np.exp(W @ h[0]) / np.exp(W @ h[0]).sum()
-    assert np.isclose(losses[-1], np.log(2), atol=1e-2) and np.allclose(p, [0, 0.5, 0.5, 0], atol=1e-2)
+    assert np.isclose(losses[-1], np.log(2), atol=1e-2) and np.allclose(
+        p, [0, 0.5, 0.5, 0], atol=1e-2
+    )
 
 
 def test_the_last_position_teaches_nothing():

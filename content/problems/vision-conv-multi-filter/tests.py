@@ -21,8 +21,16 @@ def test_two_filters_on_one_layer():
 
 
 def test_a_map_for_each_filter():
-    assert conv2d_multi_filter(np.ones((3, 6, 8)), np.ones((5, 3, 2, 4))).shape == (5, 5, 5)
-    assert conv2d_multi_filter(np.ones((4, 6, 8)), np.ones((1, 4, 3, 3))).shape == (1, 4, 6)
+    assert conv2d_multi_filter(np.ones((3, 6, 8)), np.ones((5, 3, 2, 4))).shape == (
+        5,
+        5,
+        5,
+    )
+    assert conv2d_multi_filter(np.ones((4, 6, 8)), np.ones((1, 4, 3, 3))).shape == (
+        1,
+        4,
+        6,
+    )
 
 
 def test_the_maps_come_in_the_order_of_the_filters():

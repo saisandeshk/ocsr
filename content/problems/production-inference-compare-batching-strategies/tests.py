@@ -14,7 +14,8 @@ def test_a_lonely_request_does_not_wait():
 
 def test_those_who_come_during_a_call_go_together():
     finished, sizes = serve(np.array([0.0, 1.0, 2.0, 20.0, 30.0]), 20, 1, 32)
-    # The first call ends at 21 and takes three with it, until 44. Then the last one goes alone.
+    # The first call ends at 21 and takes three with it, until 44.
+    # Then the last one goes alone.
     assert sizes == [1, 3, 1] and finished.tolist() == [21, 44, 44, 44, 65]
 
 
@@ -42,7 +43,11 @@ def test_one_by_one_is_a_plain_queue():
 def test_every_request_is_done_once_and_after_it_came():
     arrivals = np.cumsum(np.random.default_rng(1).exponential(3, 500))
     finished, sizes = serve(arrivals, 20, 1, 16)
-    assert sum(sizes) == 500 and max(sizes) <= 16 and np.all(finished >= arrivals + 21 - 1e-9)
+    assert (
+        sum(sizes) == 500
+        and max(sizes) <= 16
+        and np.all(finished >= arrivals + 21 - 1e-9)
+    )
     assert np.all(np.diff(finished) >= 0)
 
 

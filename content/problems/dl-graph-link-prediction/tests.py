@@ -16,14 +16,24 @@ def some_graph(N, seed):
 def test_the_hidden_edges_are_gone_in_both_directions():
     A, before = some_graph(10, 0), some_graph(10, 0)
     rest, hidden = hide_edges(A, 5, np.random.default_rng(1))
-    assert hidden.shape == (5, 2) and len({tuple(p) for p in hidden}) == 5 and np.all(hidden[:, 0] < hidden[:, 1])
+    assert (
+        hidden.shape == (5, 2)
+        and len({tuple(p) for p in hidden}) == 5
+        and np.all(hidden[:, 0] < hidden[:, 1])
+    )
     assert np.array_equal(rest, rest.T) and rest.sum() == A.sum() - 10
-    assert np.all(A[hidden[:, 0], hidden[:, 1]] == 1) and np.all(rest[hidden[:, 0], hidden[:, 1]] == 0)
+    assert np.all(A[hidden[:, 0], hidden[:, 1]] == 1) and np.all(
+        rest[hidden[:, 0], hidden[:, 1]] == 0
+    )
     assert np.array_equal(A, before)
 
 
 def test_every_edge_can_be_hidden():
-    A, rng, seen = np.ones((4, 4)) - np.eye(4), np.random.default_rng(2), np.zeros((4, 4))
+    A, rng, seen = (
+        np.ones((4, 4)) - np.eye(4),
+        np.random.default_rng(2),
+        np.zeros((4, 4)),
+    )
     for _ in range(3000):
         _, hidden = hide_edges(A, 2, rng)
         seen[hidden[:, 0], hidden[:, 1]] += 1
@@ -36,8 +46,14 @@ def test_common_friends_by_hand():
     for i, j in [(0, 2), (1, 2), (0, 3), (1, 3), (2, 4)]:
         A[i, j] = A[j, i] = 1
     s = adamic_adar(A)
-    assert np.isclose(s[0, 1], 1 / math.log(3) + 1 / math.log(2)) and np.isclose(s[1, 0], s[0, 1])
-    assert np.isclose(s[0, 4], 1 / math.log(3)) and s[0, 2] == 0 and np.all(np.diag(s) == 0)
+    assert np.isclose(s[0, 1], 1 / math.log(3) + 1 / math.log(2)) and np.isclose(
+        s[1, 0], s[0, 1]
+    )
+    assert (
+        np.isclose(s[0, 4], 1 / math.log(3))
+        and s[0, 2] == 0
+        and np.all(np.diag(s) == 0)
+    )
 
 
 def test_the_scores_agree_with_sets_of_neighbors():
@@ -45,7 +61,13 @@ def test_the_scores_agree_with_sets_of_neighbors():
     A[5] = A[:, 5] = 0
     A[5, 6] = A[6, 5] = 1
     near = [set(np.flatnonzero(row)) for row in A]
-    want = [[sum(1 / math.log(len(near[w])) for w in near[u] & near[v]) if u != v else 0 for v in range(12)] for u in range(12)]
+    want = [
+        [
+            sum(1 / math.log(len(near[w])) for w in near[u] & near[v]) if u != v else 0
+            for v in range(12)
+        ]
+        for u in range(12)
+    ]
     got = adamic_adar(A)
     assert np.all(np.isfinite(got)) and np.allclose(got, want)
 
@@ -54,7 +76,8 @@ def test_edges_that_are_not_hidden_are_left_out_of_the_check():
     A = np.zeros((4, 4))
     for i, j in [(0, 1), (1, 2), (2, 3)]:
         A[i, j] = A[j, i] = 1
-    # Without an edge: (0, 2), (0, 3), (1, 3). The known edges (1, 2) and (2, 3) have the best scores.
+    # Without an edge: (0, 2), (0, 3), (1, 3).
+    # The known edges (1, 2) and (2, 3) have the best scores.
     scores = np.zeros((4, 4))
     for i, j, s in [(0, 1, 5), (1, 2, 9), (2, 3, 9), (0, 2, 1), (0, 3, 7), (1, 3, 5)]:
         scores[i, j] = scores[j, i] = s

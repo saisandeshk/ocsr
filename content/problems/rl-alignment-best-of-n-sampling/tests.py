@@ -15,19 +15,25 @@ def by_trying_all(probs, rewards, n):
 
 def test_two_answers_and_two_attempts_by_hand():
     # The bad one is shown only if it comes twice: 0.75 squared
-    np.testing.assert_allclose(best_of_n(np.array([0.75, 0.25]), np.array([0.0, 1.0]), 2), [0.5625, 0.4375])
+    np.testing.assert_allclose(
+        best_of_n(np.array([0.75, 0.25]), np.array([0.0, 1.0]), 2), [0.5625, 0.4375]
+    )
 
 
 def test_one_attempt_is_the_model_itself():
     probs = np.array([0.2, 0.5, 0.3])
     np.testing.assert_allclose(best_of_n(probs, np.array([3.0, 1.0, 1.0]), 1), probs)
-    assert gain_and_cost(probs, np.array([3.0, 1.0, 1.0]), 1) == pytest.approx((0.0, 0.0), abs=1e-12)
+    assert gain_and_cost(probs, np.array([3.0, 1.0, 1.0]), 1) == pytest.approx(
+        (0.0, 0.0), abs=1e-12
+    )
 
 
 def test_the_answers_need_no_order():
     probs, rewards = np.array([0.1, 0.4, 0.2, 0.3]), np.array([2.0, -1.0, 5.0, 0.5])
     for n in (2, 3, 5):
-        np.testing.assert_allclose(best_of_n(probs, rewards, n), by_trying_all(probs, rewards, n), atol=1e-12)
+        np.testing.assert_allclose(
+            best_of_n(probs, rewards, n), by_trying_all(probs, rewards, n), atol=1e-12
+        )
 
 
 def test_equally_good_answers_share_by_their_probability():

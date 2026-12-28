@@ -29,7 +29,9 @@ def test_it_only_ever_grows():
 
 
 def test_large_scores_do_not_overflow():
-    assert np.array_equal(quietly(np.array([-1e5, 1e5, -np.inf, np.inf])), [0.0, 1.0, 0.0, 1.0])
+    assert np.array_equal(
+        quietly(np.array([-1e5, 1e5, -np.inf, np.inf])), [0.0, 1.0, 0.0, 1.0]
+    )
 
 
 def test_tiny_probabilities_keep_their_digits():

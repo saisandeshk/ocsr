@@ -8,7 +8,10 @@ first_direction = load_solution(__file__).first_direction
 def cloud(N, D, seed=0):
     """Points with a spread of its own in each direction, away from zero."""
     rng = np.random.default_rng(seed)
-    return rng.normal(size=(N, D)) * np.arange(1, D + 1) @ rng.normal(size=(D, D)) + rng.normal(size=D) * 5
+    return (
+        rng.normal(size=(N, D)) * np.arange(1, D + 1) @ rng.normal(size=(D, D))
+        + rng.normal(size=D) * 5
+    )
 
 
 def test_points_along_an_axis():
@@ -24,7 +27,9 @@ def test_without_the_mean_it_points_to_the_middle():
 
 def test_moving_all_points_changes_nothing():
     X = cloud(30, 4)
-    assert np.allclose(first_direction(X), first_direction(X + np.array([100.0, -50.0, 3.0, 0.0])))
+    assert np.allclose(
+        first_direction(X), first_direction(X + np.array([100.0, -50.0, 3.0, 0.0]))
+    )
 
 
 def test_no_other_direction_has_a_larger_spread():
@@ -57,4 +62,8 @@ def test_the_largest_entry_is_positive():
 
 def test_whole_numbers_and_an_unchanged_table():
     X = np.array([[1, 7], [2, 7], [3, 7]])
-    assert np.allclose(first_direction(X), [1, 0]) and X.tolist() == [[1, 7], [2, 7], [3, 7]]
+    assert np.allclose(first_direction(X), [1, 0]) and X.tolist() == [
+        [1, 7],
+        [2, 7],
+        [3, 7],
+    ]

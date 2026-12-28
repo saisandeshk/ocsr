@@ -1,5 +1,6 @@
 def trim(messages: list[dict], limit: int, keep: int) -> list[dict]:
-    """The conversation with at most `limit` tokens: old tool answers emptied first, then old turns taken out."""
+    """The conversation with at most `limit` tokens: old tool answers emptied first,
+    then old turns taken out."""
     system, *rest = (dict(x) for x in messages)
 
     def size() -> int:

@@ -10,7 +10,10 @@ pack, positions, visible = mod.pack, mod.positions, mod.visible
 
 def some(count, longest, seed=0):
     rng = random.Random(seed)
-    return [[rng.randint(1, 99) for _ in range(rng.randint(1, longest))] for _ in range(count)]
+    return [
+        [rng.randint(1, 99) for _ in range(rng.randint(1, longest))]
+        for _ in range(count)
+    ]
 
 
 def test_a_text_that_fits_exactly_fills_a_row():
@@ -20,7 +23,10 @@ def test_a_text_that_fits_exactly_fills_a_row():
 
 def test_the_first_row_with_room_is_taken():
     tokens, owner = pack([[1] * 3, [2] * 4, [3] * 2, [4]], length=5, pad=9)
-    assert tokens.tolist() == [[1, 1, 1, 3, 3], [2, 2, 2, 2, 4]] and owner.tolist() == [[0, 0, 0, 2, 2], [1, 1, 1, 1, 3]]
+    assert tokens.tolist() == [[1, 1, 1, 3, 3], [2, 2, 2, 2, 4]] and owner.tolist() == [
+        [0, 0, 0, 2, 2],
+        [1, 1, 1, 1, 3],
+    ]
 
 
 def test_the_rest_of_a_row_is_padding():
@@ -38,7 +44,10 @@ def test_every_text_can_be_found_again():
     tokens, owner = pack(texts, length=24)
     assert tokens.shape == owner.shape and np.issubdtype(tokens.dtype, np.integer)
     for i, text in enumerate(texts):
-        assert tokens[owner == i].tolist() == text and len(np.unique(np.nonzero(owner == i)[0])) == 1
+        assert (
+            tokens[owner == i].tolist() == text
+            and len(np.unique(np.nonzero(owner == i)[0])) == 1
+        )
 
 
 def test_positions_start_again_with_each_text():
@@ -50,12 +59,16 @@ def test_no_text_sees_another_one_or_the_future():
     _, owner = pack(some(12, 6, seed=1), length=10)
     got = visible(owner)
     for r, i, j in np.ndindex(got.shape):
-        assert got[r, i, j] == (owner[r, i] >= 0 and owner[r, i] == owner[r, j] and j <= i)
+        assert got[r, i, j] == (
+            owner[r, i] >= 0 and owner[r, i] == owner[r, j] and j <= i
+        )
 
 
 def test_padding_sees_nothing_and_is_not_seen():
     got = visible(np.array([[0, -1, -1]]))
-    assert got.dtype == bool and got.astype(int).tolist() == [[[1, 0, 0], [0, 0, 0], [0, 0, 0]]]
+    assert got.dtype == bool and got.astype(int).tolist() == [
+        [[1, 0, 0], [0, 0, 0], [0, 0, 0]]
+    ]
 
 
 def test_packing_leaves_little_empty():

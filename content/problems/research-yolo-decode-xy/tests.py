@@ -7,7 +7,8 @@ to_grid, from_grid = mod.to_grid, mod.from_grid
 
 
 def test_one_object_and_the_numbers_of_its_cell():
-    # Center (70, 25) in an image of 100 with cells of 25: column 2.8, row 1.0. Size 20 x 10.
+    # Center (70, 25) in an image of 100 with cells of 25: column 2.8, row 1.0.
+    # Size 20 x 10.
     grid = to_grid(np.array([[60, 20, 80, 30]]), np.array([2]), S=4, C=3, size=100)
     assert grid.shape == (4, 4, 8)
     assert np.allclose(grid[1, 2], [0.8, 0.0, 0.2, 0.1, 1, 0, 0, 1])
@@ -32,11 +33,17 @@ def test_a_center_on_the_edge_belongs_to_the_last_cell():
 
 
 def test_there_and_back_again():
-    boxes = np.array([[3.0, 40.0, 33.0, 100.0], [70.0, 5.0, 90.0, 45.0], [66.0, 66.0, 100.0, 90.0]])
+    boxes = np.array(
+        [[3.0, 40.0, 33.0, 100.0], [70.0, 5.0, 90.0, 45.0], [66.0, 66.0, 100.0, 90.0]]
+    )
     classes = np.array([3, 0, 1])
     got, c, s = from_grid(to_grid(boxes, classes, S=5, C=4, size=120), size=120)
     # Rows of the centers: 2, 1 and 3, so the second object comes first.
-    assert np.allclose(got, boxes[[1, 0, 2]]) and c.tolist() == [0, 3, 1] and np.allclose(s, 1)
+    assert (
+        np.allclose(got, boxes[[1, 0, 2]])
+        and c.tolist() == [0, 3, 1]
+        and np.allclose(s, 1)
+    )
 
 
 def test_the_score_is_a_product_of_two_answers():
@@ -45,7 +52,11 @@ def test_the_score_is_a_product_of_two_answers():
     grid[0, 1, 4:] = 0.4, 0.5, 0.5  # 0.2, too little
     grid[1, 0, 4:] = 0.5, 0.5, 0.5  # 0.25: enough, and the lower class
     boxes, classes, scores = from_grid(grid, 10)
-    assert classes.tolist() == [1, 0] and np.allclose(scores, [0.72, 0.25]) and boxes.shape == (2, 4)
+    assert (
+        classes.tolist() == [1, 0]
+        and np.allclose(scores, [0.72, 0.25])
+        and boxes.shape == (2, 4)
+    )
 
 
 def test_the_row_comes_from_y_and_the_column_from_x():
@@ -68,4 +79,8 @@ def test_the_arrays_stay_as_they_were():
     before = boxes.copy(), classes.copy(), grid.copy()
     to_grid(boxes, classes, 3, 2, 60)
     from_grid(grid, 60)
-    assert np.array_equal(boxes, before[0]) and np.array_equal(classes, before[1]) and np.array_equal(grid, before[2])
+    assert (
+        np.array_equal(boxes, before[0])
+        and np.array_equal(classes, before[1])
+        and np.array_equal(grid, before[2])
+    )

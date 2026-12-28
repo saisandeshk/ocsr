@@ -14,9 +14,14 @@ def team(seed, M=4, N=30):
 
 
 def test_two_members_on_two_rows():
-    # The team says 2 and 3. Errors: 1 and 9. Members: (0 + 4) / 2 and (1 + 25) / 2... and each is 1 or 2 away.
-    got = ambiguity_decomposition(np.array([[1.0, 1.0], [3.0, 5.0]]), np.array([1.0, 0.0]))
-    assert got == pytest.approx((5.0, 7.5, 2.5)) and [type(v) for v in got] == [float] * 3
+    # The team says 2 and 3. Errors: 1 and 9.
+    # Members: (0 + 4) / 2 and (1 + 25) / 2... and each is 1 or 2 away.
+    got = ambiguity_decomposition(
+        np.array([[1.0, 1.0], [3.0, 5.0]]), np.array([1.0, 0.0])
+    )
+    assert (
+        got == pytest.approx((5.0, 7.5, 2.5)) and [type(v) for v in got] == [float] * 3
+    )
 
 
 def test_the_three_numbers_agree_with_loops():
@@ -50,8 +55,13 @@ def test_the_best_share_beats_all_others():
     for seed in range(8):
         (a, b), y = team(seed, M=2)
         s = best_share(a, b, y)
-        errors = [np.mean(((1 - t) * a + t * b - y) ** 2) for t in np.linspace(0, 1, 201)]
-        assert 0 <= s <= 1 and np.mean(((1 - s) * a + s * b - y) ** 2) <= min(errors) + 1e-12
+        errors = [
+            np.mean(((1 - t) * a + t * b - y) ** 2) for t in np.linspace(0, 1, 201)
+        ]
+        assert (
+            0 <= s <= 1
+            and np.mean(((1 - s) * a + s * b - y) ** 2) <= min(errors) + 1e-12
+        )
 
 
 def test_opposite_mistakes_are_shared_equally():

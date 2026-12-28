@@ -7,5 +7,6 @@ def compute_global_norm(grads: list[np.ndarray]) -> float:
 
 
 def clip_grad_norm(grads: list[np.ndarray], max_norm: float) -> list[np.ndarray]:
-    """The gradients, all shortened by one factor if they are longer than max_norm together. New arrays."""
+    """The gradients, all shortened by one factor if they are longer than max_norm
+    together. New arrays."""
     ...

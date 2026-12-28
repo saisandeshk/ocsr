@@ -12,7 +12,9 @@ def picture(*rows):
 
 def test_numbers_follow_the_first_pixels():
     labels, count = label_components(picture("..#.#", "###.#", ".....", "#...."))
-    assert count == 3 and np.array_equal(labels, [[0, 0, 1, 0, 2], [1, 1, 1, 0, 2], [0] * 5, [3, 0, 0, 0, 0]])
+    assert count == 3 and np.array_equal(
+        labels, [[0, 0, 1, 0, 2], [1, 1, 1, 0, 2], [0] * 5, [3, 0, 0, 0, 0]]
+    )
 
 
 def test_corners_join_only_with_eight_neighbors():
@@ -45,7 +47,9 @@ def test_a_long_snake_is_one_thing():
 def test_area_center_and_box_by_hand():
     labels, count = label_components(picture("....#", "##..#", "#...#"))
     areas, centers, boxes = measure(labels, count)
-    assert np.array_equal(areas, [3, 3]) and np.allclose(centers, [[1, 4], [4 / 3, 1 / 3]])
+    assert np.array_equal(areas, [3, 3]) and np.allclose(
+        centers, [[1, 4], [4 / 3, 1 / 3]]
+    )
     assert np.array_equal(boxes, [[0, 4, 2, 4], [1, 0, 2, 1]])
 
 
@@ -53,7 +57,9 @@ def test_neighbors_agree_with_a_check_of_all_pairs():
     mask = (np.random.default_rng(0).random((8, 9)) < 0.45).astype(int)
     for neighbors in (4, 8):
         labels, count = label_components(mask, neighbors)
-        assert np.array_equal(labels > 0, mask == 1) and set(labels[mask == 1]) == set(range(1, count + 1))
+        assert np.array_equal(labels > 0, mask == 1) and set(labels[mask == 1]) == set(
+            range(1, count + 1)
+        )
         # Spread the smallest number over touching pixels until nothing changes.
         places = np.argwhere(mask)
         gap = np.abs(places[:, None] - places[None])

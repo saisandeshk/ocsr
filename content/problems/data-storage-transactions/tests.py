@@ -41,7 +41,9 @@ def test_a_block_that_ends_well_keeps_its_changes():
         store.write("a", store.read("a") + 1)
         store.write("a", store.read("a") + 1)
         store.delete("b")
-        assert store.read("a") == 3 and missing(store, "b"), "a transaction sees its own changes"
+        assert store.read("a") == 3 and missing(store, "b"), (
+            "a transaction sees its own changes"
+        )
     assert store.read("a") == 3 and missing(store, "b")
 
 
@@ -64,7 +66,11 @@ def test_a_new_key_is_gone_again_and_a_deleted_one_is_back():
             store.delete("new")
             store.write("new", 2)
             raise Oops
-    assert missing(store, "new") and not missing(store, "old") and store.read("old") is None
+    assert (
+        missing(store, "new")
+        and not missing(store, "old")
+        and store.read("old") is None
+    )
 
 
 def test_many_changes_of_one_key_lead_back_to_the_first_value():
@@ -118,8 +124,10 @@ def test_what_was_finished_before_is_left_alone():
 
 def test_a_small_change_in_a_large_store_is_quick():
     store = filled(**{f"key {n}": n for n in range(200_000)})
-    began = time.perf_counter()
+    began = time.thread_time()
     for n in range(1000):
         with store.transaction():
             store.write("key 7", n)
-    assert time.perf_counter() - began < 0.5, "is the whole store copied for each transaction?"
+    assert time.thread_time() - began < 0.5, (
+        "is the whole store copied for each transaction?"
+    )

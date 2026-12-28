@@ -19,7 +19,9 @@ def test_a_page_needs_fifty_words():
 
 def test_words_can_be_too_short_and_too_long():
     assert faults("to be a I of x " * 10) == ["word length"]
-    assert faults("the and extraordinarilycomplicated incomprehensibilities " * 20) == ["word length"]
+    assert faults("the and extraordinarilycomplicated incomprehensibilities " * 20) == [
+        "word length"
+    ]
 
 
 def test_a_fifth_of_the_words_may_be_without_letters():
@@ -36,7 +38,11 @@ def test_lines_that_are_cut_off_are_counted_and_not_words():
 
 
 def test_a_page_of_nothing_but_points_is_a_list():
-    points = ["- the first thing to do with that", "  * and the second one of them", "• have the third"]
+    points = [
+        "- the first thing to do with that",
+        "  * and the second one of them",
+        "• have the third",
+    ]
     assert faults(page(points * 6)) == ["lists"]
     assert faults(page([GOOD] * 2 + points * 6)) == []
     # Empty lines do not make the share smaller
@@ -58,4 +64,11 @@ def test_only_pages_with_a_single_fault_count_for_a_rule():
     pages = [GOOD * 5, GOOD, "", GOOD * 6, "to be a I of x " * 10]
     kept, alone = clean(iter(pages))
     assert kept == [GOOD * 5, GOOD * 6]
-    assert alone == {"length": 1, "word length": 1, "symbols": 0, "cut lines": 0, "lists": 0, "stop words": 0}
+    assert alone == {
+        "length": 1,
+        "word length": 1,
+        "symbols": 0,
+        "cut lines": 0,
+        "lists": 0,
+        "stop words": 0,
+    }

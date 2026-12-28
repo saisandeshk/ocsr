@@ -55,12 +55,18 @@ def test_an_axis_of_length_1_that_was_not_stretched_stays():
 
 def test_both_are_the_measured_slopes():
     rng = np.random.default_rng(0)
-    a, b, g = rng.normal(size=(2, 1, 4)), rng.normal(size=(3, 1)), rng.normal(size=(2, 3, 4))
+    a, b, g = (
+        rng.normal(size=(2, 1, 4)),
+        rng.normal(size=(3, 1)),
+        rng.normal(size=(2, 3, 4)),
+    )
     for grad, array in zip(add_backward(g, a.shape, b.shape), (a, b)):
         assert grad.shape == array.shape
         for i in np.ndindex(array.shape):
             before = (g * (a + b)).sum()
-            array[i] += 1.0  # a sum is a straight line, so a step of 1 measures its slope exactly
+            array[i] += (
+                1.0  # a sum is a straight line, so a step of 1 measures its slope exactly
+            )
             assert np.isclose((g * (a + b)).sum() - before, grad[i])
             array[i] -= 1.0
 

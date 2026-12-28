@@ -17,7 +17,10 @@ def test_every_number_has_to_be_within_its_limits():
 
 def test_each_column_has_limits_of_its_own():
     # 80 is too much for the first column and fine for the second.
-    assert good_rows(np.array([[80.0, 50.0], [50.0, 80.0]]), LOW, HIGH).tolist() == [False, True]
+    assert good_rows(np.array([[80.0, 50.0], [50.0, 80.0]]), LOW, HIGH).tolist() == [
+        False,
+        True,
+    ]
 
 
 def test_both_ends_are_included():
@@ -40,13 +43,17 @@ def test_as_many_rows_as_columns():
 
 
 def test_the_share_of_missing_numbers():
-    table = np.array([[1.0, nan, nan], [2.0, nan, 5.0], [3.0, nan, 5.0], [4.0, nan, 5.0]])
+    table = np.array(
+        [[1.0, nan, nan], [2.0, nan, 5.0], [3.0, nan, 5.0], [4.0, nan, 5.0]]
+    )
     assert np.allclose(share_of_gaps(table), [0, 1, 0.25])
 
 
 def test_infinity_is_not_missing_but_beyond_any_limit():
     table = np.array([[np.inf, 1.0], [-np.inf, 1.0]])
-    assert not good_rows(table, LOW, HIGH).any() and np.allclose(share_of_gaps(table), 0)
+    assert not good_rows(table, LOW, HIGH).any() and np.allclose(
+        share_of_gaps(table), 0
+    )
 
 
 def test_the_table_is_left_as_it_was():

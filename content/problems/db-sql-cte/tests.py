@@ -12,7 +12,9 @@ def test_an_order_that_nobody_paid_for_stays(sql):
 
 
 def test_many_rates_do_not_repeat_the_order(sql):
-    more = sql.with_data("INSERT INTO payments VALUES (20, 2, 5), (21, 2, 5), (22, 2, 5);")
+    more = sql.with_data(
+        "INSERT INTO payments VALUES (20, 2, 5), (21, 2, 5), (22, 2, 5);"
+    )
     more.expect_rows([(1, 300, 300, 0), (2, 80, 65, 15), (3, 40, 0, 40)])
 
 

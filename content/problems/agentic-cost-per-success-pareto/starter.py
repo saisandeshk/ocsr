@@ -7,5 +7,6 @@ def cost_per_success(costs: list[float], successes: list[bool]) -> float:
 
 
 def pareto_front(points: list[tuple[float, float]]) -> list[int]:
-    """The indices of the points (cost, rate) that no other point beats, in rising order."""
+    """The indices of the points (cost, rate) that no other point beats,
+    in rising order."""
     ...

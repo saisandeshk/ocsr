@@ -16,7 +16,10 @@ def some(N, D, seed=0):
 
 def over_all_batches(G, size):
     """The root of the mean squared distance, over every batch that can be drawn."""
-    off = [np.sum((G[list(rows)].mean(axis=0) - G.mean(axis=0)) ** 2) for rows in combinations(range(len(G)), size)]
+    off = [
+        np.sum((G[list(rows)].mean(axis=0) - G.mean(axis=0)) ** 2)
+        for rows in combinations(range(len(G)), size)
+    ]
     return np.sqrt(np.mean(off))
 
 
@@ -39,7 +42,9 @@ def test_agrees_with_every_batch_that_can_be_drawn():
     G = np.array([2 * (x @ w - t) * x for x, t in zip(X, y)])
     for size in range(1, 8):
         got = batch_error(X, y, w, size)
-        assert np.isclose(got, over_all_batches(G, size), atol=1e-7) and isinstance(got, float), size
+        assert np.isclose(got, over_all_batches(G, size), atol=1e-7) and isinstance(
+            got, float
+        ), size
 
 
 def test_as_many_examples_as_features():

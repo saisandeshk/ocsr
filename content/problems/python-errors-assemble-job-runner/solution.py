@@ -18,7 +18,11 @@ def retry(
     wait: float = 1.0,
     sleep: Callable[[float], Any] = time.sleep,
 ) -> Any:
-    """What function() returns. After an error of the kinds in on it waits, twice as long each time, and tries again."""
+    """What function() returns.
+
+    After an error of the kinds in on it waits, twice as long each time,
+    and tries again.
+    """
     if attempts < 1:
         raise ValueError(f"attempts is {attempts}, and at least one is needed")
     for attempt in range(1, attempts + 1):

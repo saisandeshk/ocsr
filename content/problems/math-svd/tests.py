@@ -12,7 +12,9 @@ def some(M, N, seed=0):
 def test_a_stretch_along_the_axes():
     U, s, Vt = svd_by_hand(np.array([[2.0, 0.0], [0.0, -5.0]]))
     assert np.allclose(s, [5, 2])
-    assert np.allclose(np.abs(Vt), [[0, 1], [1, 0]]) and np.allclose(np.abs(U), [[0, 1], [1, 0]])
+    assert np.allclose(np.abs(Vt), [[0, 1], [1, 0]]) and np.allclose(
+        np.abs(U), [[0, 1], [1, 0]]
+    )
 
 
 def test_a_single_column_is_its_length_and_direction():
@@ -41,7 +43,10 @@ def test_the_values_agree_with_numpy_and_fall():
     for seed in range(5):
         A = some(6, 4, seed=seed)
         s = svd_by_hand(A)[1]
-        assert np.allclose(s, np.linalg.svd(A, compute_uv=False)) and (np.diff(s) <= 0).all()
+        assert (
+            np.allclose(s, np.linalg.svd(A, compute_uv=False))
+            and (np.diff(s) <= 0).all()
+        )
 
 
 def test_nothing_is_stretched_more_than_by_the_first_value():

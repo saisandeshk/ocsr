@@ -21,7 +21,8 @@ def test_the_folds_have_about_the_same_number_of_rows():
 
 
 def test_the_largest_groups_are_placed_first():
-    # Sizes 4, 3, 2, 1: to 0, to 1, to 1 would be 5, so "c" goes to the emptier one, then "d".
+    # Sizes 4, 3, 2, 1: to 0, to 1, to 1 would be 5,
+    # so "c" goes to the emptier one, then "d".
     groups = np.array(list("dccbbbaaaa"))
     assert group_folds(groups, 2).tolist() == [0, 1, 1, 1, 1, 1, 0, 0, 0, 0]
 
@@ -38,7 +39,14 @@ def test_ties_go_to_the_first():
 
 
 def test_the_rows_of_a_group_may_be_scattered():
-    assert group_folds(np.array(["a", "b", "a", "c", "a", "b"]), 2).tolist() == [0, 1, 0, 1, 0, 1]
+    assert group_folds(np.array(["a", "b", "a", "c", "a", "b"]), 2).tolist() == [
+        0,
+        1,
+        0,
+        1,
+        0,
+        1,
+    ]
 
 
 def test_too_few_groups_are_refused():

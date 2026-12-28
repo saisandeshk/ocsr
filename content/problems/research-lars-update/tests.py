@@ -7,13 +7,22 @@ lars_update = load_solution(__file__).lars_update
 
 def test_one_step_by_hand():
     # Lengths 5 and 10, no decay: trust 0.1 * 5 / 10 = 0.05, times the rate 2 makes 0.1.
-    w, v = lars_update(np.array([3.0, 4.0]), np.array([6.0, 8.0]), np.zeros(2), 2.0, eta=0.1, decay=0.0)
+    w, v = lars_update(
+        np.array([3.0, 4.0]), np.array([6.0, 8.0]), np.zeros(2), 2.0, eta=0.1, decay=0.0
+    )
     assert np.allclose(v, [0.6, 0.8]) and np.allclose(w, [2.4, 3.2])
 
 
 def test_the_decay_enters_direction_and_denominator():
     # Trust 1 * 5 / (10 + 2 * 5) = 0.25, direction (6, -8) + 2 * (3, 4) = (12, 0).
-    w, v = lars_update(np.array([3.0, 4.0]), np.array([6.0, -8.0]), np.zeros(2), 1.0, eta=1.0, decay=2.0)
+    w, v = lars_update(
+        np.array([3.0, 4.0]),
+        np.array([6.0, -8.0]),
+        np.zeros(2),
+        1.0,
+        eta=1.0,
+        decay=2.0,
+    )
     assert np.allclose(v, [3, 0]) and np.allclose(w, [0, 4])
 
 
@@ -21,7 +30,9 @@ def test_the_velocity_keeps_the_rate_that_it_was_made_with():
     w, g = np.array([3.0, 4.0]), np.array([6.0, 8.0])
     _, v = lars_update(w, g, np.array([1.0, -2.0]), 0.0, momentum=0.5)
     assert np.allclose(v, [0.5, -1])
-    new, v = lars_update(w, g, np.array([1.0, -2.0]), 2.0, eta=0.1, decay=0.0, momentum=0.5)
+    new, v = lars_update(
+        w, g, np.array([1.0, -2.0]), 2.0, eta=0.1, decay=0.0, momentum=0.5
+    )
     assert np.allclose(v, [1.1, -0.2]) and np.allclose(new, w - v)
 
 
@@ -45,7 +56,9 @@ def test_a_layer_of_zeros_can_still_start():
 
 
 def test_without_a_gradient_only_decay_and_velocity_are_left():
-    new, v = lars_update(np.array([2.0, -4.0]), np.zeros(2), np.array([1.0, 1.0]), 0.1, decay=0.5)
+    new, v = lars_update(
+        np.array([2.0, -4.0]), np.zeros(2), np.array([1.0, 1.0]), 0.1, decay=0.5
+    )
     assert np.allclose(v, [1.0, 0.7]) and np.allclose(new, [1.0, -4.7])
 
 

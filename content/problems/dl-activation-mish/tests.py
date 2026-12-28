@@ -15,7 +15,8 @@ def test_values_by_hand():
 
 
 def test_slopes_by_hand():
-    # At 0 only t = 3/5 is left. At log 2: t = 4/5, 1 - t^2 = 9/25, and the sigmoid is 2/3.
+    # At 0 only t = 3/5 is left.
+    # At log 2: t = 4/5, 1 - t^2 = 9/25, and the sigmoid is 2/3.
     got = mish_backward(np.ones(2), np.array([0.0, LOG2]))
     assert np.allclose(got, [3 / 5, 4 / 5 + LOG2 * 9 / 25 * 2 / 3])
 

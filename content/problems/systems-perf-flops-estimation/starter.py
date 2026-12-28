@@ -7,7 +7,8 @@ class Counted(np.ndarray):
     """An array that notes the work that is done with it."""
 
     def __array_ufunc__(self, ufunc, method, *inputs, **kwargs):
-        """Is called by NumPy instead of ufunc.method(*inputs, **kwargs), and returns the result."""
+        """Is called by NumPy instead of ufunc.method(*inputs, **kwargs),
+        and returns the result."""
         ...
 
 

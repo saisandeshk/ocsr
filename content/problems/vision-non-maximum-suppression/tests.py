@@ -9,7 +9,9 @@ nms, nms_per_class = mod.nms, mod.nms_per_class
 def iou(p, q):
     w = max(min(p[2], q[2]) - max(p[0], q[0]), 0)
     h = max(min(p[3], q[3]) - max(p[1], q[1]), 0)
-    return w * h / ((p[2] - p[0]) * (p[3] - p[1]) + (q[2] - q[0]) * (q[3] - q[1]) - w * h)
+    return (
+        w * h / ((p[2] - p[0]) * (p[3] - p[1]) + (q[2] - q[0]) * (q[3] - q[1]) - w * h)
+    )
 
 
 def by_hand(boxes, scores, thresh):
@@ -37,7 +39,9 @@ def test_of_equal_boxes_the_best_one_stays():
 
 
 def test_boxes_far_apart_all_stay_and_the_best_comes_first():
-    boxes = np.array([[0.0, 0.0, 5.0, 5.0], [20.0, 0.0, 25.0, 5.0], [40.0, 0.0, 45.0, 5.0]])
+    boxes = np.array(
+        [[0.0, 0.0, 5.0, 5.0], [20.0, 0.0, 25.0, 5.0], [40.0, 0.0, 45.0, 5.0]]
+    )
     assert nms(boxes, np.array([0.2, 0.9, 0.5]), 0.5) == [1, 2, 0]
 
 
@@ -79,12 +83,17 @@ def test_the_classes_come_together_with_the_best_one_first():
         for c in range(3):
             own = np.flatnonzero(classes == c)
             want += [int(own[i]) for i in by_hand(boxes[own], scores[own], 0.2)]
-        assert nms_per_class(boxes, scores, classes, 0.2) == sorted(want, key=lambda i: -scores[i])
+        assert nms_per_class(boxes, scores, classes, 0.2) == sorted(
+            want, key=lambda i: -scores[i]
+        )
 
 
 def test_without_boxes_the_lists_are_empty():
     none, no = np.zeros((0, 4)), np.zeros(0)
-    assert nms(none, no, 0.5) == [] and nms_per_class(none, no, np.zeros(0, int), 0.5) == []
+    assert (
+        nms(none, no, 0.5) == []
+        and nms_per_class(none, no, np.zeros(0, int), 0.5) == []
+    )
 
 
 def test_plain_numbers_come_back_and_the_input_stays():

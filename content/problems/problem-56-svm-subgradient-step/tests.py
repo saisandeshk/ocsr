@@ -16,7 +16,11 @@ def test_the_slopes_by_hand():
     # Margins 2, 0.5 and -1: the last two pull with 1 * [0.5] and -1 * [1].
     X, y = np.array([[2.0], [0.5], [1.0]]), np.array([1, 1, -1])
     g_w, g_b = svm_subgradient(X, y, np.array([1.0]), 0.0, 0.3)
-    assert np.allclose(g_w, [0.3 - (0.5 - 1.0) / 3]) and np.isclose(g_b, 0) and isinstance(g_b, float)
+    assert (
+        np.allclose(g_w, [0.3 - (0.5 - 1.0) / 3])
+        and np.isclose(g_b, 0)
+        and isinstance(g_b, float)
+    )
 
 
 def test_the_slopes_by_finite_differences():
@@ -26,7 +30,9 @@ def test_the_slopes_by_finite_differences():
     h = 1e-6
     for j in range(3):
         e = h * np.eye(3)[j]
-        want = (objective(X, y, w + e, b, 0.7) - objective(X, y, w - e, b, 0.7)) / (2 * h)
+        want = (objective(X, y, w + e, b, 0.7) - objective(X, y, w - e, b, 0.7)) / (
+            2 * h
+        )
         assert np.isclose(g_w[j], want, atol=1e-6)
     want = (objective(X, y, w, b + h, 0.7) - objective(X, y, w, b - h, 0.7)) / (2 * h)
     assert np.isclose(g_b, want, atol=1e-6)
@@ -39,10 +45,15 @@ def test_an_example_in_the_corner_does_not_pull():
 
 
 def test_the_street_reaches_from_edge_to_edge():
-    # -1 and 3 are the closest members: the middle is 1 and half the street 2, so w = 1/2 and b = -1/2.
+    # -1 and 3 are the closest members: the middle is 1 and half the street 2,
+    # so w = 1/2 and b = -1/2.
     X, y = np.array([[-5.0], [-1.0], [3.0], [4.0]]), np.array([-1, -1, 1, 1])
     w, b = train_svm(X, y, reg=0.05, lr=0.01, steps=3000)
-    assert np.allclose(w, [0.5], atol=0.01) and np.isclose(b, -0.5, atol=0.01) and isinstance(b, float)
+    assert (
+        np.allclose(w, [0.5], atol=0.01)
+        and np.isclose(b, -0.5, atol=0.01)
+        and isinstance(b, float)
+    )
 
 
 def test_the_best_point_is_returned_and_not_the_last():

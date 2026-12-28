@@ -9,7 +9,10 @@ chain = load_solution(__file__).chain
 SQUARE = (lambda x: x * x, lambda x: 2 * x)
 SINE = (math.sin, math.cos)
 EXP = (math.exp, math.exp)
-SIGMOID = (lambda x: 1 / (1 + math.exp(-x)), lambda x: math.exp(-x) / (1 + math.exp(-x)) ** 2)
+SIGMOID = (
+    lambda x: 1 / (1 + math.exp(-x)),
+    lambda x: math.exp(-x) / (1 + math.exp(-x)) ** 2,
+)
 
 
 def line(a, b):
@@ -54,7 +57,9 @@ def test_agrees_with_the_slope_between_two_points():
     steps = [line(1.5, -0.2), SINE, EXP, SQUARE, SIGMOID, line(-4, 1)]
     for x in (-1.3, 0.0, 0.4, 2.1):
         value, slope = chain(steps, x)
-        assert np.isclose(value, -4 * SIGMOID[0](math.exp(math.sin(1.5 * x - 0.2)) ** 2) + 1)
+        assert np.isclose(
+            value, -4 * SIGMOID[0](math.exp(math.sin(1.5 * x - 0.2)) ** 2) + 1
+        )
         assert np.isclose(slope, measured(steps, x), atol=1e-7), x
 
 

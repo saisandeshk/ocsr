@@ -11,7 +11,10 @@ HALF = 0.5 * math.log(2 * math.pi)
 
 
 def test_one_bell_at_its_center():
-    assert np.isclose(mdn_loss(np.array([[7.0, 1.5, math.log(2.0)]]), np.array([1.5])), HALF + math.log(2))
+    assert np.isclose(
+        mdn_loss(np.array([[7.0, 1.5, math.log(2.0)]]), np.array([1.5])),
+        HALF + math.log(2),
+    )
 
 
 def test_one_bell_is_the_squared_error_and_a_constant():
@@ -30,14 +33,17 @@ def test_two_bells_agree_with_the_sum_written_out():
         density = 0.0
         for k in range(3):
             sigma = math.exp(row[6 + k])
-            bell = math.exp(-((value - row[3 + k]) ** 2) / (2 * sigma**2)) / (sigma * math.sqrt(2 * math.pi))
+            bell = math.exp(-((value - row[3 + k]) ** 2) / (2 * sigma**2)) / (
+                sigma * math.sqrt(2 * math.pi)
+            )
             density += shares[k] / sum(shares) * bell
         want -= math.log(density) / 5
     assert np.isclose(mdn_loss(raw, y), want)
 
 
 def test_a_far_value_has_an_exact_loss():
-    # Two equal bells of width 0.1 at 0 and at 1, and the value 1001: only the nearer one counts.
+    # Two equal bells of width 0.1 at 0 and at 1, and the value 1001:
+    # only the nearer one counts.
     raw = np.array([[3.0, 3.0, 0.0, 1.0, math.log(0.1), math.log(0.1)]])
     want = 0.5 * (1000 / 0.1) ** 2 + math.log(0.1) + HALF + math.log(2)
     assert np.isclose(mdn_loss(raw, np.array([1001.0])), want, rtol=1e-12)
@@ -52,7 +58,9 @@ def test_large_scores_do_not_overflow():
 
 
 def test_the_mean_of_each_mixture():
-    raw = np.array([[math.log(3), 0.0, 4.0, 8.0, 1.0, -9.0], [0.0, 0.0, -2.0, 2.0, 0.0, 0.0]])
+    raw = np.array(
+        [[math.log(3), 0.0, 4.0, 8.0, 1.0, -9.0], [0.0, 0.0, -2.0, 2.0, 0.0, 0.0]]
+    )
     assert np.allclose(mixture_mean(raw), [5, 0])
 
 

@@ -18,13 +18,17 @@ def slow(X, k, seed):
 
 
 def test_the_result_has_a_row_for_each_center():
-    assert kmeans_plus_plus_init(np.random.default_rng(0).normal(size=(20, 3)), 4).shape == (4, 3)
+    assert kmeans_plus_plus_init(
+        np.random.default_rng(0).normal(size=(20, 3)), 4
+    ).shape == (4, 3)
 
 
 def test_a_single_center_is_a_point_drawn_at_random():
     X = np.arange(10.0)[:, None]
     for seed in range(5):
-        assert kmeans_plus_plus_init(X, 1, seed)[0, 0] == np.random.default_rng(seed).integers(10)
+        assert kmeans_plus_plus_init(X, 1, seed)[0, 0] == np.random.default_rng(
+            seed
+        ).integers(10)
 
 
 def test_every_heap_gets_a_center():
@@ -51,12 +55,20 @@ def test_twice_as_far_is_drawn_four_times_as_often():
 def test_as_many_centers_as_points_takes_each_once():
     X = np.array([[3.0], [1.0], [4.0], [1.5], [9.0]])
     for seed in range(5):
-        assert sorted(kmeans_plus_plus_init(X, 5, seed)[:, 0]) == [1.0, 1.5, 3.0, 4.0, 9.0]
+        assert sorted(kmeans_plus_plus_init(X, 5, seed)[:, 0]) == [
+            1.0,
+            1.5,
+            3.0,
+            4.0,
+            9.0,
+        ]
 
 
 def test_points_that_are_all_the_same():
     with np.errstate(all="raise"):
-        assert np.array_equal(kmeans_plus_plus_init(np.full((4, 2), 7.0), 3), np.full((3, 2), 7.0))
+        assert np.array_equal(
+            kmeans_plus_plus_init(np.full((4, 2), 7.0), 3), np.full((3, 2), 7.0)
+        )
 
 
 def test_a_number_of_centers_that_cannot_be():

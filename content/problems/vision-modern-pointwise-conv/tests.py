@@ -39,9 +39,15 @@ def test_filters_can_pick_and_swap_maps():
 
 def test_two_in_a_row_are_one():
     rng = np.random.default_rng(3)
-    x, first, second = rng.normal(size=(4, 3, 3)), rng.normal(size=(5, 4, 1, 1)), rng.normal(size=(2, 5, 1, 1))
+    x, first, second = (
+        rng.normal(size=(4, 3, 3)),
+        rng.normal(size=(5, 4, 1, 1)),
+        rng.normal(size=(2, 5, 1, 1)),
+    )
     both = (second[:, :, 0, 0] @ first[:, :, 0, 0])[:, :, None, None]
-    assert np.allclose(pointwise_conv(pointwise_conv(x, first), second), pointwise_conv(x, both))
+    assert np.allclose(
+        pointwise_conv(pointwise_conv(x, first), second), pointwise_conv(x, both)
+    )
 
 
 def test_a_large_picture_is_no_problem():

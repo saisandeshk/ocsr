@@ -7,7 +7,9 @@ X, Y, START = rng.normal(size=(3, 8)), rng.normal(size=3), rng.normal(size=8)
 
 def test_one_equation_with_two_unknowns():
     # 3 a + 4 b = 25: the point closest to 0 lies in the direction of (3, 4)
-    np.testing.assert_allclose(shortest(np.array([[3.0, 4.0]]), np.array([25.0])), [3, 4])
+    np.testing.assert_allclose(
+        shortest(np.array([[3.0, 4.0]]), np.array([25.0])), [3, 4]
+    )
 
 
 def test_it_is_a_solution_and_no_other_is_shorter():
@@ -28,11 +30,15 @@ def test_two_steps_of_descent_by_hand():
 
 
 def test_from_zero_the_descent_finds_the_shortest():
-    np.testing.assert_allclose(descend(X, Y, np.zeros(8), 0.05, 5000), shortest(X, Y), atol=1e-6)
+    np.testing.assert_allclose(
+        descend(X, Y, np.zeros(8), 0.05, 5000), shortest(X, Y), atol=1e-6
+    )
 
 
 def test_from_another_start_it_ends_where_it_was_said():
-    np.testing.assert_allclose(descend(X, Y, START, 0.05, 5000), where_it_ends(X, Y, START), atol=1e-6)
+    np.testing.assert_allclose(
+        descend(X, Y, START, 0.05, 5000), where_it_ends(X, Y, START), atol=1e-6
+    )
 
 
 def test_the_end_is_the_solution_closest_to_the_start():

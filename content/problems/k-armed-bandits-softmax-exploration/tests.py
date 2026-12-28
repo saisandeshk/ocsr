@@ -18,7 +18,9 @@ def test_two_arms_by_hand():
 def test_it_agrees_with_the_formula_for_five_arms():
     q = np.array([0.3, -1.2, 0.8, 0.8, 0.0])
     want = [math.exp(x / 0.7) for x in q]
-    np.testing.assert_allclose(softmax_probabilities(q, 0.7), np.array(want) / sum(want))
+    np.testing.assert_allclose(
+        softmax_probabilities(q, 0.7), np.array(want) / sum(want)
+    )
 
 
 def test_equal_arms_are_equally_probable():
@@ -26,7 +28,9 @@ def test_equal_arms_are_equally_probable():
 
 
 def test_a_high_temperature_forgets_the_differences():
-    np.testing.assert_allclose(softmax_probabilities(np.array([1.0, 5.0, 9.0]), 1e7), 1 / 3, atol=1e-6)
+    np.testing.assert_allclose(
+        softmax_probabilities(np.array([1.0, 5.0, 9.0]), 1e7), 1 / 3, atol=1e-6
+    )
 
 
 @pytest.mark.filterwarnings("error::RuntimeWarning")
@@ -40,7 +44,9 @@ def test_the_temperature_for_two_arms_has_a_formula():
     # share / (1 - share) = exp(difference / T)
     for share in (0.55, 0.9, 0.999):
         want = 0.3 / math.log(share / (1 - share))
-        assert temperature_for(np.array([0.2, 0.5]), share) == pytest.approx(want, rel=1e-4)
+        assert temperature_for(np.array([0.2, 0.5]), share) == pytest.approx(
+            want, rel=1e-4
+        )
 
 
 def test_the_best_arm_gets_its_share():
@@ -55,7 +61,9 @@ def test_the_temperature_grows_with_the_unit_of_the_reward():
     q = np.array([0.02, 0.05, 0.01])
     small = temperature_for(q, 0.8)
     for factor in (0.001, 10.0, 1e5):
-        assert temperature_for(factor * q, 0.8) == pytest.approx(factor * small, rel=1e-4)
+        assert temperature_for(factor * q, 0.8) == pytest.approx(
+            factor * small, rel=1e-4
+        )
 
 
 def test_the_values_stay_as_they_were():

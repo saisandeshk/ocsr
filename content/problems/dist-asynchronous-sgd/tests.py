@@ -11,7 +11,8 @@ def test_without_a_delay_it_is_gradient_descent():
 
 
 def test_the_first_steps_use_the_first_weight():
-    # Two steps late: the slope at 1 is used three times, and then the one after the first step.
+    # Two steps late: the slope at 1 is used three times,
+    # and then the one after the first step.
     assert descend(lambda w: w, 1.0, 0.5, 2, 4) == [1, 0.5, 0, -0.5, -0.75]
 
 

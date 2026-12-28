@@ -9,7 +9,9 @@ tool_call_metrics = load_solution(__file__).tool_call_metrics
 
 def _check(predicted, expected, precision, recall, f1, name_f1):
     got = tool_call_metrics(predicted, expected)
-    assert got == pytest.approx({"precision": precision, "recall": recall, "f1": f1, "name_f1": name_f1})
+    assert got == pytest.approx(
+        {"precision": precision, "recall": recall, "f1": f1, "name_f1": name_f1}
+    )
 
 
 def test_the_right_calls_in_another_order():
@@ -26,7 +28,14 @@ def test_one_call_missing():
 
 
 def test_the_right_tools_with_wrong_arguments():
-    _check([("a", {"x": 1}), ("b", {"x": 1})], [("a", {"x": 2}), ("b", {"x": 1})], 1 / 2, 1 / 2, 1 / 2, 1)
+    _check(
+        [("a", {"x": 1}), ("b", {"x": 1})],
+        [("a", {"x": 2}), ("b", {"x": 1})],
+        1 / 2,
+        1 / 2,
+        1 / 2,
+        1,
+    )
 
 
 def test_the_same_arguments_for_another_tool():

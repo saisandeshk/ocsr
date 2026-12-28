@@ -9,7 +9,8 @@ class Traced:
     """A number that writes down what is done with it."""
 
     def __init__(self, value: float, name: str, program: list[Line]):
-        """The value, its name in the program, and the list into which every line goes."""
+        """The value, its name in the program, and the list
+        into which every line goes."""
         ...
 
     def __add__(self, other: Traced | float) -> Traced:
@@ -34,12 +35,14 @@ class Traced:
 
 
 def trace(f: Callable, *example: float) -> tuple[list[Line], str | float]:
-    """Runs f on the example, and returns the lines that were written down and where the result stands."""
+    """Runs f on the example, and returns the lines that were written down and where
+    the result stands."""
     ...
 
 
 def differs(f: Callable, example: tuple, others: list[tuple]) -> list[tuple]:
-    """Those of the other inputs for which the recording of the example says something else than f."""
+    """Those of the other inputs for which the recording of the example says
+    something else than f."""
     ...
 
 

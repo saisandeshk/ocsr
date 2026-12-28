@@ -27,7 +27,8 @@ def test_a_prompt_in_pieces():
 
 
 def test_writers_come_first_and_prompts_get_the_rest():
-    # The first one writes from the second step on. The other prompt then gets 3 of 4 tokens.
+    # The first one writes from the second step on.
+    # The other prompt then gets 3 of 4 tokens.
     assert stream_times([(0, 4, 3), (0, 6, 1)], 4, one) == [[1, 2, 3], [3]]
 
 
@@ -60,7 +61,10 @@ def test_an_answer_of_a_single_token():
 def test_no_pause_is_longer_than_a_full_step():
     rng = random.Random(0)
     for _ in range(50):
-        requests = sorted((rng.random() * 3, rng.randint(1, 400), rng.randint(1, 30)) for _ in range(12))
+        requests = sorted(
+            (rng.random() * 3, rng.randint(1, 400), rng.randint(1, 30))
+            for _ in range(12)
+        )
         step = lambda n: 0.01 + n / 1000  # noqa: E731
         for budget in (16, 64):
             got = stream_times(requests, budget, step)
@@ -71,11 +75,14 @@ def test_no_pause_is_longer_than_a_full_step():
 
 
 def test_the_work_of_all_steps_adds_up():
-    # With a second for each token, a server that is never idle ends after all tokens but the first of each answer.
+    # With a second for each token, a server that is never idle ends after all tokens
+    # but the first of each answer.
     requests = [(0, 13, 4), (0, 1, 9), (0, 40, 2), (0, 7, 7)]
     for budget in (4, 11, 100):
         got = stream_times(requests, budget, tokens)
-        assert max(t[-1] for t in got) == pytest.approx(sum(p + a - 1 for _, p, a in requests))
+        assert max(t[-1] for t in got) == pytest.approx(
+            sum(p + a - 1 for _, p, a in requests)
+        )
 
 
 def test_the_list_of_requests_is_left_as_it_was():

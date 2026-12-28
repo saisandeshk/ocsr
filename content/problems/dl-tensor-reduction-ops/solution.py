@@ -2,19 +2,31 @@ import numpy as np
 
 
 def _along(a: np.ndarray, axis: int | None) -> np.ndarray:
-    """a with this axis in front, to walk along it. Without an axis, all numbers one after the other."""
+    """a with this axis in front, to walk along it.
+
+    Without an axis, all numbers one after the other.
+    """
     return a.reshape(-1) if axis is None else np.moveaxis(a, axis, 0)
 
 
-def _shaped(result: np.ndarray, a: np.ndarray, axis: int | None, keepdims: bool) -> np.ndarray:
+def _shaped(
+    result: np.ndarray, a: np.ndarray, axis: int | None, keepdims: bool
+) -> np.ndarray:
     """The result, with a length of 1 where an axis has gone if that is wanted."""
     if not keepdims:
         return result
-    return np.reshape(result, (1,) * a.ndim) if axis is None else np.expand_dims(result, axis)
+    return (
+        np.reshape(result, (1,) * a.ndim)
+        if axis is None
+        else np.expand_dims(result, axis)
+    )
 
 
 def sum_(a: np.ndarray, axis: int | None = None, keepdims: bool = False) -> np.ndarray:
-    """The sum along an axis, which is gone afterwards or has length 1. Without an axis, the sum of all numbers."""
+    """The sum along an axis, which is gone afterwards or has length 1.
+
+    Without an axis, the sum of all numbers.
+    """
     total = 0  # and not the first part: 0 + True is 1, but True + True is True
     for part in _along(a, axis):
         total = total + part
@@ -27,7 +39,8 @@ def mean_(a: np.ndarray, axis: int | None = None, keepdims: bool = False) -> np.
 
 
 def max_(a: np.ndarray, axis: int | None = None, keepdims: bool = False):
-    """The largest numbers along an axis and their indices, as (values, indices), both in the shape that sum_ gives.
+    """The largest numbers along an axis and their indices, as (values, indices),
+    both in the shape that sum_ gives.
 
     Without an axis: the largest number of all, alone.
     """

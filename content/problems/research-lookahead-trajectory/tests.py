@@ -6,7 +6,8 @@ lookahead = load_solution(__file__).lookahead
 
 
 def test_two_rounds_by_hand():
-    # Three steps of +1 and a third of the way: 0, 1, 2. The fast weights begin again at the slow ones.
+    # Three steps of +1 and a third of the way: 0, 1, 2.
+    # The fast weights begin again at the slow ones.
     got = lookahead(np.array([0.0, 10.0]), lambda w: w + 1, k=3, alpha=1 / 3, rounds=2)
     assert np.allclose(got, [[1, 11], [2, 12]])
 
@@ -28,12 +29,17 @@ def test_alpha_one_is_the_optimizer_alone():
 
 
 def test_alpha_zero_stays_at_the_start():
-    got = lookahead(np.array([1.0, 2.0, 3.0]), lambda w: w - 7, k=2, alpha=0.0, rounds=4)
+    got = lookahead(
+        np.array([1.0, 2.0, 3.0]), lambda w: w - 7, k=2, alpha=0.0, rounds=4
+    )
     assert np.allclose(got, np.tile([1.0, 2.0, 3.0], (4, 1)))
 
 
 def test_no_rounds_give_an_empty_array():
-    assert lookahead(np.zeros(3), lambda w: w + 1, k=5, alpha=0.5, rounds=0).shape == (0, 3)
+    assert lookahead(np.zeros(3), lambda w: w + 1, k=5, alpha=0.5, rounds=0).shape == (
+        0,
+        3,
+    )
 
 
 def test_the_jumps_across_a_valley_cancel():
@@ -41,13 +47,27 @@ def test_the_jumps_across_a_valley_cancel():
     got = lookahead(np.array([1.0]), lambda w: -1.05 * w, k=5, alpha=0.5, rounds=8)
     assert np.allclose(got[:, 0], (0.5 - 0.5 * 1.05**5) ** np.arange(1, 9))
     # With an even number of steps, nothing cancels.
-    assert abs(lookahead(np.array([1.0]), lambda w: -1.05 * w, k=4, alpha=0.5, rounds=8)[-1, 0]) > 1
+    assert (
+        abs(
+            lookahead(np.array([1.0]), lambda w: -1.05 * w, k=4, alpha=0.5, rounds=8)[
+                -1, 0
+            ]
+        )
+        > 1
+    )
 
 
 def test_the_noise_that_is_left_agrees_with_the_paper():
-    # 4,000 separate runs on the loss w^2 / 2 with noise in the gradient and the learning rate 0.5.
+    # 4,000 separate runs on the loss w^2 / 2 with noise in the gradient
+    # and the learning rate 0.5.
     rng = np.random.default_rng(0)
-    got = lookahead(np.zeros(4000), lambda w: w - 0.5 * (w + rng.normal(size=4000)), k=5, alpha=0.5, rounds=30)
+    got = lookahead(
+        np.zeros(4000),
+        lambda w: w - 0.5 * (w + rng.normal(size=4000)),
+        k=5,
+        alpha=0.5,
+        rounds=30,
+    )
     alone = 0.5**2 / (1 - 0.5**2)
     calm, jumps = 0.25 * (1 - 0.5**10), 0.5 * (1 - 0.5**5)
     assert np.isclose(got[-1].var() / alone, calm / (calm + jumps), rtol=0.08)

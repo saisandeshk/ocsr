@@ -21,7 +21,12 @@ class Watched(list):
 
 
 def test_a_value_that_is_there():
-    assert [first_at_least([10, 20, 30, 40], x) for x in (10, 20, 30, 40)] == [0, 1, 2, 3]
+    assert [first_at_least([10, 20, 30, 40], x) for x in (10, 20, 30, 40)] == [
+        0,
+        1,
+        2,
+        3,
+    ]
 
 
 def test_a_value_between_two_entries():

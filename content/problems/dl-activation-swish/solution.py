@@ -12,7 +12,8 @@ def swish_forward(x: np.ndarray) -> np.ndarray:
 
 
 def swish_backward(grad_output: np.ndarray, x: np.ndarray) -> np.ndarray:
-    """The gradient for x, from the gradient for the output and the x of the forward pass. All have the same shape."""
+    """The gradient for x, from the gradient for the output and the x of the forward
+    pass. All have the same shape."""
     gate = sigmoid_forward(x)
     direct = grad_output * gate
     through_gate = sigmoid_backward(grad_output * x, gate)

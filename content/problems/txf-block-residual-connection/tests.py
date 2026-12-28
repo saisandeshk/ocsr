@@ -3,7 +3,10 @@ import numpy as np
 from _load import load_solution
 
 _module = load_solution(__file__)
-residual_connection, residual_connection_backward = _module.residual_connection, _module.residual_connection_backward
+residual_connection, residual_connection_backward = (
+    _module.residual_connection,
+    _module.residual_connection_backward,
+)
 gradient_at_input = _module.gradient_at_input
 
 
@@ -38,7 +41,9 @@ def test_two_layers_by_hand():
 
 def test_no_layers_leave_the_gradient_alone():
     for residual in (False, True):
-        assert np.array_equal(gradient_at_input(np.array([1.0, 2.0]), [], residual), [1, 2])
+        assert np.array_equal(
+            gradient_at_input(np.array([1.0, 2.0]), [], residual), [1, 2]
+        )
 
 
 def test_the_gradient_agrees_with_small_steps():
@@ -51,15 +56,22 @@ def test_the_gradient_agrees_with_small_steps():
         for at in np.ndindex(2, 4):
             step = np.zeros((2, 4))
             step[at] = h
-            above, below = _forward(x + step, weights, residual), _forward(x - step, weights, residual)
-            assert np.isclose(got[at], (grad_output * (above - below)).sum() / (2 * h), rtol=1e-5)
+            above, below = (
+                _forward(x + step, weights, residual),
+                _forward(x - step, weights, residual),
+            )
+            assert np.isclose(
+                got[at], (grad_output * (above - below)).sum() / (2 * h), rtol=1e-5
+            )
 
 
 def test_the_gradient_survives_a_hundred_layers():
     rng = np.random.default_rng(2)
     weights = [rng.normal(0, 0.01, size=(8, 8)) for _ in range(100)]
     grad = rng.normal(size=8)
-    plain, past = (np.linalg.norm(gradient_at_input(grad, weights, r)) for r in (False, True))
+    plain, past = (
+        np.linalg.norm(gradient_at_input(grad, weights, r)) for r in (False, True)
+    )
     assert plain < 1e-100
     assert 0.1 < past / np.linalg.norm(grad) < 10
 

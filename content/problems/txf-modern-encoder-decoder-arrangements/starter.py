@@ -2,17 +2,25 @@ import numpy as np
 
 from _load import load_solution
 
-transformer_block_forward = load_solution("txf-block-assemble-full-block").transformer_block_forward
+transformer_block_forward = load_solution(
+    "txf-block-assemble-full-block"
+).transformer_block_forward
 build_causal_mask = load_solution("seq-attention-causal-mask").build_causal_mask
 
 
 def prefix_mask(seq_len: int, prefix: int) -> np.ndarray:
-    """0 where position i may look at j: j is in the prefix or not later than i. -inf elsewhere. (seq_len, seq_len)."""
+    """0 where position i may look at j: j is in the prefix or not later than i. -inf
+    elsewhere. (seq_len, seq_len)."""
     ...
 
 
-def prefix_block_forward(x: np.ndarray, num_heads: int, prefix: int, **block_params) -> np.ndarray:
-    """A block that reads the first positions and writes the others. x, result: (B, T, d)."""
+def prefix_block_forward(
+    x: np.ndarray, num_heads: int, prefix: int, **block_params
+) -> np.ndarray:
+    """A block that reads the first positions and writes the others.
+
+    x, result: (B, T, d).
+    """
     ...
 
 

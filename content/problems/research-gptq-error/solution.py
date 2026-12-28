@@ -13,6 +13,9 @@ def collect(batches: Iterable[np.ndarray]) -> np.ndarray:
 
 
 def output_error(W: np.ndarray, W2: np.ndarray, H: np.ndarray) -> np.ndarray:
-    """The mean squared change of each output if W is replaced by W2, (M,). W, W2: (M, D). H: (D, D)."""
+    """The mean squared change of each output if W is replaced by W2, (M,).
+
+    W, W2: (M, D). H: (D, D).
+    """
     d = W2 - W
     return np.sum(d @ H * d, axis=1)

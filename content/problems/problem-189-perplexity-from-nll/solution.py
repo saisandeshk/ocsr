@@ -2,7 +2,10 @@ import numpy as np
 
 
 def perplexity(logprobs: np.ndarray) -> float:
-    """Among how many tokens the model hesitates on average. logprobs: that of each token of the text, (T,)."""
+    """Among how many tokens the model hesitates on average.
+
+    logprobs: that of each token of the text, (T,).
+    """
     return float(np.exp(-np.mean(logprobs)))
 
 

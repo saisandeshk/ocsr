@@ -1,5 +1,8 @@
 def multiply(a: list[int], b: list[int], top: int) -> list[int]:
-    """The product of two sums of powers of x, up to x^top. Entry k stands in front of x^k."""
+    """The product of two sums of powers of x, up to x^top.
+
+    Entry k stands in front of x^k.
+    """
     product = [0] * (top + 1)
     for i, p in enumerate(a[: top + 1]):
         for j, q in enumerate(b[: top + 1 - i]):

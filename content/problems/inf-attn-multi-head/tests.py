@@ -50,11 +50,14 @@ def test_head_by_head_gives_the_same():
 
 def test_the_mask_holds_for_every_head():
     arrays, mask = _random(seed=2), np.tril(np.ones((5, 5)))
-    assert np.allclose(multi_head_attention(*arrays, 4, mask), _head_by_head(*arrays, 4, mask))
+    assert np.allclose(
+        multi_head_attention(*arrays, 4, mask), _head_by_head(*arrays, 4, mask)
+    )
 
 
 def test_each_matrix_does_its_own_job():
-    # Without queries every word is weighted alike, and the result is the mean of the values.
+    # Without queries every word is weighted alike,
+    # and the result is the mean of the values.
     X, _, W_K, W_V, W_O = _random(seed=3)
     zero = np.zeros((12, 12))
     mean = np.broadcast_to((X @ W_V @ W_O).mean(axis=0), (5, 12))
@@ -65,7 +68,10 @@ def test_each_matrix_does_its_own_job():
 
 def test_there_is_no_loop_over_the_heads():
     tree = ast.parse(Path(_module.__file__).read_text())
-    assert not any(isinstance(node, (ast.For, ast.While, ast.comprehension)) for node in ast.walk(tree))
+    assert not any(
+        isinstance(node, (ast.For, ast.While, ast.comprehension))
+        for node in ast.walk(tree)
+    )
 
 
 def test_the_arrays_stay_as_they_were():

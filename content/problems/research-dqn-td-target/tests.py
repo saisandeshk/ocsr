@@ -20,7 +20,12 @@ def test_targets_by_hand():
 
 def network(seed, K=3):
     rng = np.random.default_rng(seed)
-    return [rng.normal(size=(4, 6)), rng.normal(size=6), rng.normal(size=(6, K)), rng.normal(size=K)]
+    return [
+        rng.normal(size=(4, 6)),
+        rng.normal(size=6),
+        rng.normal(size=(6, K)),
+        rng.normal(size=K),
+    ]
 
 
 def run(net, x):
@@ -29,7 +34,13 @@ def run(net, x):
 
 def batch(B=8, seed=5):
     rng = np.random.default_rng(seed)
-    return rng.normal(size=(B, 4)), rng.integers(3, size=B), rng.normal(size=B), rng.normal(size=(B, 4)), (rng.random(B) < 0.3) * 1.0
+    return (
+        rng.normal(size=(B, 4)),
+        rng.integers(3, size=B),
+        rng.normal(size=B),
+        rng.normal(size=(B, 4)),
+        (rng.random(B) < 0.3) * 1.0,
+    )
 
 
 def huber(net, frozen, data, gamma, c):
@@ -58,7 +69,9 @@ def test_a_step_goes_down_the_slope_of_the_loss(clip):
             w[i] = old
         want.append(g)
     loss = dqn_step(net, frozen, data, 0.1, 0.9, clip)
-    assert type(loss) is float and loss == pytest.approx(huber(before, frozen, data, 0.9, clip))
+    assert type(loss) is float and loss == pytest.approx(
+        huber(before, frozen, data, 0.9, clip)
+    )
     for w, old, g in zip(net, before, want):
         np.testing.assert_allclose(w, old - 0.1 * g, atol=1e-6)
 

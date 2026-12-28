@@ -36,22 +36,34 @@ def test_equal_scores_go_to_the_smaller_number():
 
 def test_the_mixture_agrees_with_going_word_by_word():
     N, d, E = 30, 4, 6
-    x, W, experts = rng.normal(size=(N, d)), rng.normal(size=(d, E)), [Expert(d) for _ in range(E)]
+    x, W, experts = (
+        rng.normal(size=(N, d)),
+        rng.normal(size=(d, E)),
+        [Expert(d) for _ in range(E)],
+    )
     out = mixture(x, W, experts, 2)
     for n in range(N):
         scores = x[n] @ W
         best = np.argsort(-scores)[:2]
         w = np.exp(scores[best]) / np.exp(scores[best]).sum()
-        np.testing.assert_allclose(out[n], sum(w[i] * np.tanh(x[n] @ experts[e].A) for i, e in enumerate(best)))
+        np.testing.assert_allclose(
+            out[n], sum(w[i] * np.tanh(x[n] @ experts[e].A) for i, e in enumerate(best))
+        )
 
 
 def test_every_expert_is_called_at_most_once_with_its_words():
-    x, W, experts = rng.normal(size=(50, 3)), rng.normal(size=(3, 5)), [Expert(3) for _ in range(5)]
+    x, W, experts = (
+        rng.normal(size=(50, 3)),
+        rng.normal(size=(3, 5)),
+        [Expert(3) for _ in range(5)],
+    )
     mixture(x, W, experts, 2)
     chosen, _ = route(x, W, 2)
     for e, expert in enumerate(experts):
         assert len(expert.calls) == 1
-        np.testing.assert_array_equal(expert.calls[0], x[(np.asarray(chosen) == e).any(axis=1)])
+        np.testing.assert_array_equal(
+            expert.calls[0], x[(np.asarray(chosen) == e).any(axis=1)]
+        )
 
 
 def test_an_expert_without_words_is_not_called():
@@ -68,7 +80,9 @@ def test_with_all_experts_everybody_takes_part():
 
 def test_scores_far_apart_do_not_overflow():
     _, weights = route(np.ones((1, 1)), np.array([[1000.0, -1000.0, 999.0]]), 3)
-    np.testing.assert_allclose(weights, [[1 / (1 + np.exp(-1)), 1 - 1 / (1 + np.exp(-1)), 0]], atol=1e-12)
+    np.testing.assert_allclose(
+        weights, [[1 / (1 + np.exp(-1)), 1 - 1 / (1 + np.exp(-1)), 0]], atol=1e-12
+    )
 
 
 def test_the_words_are_not_changed():

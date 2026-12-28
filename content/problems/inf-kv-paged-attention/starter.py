@@ -6,7 +6,10 @@ class Blocks:
         self.free = set(range(total))
 
     def append(self, name: str) -> list[str]:
-        """Adds a token to a conversation. Returns who was sent away for it, in order."""
+        """Adds a token to a conversation.
+
+        Returns who was sent away for it, in order.
+        """
         ...
 
     def release(self, name: str) -> None:

@@ -7,7 +7,12 @@ gradients = load_solution(__file__).gradients
 
 def network(D, H, K, seed=0):
     rng = np.random.default_rng(seed)
-    return [rng.normal(size=(H, D)), rng.normal(size=H), rng.normal(size=(K, H)), rng.normal(size=K)]
+    return [
+        rng.normal(size=(H, D)),
+        rng.normal(size=H),
+        rng.normal(size=(K, H)),
+        rng.normal(size=K),
+    ]
 
 
 def error(X, Y, W1, b1, W2, b2):
@@ -51,7 +56,11 @@ def test_every_gradient_has_the_shape_of_its_weights():
 def test_agrees_with_differences():
     rng = np.random.default_rng(2)
     for N, D, H, K in ((6, 3, 5, 2), (4, 4, 4, 4), (9, 1, 6, 1)):
-        X, Y, weights = rng.normal(size=(N, D)), rng.normal(size=(N, K)), network(D, H, K, seed=N)
+        X, Y, weights = (
+            rng.normal(size=(N, D)),
+            rng.normal(size=(N, K)),
+            network(D, H, K, seed=N),
+        )
         loss, grads = gradients(X, Y, *weights)
         assert np.isclose(loss, error(X, Y, *weights))
         for got, want in zip(grads, by_differences(X, Y, weights)):
@@ -61,13 +70,20 @@ def test_agrees_with_differences():
 def test_a_unit_that_is_cut_off_gets_no_blame():
     X, Y = np.array([[1.0], [2.0]]), np.array([[5.0], [5.0]])
     W1, b1 = np.array([[1.0], [-1.0]]), np.array([0.0, 0.0])
-    _, (gW1, gb1, gW2, _) = gradients(X, Y, W1, b1, np.array([[1.0, 1.0]]), np.array([0.0]))
+    _, (gW1, gb1, gW2, _) = gradients(
+        X, Y, W1, b1, np.array([[1.0, 1.0]]), np.array([0.0])
+    )
     assert gW1[1, 0] == 0 and gb1[1] == 0 and gW2[0, 1] == 0 and gW1[0, 0] != 0
 
 
 def test_exactly_at_the_bend_the_slope_is_zero():
     _, (gW1, gb1, _, _) = gradients(
-        np.array([[1.0]]), np.array([[3.0]]), np.array([[1.0]]), np.array([-1.0]), np.array([[1.0]]), np.array([0.0])
+        np.array([[1.0]]),
+        np.array([[3.0]]),
+        np.array([[1.0]]),
+        np.array([-1.0]),
+        np.array([[1.0]]),
+        np.array([0.0]),
     )
     assert gW1[0, 0] == 0 and gb1[0] == 0
 
@@ -83,4 +99,6 @@ def test_nothing_is_changed():
     X, Y, weights = np.ones((2, 2)), np.zeros((2, 1)), network(2, 3, 1)
     before = [w.copy() for w in weights]
     gradients(X, Y, *weights)
-    assert np.array_equal(X, np.ones((2, 2))) and all(np.array_equal(a, b) for a, b in zip(weights, before))
+    assert np.array_equal(X, np.ones((2, 2))) and all(
+        np.array_equal(a, b) for a, b in zip(weights, before)
+    )

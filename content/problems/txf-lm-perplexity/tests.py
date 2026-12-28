@@ -17,11 +17,15 @@ def _text(T, seed, V=9, scale=2.0):
 
 def test_a_few_values_by_hand():
     assert perplexity(0.0) == 1 and np.isclose(perplexity(np.log(25)), 25)
-    assert np.isclose(perplexity(3.2), 24.5325) and isinstance(perplexity(np.float64(1.0)), float)
+    assert np.isclose(perplexity(3.2), 24.5325) and isinstance(
+        perplexity(np.float64(1.0)), float
+    )
 
 
 def test_a_model_without_a_clue_hesitates_among_all_words():
-    assert np.isclose(perplexity_from_logits(np.zeros((2, 5, 37)), np.zeros((2, 5), int)), 37)
+    assert np.isclose(
+        perplexity_from_logits(np.zeros((2, 5, 37)), np.zeros((2, 5), int)), 37
+    )
 
 
 def test_the_inverse_of_the_geometric_mean():
@@ -54,7 +58,9 @@ def test_every_word_has_the_same_weight():
     for logits, ids in texts:
         p = np.exp(logits) / np.exp(logits).sum(axis=1, keepdims=True)
         losses += [-np.log(p[t, ids[t + 1]]) for t in range(len(ids) - 1)]
-    assert len(losses) == 16 and np.isclose(corpus_perplexity(texts), np.exp(np.mean(losses)))
+    assert len(losses) == 16 and np.isclose(
+        corpus_perplexity(texts), np.exp(np.mean(losses))
+    )
 
 
 def test_how_a_collection_is_cut_does_not_matter():

@@ -50,7 +50,9 @@ def test_the_gradient_is_that_of_the_table_inside_of_a_loss():
     fixed, lengths = rng.normal(size=(3, 6, 3)), [6, 2, 4]
 
     def loss(table):
-        return sum((place_vectors(table, 0, n) * f[:n]).sum() for f, n in zip(fixed, lengths))
+        return sum(
+            (place_vectors(table, 0, n) * f[:n]).sum() for f, n in zip(fixed, lengths)
+        )
 
     want = np.empty_like(TABLE)
     for i in np.ndindex(*TABLE.shape):

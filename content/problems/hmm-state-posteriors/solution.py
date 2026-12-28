@@ -6,7 +6,8 @@ forward = load_solution("hmm-forward-likelihood").forward
 
 
 def backward(A: np.ndarray, B: np.ndarray, symbols: np.ndarray) -> np.ndarray:
-    """How well each state explains all later symbols, (T, K), with rows that add up to 1."""
+    """How well each state explains all later symbols, (T, K),
+    with rows that add up to 1."""
     K = len(A)
     b = np.full((len(symbols), K), 1 / K)
     for t in range(len(symbols) - 2, -1, -1):
@@ -15,7 +16,9 @@ def backward(A: np.ndarray, B: np.ndarray, symbols: np.ndarray) -> np.ndarray:
     return b
 
 
-def posteriors(pi: np.ndarray, A: np.ndarray, B: np.ndarray, symbols: np.ndarray) -> np.ndarray:
+def posteriors(
+    pi: np.ndarray, A: np.ndarray, B: np.ndarray, symbols: np.ndarray
+) -> np.ndarray:
     """The probability of each state at each step, given all symbols, (T, K)."""
     both = forward(pi, A, B, symbols)[0] * backward(A, B, symbols)
     return both / both.sum(axis=1, keepdims=True)

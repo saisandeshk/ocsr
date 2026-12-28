@@ -11,7 +11,13 @@ def mix(Z):
 
 def test_a_sum_is_exact_after_one_walk():
     f = lambda Z: Z @ np.array([2.0, -1.0, 0.5])
-    shares, base = sampled_shares(f, np.array([1.0, 2.0, 4.0]), np.array([[1.0, 1.0, 0.0]]), 1, np.random.default_rng(0))
+    shares, base = sampled_shares(
+        f,
+        np.array([1.0, 2.0, 4.0]),
+        np.array([[1.0, 1.0, 0.0]]),
+        1,
+        np.random.default_rng(0),
+    )
     assert np.allclose(shares, [0, -1, 2]) and base == 1.0
 
 
@@ -34,14 +40,23 @@ def test_each_run_asks_the_model_once_with_the_whole_walk():
     sampled_shares(f, x, row, 5, np.random.default_rng(2))
     assert len(tables) == 5 and len({t.tobytes() for t in tables}) > 1
     for t in tables:
-        assert t.shape == (4, 3) and np.array_equal(t[0], row[0]) and np.array_equal(t[-1], x)
+        assert (
+            t.shape == (4, 3)
+            and np.array_equal(t[0], row[0])
+            and np.array_equal(t[-1], x)
+        )
         assert np.array_equal((t == x).sum(axis=1), [0, 1, 2, 3])
-        assert np.all(np.diff((t == x).astype(int), axis=0) >= 0), "a feature that is switched on stays on"
+        assert np.all(np.diff((t == x).astype(int), axis=0) >= 0), (
+            "a feature that is switched on stays on"
+        )
 
 
 def test_a_change_belongs_to_the_feature_that_was_set():
     rng, twin = np.random.default_rng(3), np.random.default_rng(3)
-    x, background = np.random.default_rng(4).normal(size=(6, 4))[0], np.random.default_rng(5).normal(size=(6, 4))
+    x, background = (
+        np.random.default_rng(4).normal(size=(6, 4))[0],
+        np.random.default_rng(5).normal(size=(6, 4)),
+    )
     got, base = sampled_shares(mix, x, background, 9, rng)
     want, start = np.zeros(4), 0.0
     for _ in range(9):
@@ -58,13 +73,17 @@ def test_a_change_belongs_to_the_feature_that_was_set():
 
 def test_many_walks_come_close_to_the_exact_shares():
     f = lambda Z: Z[:, 0] + 2 * Z[:, 1] + 4 * Z[:, 0] * Z[:, 1]
-    shares, _ = sampled_shares(f, np.ones(3), np.zeros((1, 3)), 4000, np.random.default_rng(6))
+    shares, _ = sampled_shares(
+        f, np.ones(3), np.zeros((1, 3)), 4000, np.random.default_rng(6)
+    )
     assert np.allclose(shares, [3, 4, 0], atol=0.12)
 
 
 def test_the_background_is_used_as_a_whole():
     background = np.arange(8.0)[:, None]
-    _, base = sampled_shares(lambda Z: Z[:, 0], np.array([0.0]), background, 4000, np.random.default_rng(7))
+    _, base = sampled_shares(
+        lambda Z: Z[:, 0], np.array([0.0]), background, 4000, np.random.default_rng(7)
+    )
     assert abs(base - 3.5) < 0.15
 
 

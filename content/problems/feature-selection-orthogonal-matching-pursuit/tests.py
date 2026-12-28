@@ -13,7 +13,9 @@ def atoms(rng, n, d):
 
 def sparse(rng, d, k):
     x = np.zeros(d)
-    x[rng.choice(d, size=k, replace=False)] = rng.uniform(1, 2, size=k) * rng.choice([-1, 1], size=k)
+    x[rng.choice(d, size=k, replace=False)] = rng.uniform(1, 2, size=k) * rng.choice(
+        [-1, 1], size=k
+    )
     return x
 
 
@@ -25,11 +27,15 @@ def test_with_the_axes_as_atoms_the_largest_entries_stay():
 
 def test_no_atoms_give_zero():
     D = atoms(np.random.default_rng(0), 5, 9)
-    assert omp(D, D[:, 2], 0).tolist() == [0] * 9 and omp(D, np.zeros(5), 3).tolist() == [0] * 9
+    assert (
+        omp(D, D[:, 2], 0).tolist() == [0] * 9
+        and omp(D, np.zeros(5), 3).tolist() == [0] * 9
+    )
 
 
 def test_all_coefficients_are_fitted_anew():
-    # The atoms (1, 0) and (0.6, 0.8). y = (1, 2) matches the second one better: 2.2 against 1.
+    # The atoms (1, 0) and (0.6, 0.8).
+    # y = (1, 2) matches the second one better: 2.2 against 1.
     D, y = np.array([[1.0, 0.6], [0.0, 0.8]]), np.array([1.0, 2.0])
     assert np.allclose(omp(D, y, 1), [0, 2.2])
     # Both together are exact: 2.5 * (0.6, 0.8) - 0.5 * (1, 0).
@@ -76,7 +82,9 @@ def test_it_agrees_with_scikit_learn():
     rng = np.random.default_rng(5)
     D = atoms(rng, 25, 60)
     y = D @ sparse(rng, 60, 5) + 0.05 * rng.normal(size=25)
-    assert np.allclose(omp(D, y, 6), linear_model.orthogonal_mp(D, y, n_nonzero_coefs=6))
+    assert np.allclose(
+        omp(D, y, 6), linear_model.orthogonal_mp(D, y, n_nonzero_coefs=6)
+    )
 
 
 def test_the_measurements_stay_as_they_are():

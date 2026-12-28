@@ -14,17 +14,32 @@ def cases(*cells):
     return pd.DataFrame(rows, columns=["g", "k", "hit"])
 
 
-STONES = (("small", "A", 81, 87), ("large", "A", 192, 263), ("small", "B", 234, 270), ("large", "B", 55, 80))
+STONES = (
+    ("small", "A", 81, 87),
+    ("large", "A", 192, 263),
+    ("small", "B", 234, 270),
+    ("large", "B", 55, 80),
+)
 
 
 def test_each_cell_has_its_own_rate():
-    t = rates(cases(("x", "p", 1, 4), ("y", "p", 3, 4), ("x", "q", 1, 2), ("y", "q", 0, 5)), "g", "k", "hit")
+    t = rates(
+        cases(("x", "p", 1, 4), ("y", "p", 3, 4), ("x", "q", 1, 2), ("y", "q", 0, 5)),
+        "g",
+        "k",
+        "hit",
+    )
     assert t.loc["x"].tolist() == [0.25, 0.5] and t.loc["y"].tolist() == [0.75, 0.0]
 
 
 def test_rows_and_columns_are_sorted_and_all_is_last():
-    t = rates(cases(("b", "q", 1, 1), ("a", "p", 0, 1), ("c", "p", 1, 1)), "g", "k", "hit")
-    assert t.index.tolist() == ["a", "b", "c", "all"] and t.columns.tolist() == ["p", "q"]
+    t = rates(
+        cases(("b", "q", 1, 1), ("a", "p", 0, 1), ("c", "p", 1, 1)), "g", "k", "hit"
+    )
+    assert t.index.tolist() == ["a", "b", "c", "all"] and t.columns.tolist() == [
+        "p",
+        "q",
+    ]
 
 
 def test_the_last_row_counts_rows_and_not_cells():
@@ -34,7 +49,11 @@ def test_the_last_row_counts_rows_and_not_cells():
 
 def test_an_empty_cell_is_missing():
     t = rates(cases(("x", "p", 1, 2), ("y", "q", 1, 1)), "g", "k", "hit")
-    assert np.isnan(t.loc["x", "q"]) and np.isnan(t.loc["y", "p"]) and t.loc["all"].tolist() == [0.5, 1.0]
+    assert (
+        np.isnan(t.loc["x", "q"])
+        and np.isnan(t.loc["y", "p"])
+        and t.loc["all"].tolist() == [0.5, 1.0]
+    )
 
 
 def test_the_stones_turn_around():
@@ -42,7 +61,10 @@ def test_the_stones_turn_around():
     t, a = rates(df, "g", "k", "hit"), adjusted(df, "g", "k", "hit")
     assert (t["A"] > t["B"]).tolist() == [True, True, False]
     # 357 of 700 had small stones.
-    assert a["A"] == pytest.approx(357 / 700 * 81 / 87 + 343 / 700 * 192 / 263) and a["A"] > a["B"]
+    assert (
+        a["A"] == pytest.approx(357 / 700 * 81 / 87 + 343 / 700 * 192 / 263)
+        and a["A"] > a["B"]
+    )
 
 
 def test_with_the_same_mixture_nothing_changes():
@@ -53,9 +75,18 @@ def test_with_the_same_mixture_nothing_changes():
 
 def test_the_adjusted_rate_uses_the_shares_of_everybody():
     # Groups of 2, 4 and 10 rows.
-    df = cases(("a", "p", 1, 1), ("a", "q", 0, 1), ("b", "p", 1, 2), ("b", "q", 2, 2), ("c", "p", 0, 9), ("c", "q", 1, 1))
+    df = cases(
+        ("a", "p", 1, 1),
+        ("a", "q", 0, 1),
+        ("b", "p", 1, 2),
+        ("b", "q", 2, 2),
+        ("c", "p", 0, 9),
+        ("c", "q", 1, 1),
+    )
     a = adjusted(df, "g", "k", "hit")
-    assert a.index.tolist() == ["p", "q"] and a.tolist() == pytest.approx([(2 + 4 * 0.5) / 16, (4 + 10) / 16])
+    assert a.index.tolist() == ["p", "q"] and a.tolist() == pytest.approx(
+        [(2 + 4 * 0.5) / 16, (4 + 10) / 16]
+    )
 
 
 def test_the_table_is_not_changed():

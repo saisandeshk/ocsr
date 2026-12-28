@@ -22,7 +22,9 @@ def test_the_gradient_has_one_slope_for_each_input():
 
 
 def test_an_input_that_plays_no_part_has_the_slope_zero():
-    assert np.allclose(gradient(lambda x: x[1] ** 3, np.array([7.0, 2.0, 9.0])), [0, 12, 0])
+    assert np.allclose(
+        gradient(lambda x: x[1] ** 3, np.array([7.0, 2.0, 9.0])), [0, 12, 0]
+    )
 
 
 def test_all_other_inputs_are_held():

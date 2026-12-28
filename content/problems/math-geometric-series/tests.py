@@ -41,7 +41,14 @@ def test_without_any_loss_there_is_no_highest_level():
 
 def test_the_first_day_that_is_enough():
     # What is missing halves each day: 1/2, 1/4, 1/8, ...
-    assert [days_until(0.5, s) for s in (0.4, 0.5, 0.51, 0.75, 0.76, 0.99)] == [1, 1, 2, 2, 3, 7]
+    assert [days_until(0.5, s) for s in (0.4, 0.5, 0.51, 0.75, 0.76, 0.99)] == [
+        1,
+        1,
+        2,
+        2,
+        3,
+        7,
+    ]
 
 
 def test_a_share_that_is_met_exactly_needs_no_further_day():
@@ -54,7 +61,9 @@ def test_the_day_before_was_not_enough():
     for kept in (0.05, 0.6, 0.93, 0.999):
         for share in (0.1, 0.5, 0.95, 0.9999):
             day = days_until(kept, share)
-            assert 1 - kept**day >= share - 1e-8 and (day == 1 or 1 - kept ** (day - 1) < share), (kept, share)
+            assert 1 - kept**day >= share - 1e-8 and (
+                day == 1 or 1 - kept ** (day - 1) < share
+            ), (kept, share)
 
 
 def test_if_nothing_is_kept_the_first_day_is_enough():

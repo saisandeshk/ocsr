@@ -17,7 +17,9 @@ def test_the_end_that_arange_includes():
 
 
 def test_an_end_between_two_values():
-    assert np.allclose(grid(0, 1, 0.3), [0, 0.3, 0.6, 0.9]) and np.allclose(grid(0, 1, 0.6), [0, 0.6])
+    assert np.allclose(grid(0, 1, 0.3), [0, 0.3, 0.6, 0.9]) and np.allclose(
+        grid(0, 1, 0.6), [0, 0.6]
+    )
 
 
 def test_the_length_is_always_right():
@@ -34,7 +36,9 @@ def test_what_counts_as_the_end():
 
 
 def test_values_that_go_down():
-    assert np.allclose(grid(1, 0, -0.25), [1, 0.75, 0.5, 0.25]) and np.allclose(grid(0.3, 0, -0.1), [0.3, 0.2, 0.1])
+    assert np.allclose(grid(1, 0, -0.25), [1, 0.75, 0.5, 0.25]) and np.allclose(
+        grid(0.3, 0, -0.1), [0.3, 0.2, 0.1]
+    )
 
 
 def test_the_wrong_direction_is_empty():

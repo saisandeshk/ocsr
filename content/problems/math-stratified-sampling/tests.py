@@ -39,13 +39,20 @@ def test_the_seed_decides_which_rows():
 def test_the_draw_follows_the_rules():
     labels = np.array(["b", "a", "b", "a", "a", "b", "b", "a", "a", "a"])
     rng = np.random.default_rng(3)
-    want = [*rng.choice([1, 3, 4, 7, 8, 9], size=3, replace=False), *rng.choice([0, 2, 5, 6], size=2, replace=False)]
+    want = [
+        *rng.choice([1, 3, 4, 7, 8, 9], size=3, replace=False),
+        *rng.choice([0, 2, 5, 6], size=2, replace=False),
+    ]
     assert stratified_split(labels, 0.5, seed=3)[1].tolist() == sorted(want)
 
 
 def test_all_rows_are_drawn_sooner_or_later():
     labels = np.array([0] * 6 + [1] * 4)
-    seen = {row for seed in range(60) for row in stratified_split(labels, 0.25, seed)[1].tolist()}
+    seen = {
+        row
+        for seed in range(60)
+        for row in stratified_split(labels, 0.25, seed)[1].tolist()
+    }
     assert seen == set(range(10))
 
 

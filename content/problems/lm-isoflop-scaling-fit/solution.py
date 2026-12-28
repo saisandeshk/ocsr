@@ -2,7 +2,10 @@ import numpy as np
 
 
 def valley(N: np.ndarray, loss: np.ndarray) -> float:
-    """The size at the bottom of the best parabola through the losses, over ln(N). N, loss: (K,)."""
+    """The size at the bottom of the best parabola through the losses, over ln(N).
+
+    N, loss: (K,).
+    """
     bend, slope, _ = np.polyfit(np.log(N), loss, 2)
     if bend <= 0:
         raise ValueError("the losses do not form a bowl")

@@ -4,7 +4,8 @@ import numpy as np
 
 
 def careful_loss(margins: np.ndarray, eps: float) -> float:
-    """The mean loss of pairs with these margins, (N,), if each vote is wrong with the probability eps."""
+    """The mean loss of pairs with these margins, (N,),
+    if each vote is wrong with the probability eps."""
     ...
 
 

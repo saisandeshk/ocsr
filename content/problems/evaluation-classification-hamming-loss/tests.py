@@ -33,7 +33,9 @@ def test_random_tables_agree_with_sets():
     sets = [(set(np.flatnonzero(y)), set(np.flatnonzero(p))) for y, p in zip(Y, P)]
     assert hamming_loss(Y, P) == pytest.approx(sum(len(a ^ b) for a, b in sets) / 280)
     assert exact_match(Y, P) == pytest.approx(sum(a == b for a, b in sets) / 40)
-    assert jaccard(Y, P) == pytest.approx(sum(len(a & b) / len(a | b) if a | b else 1 for a, b in sets) / 40)
+    assert jaccard(Y, P) == pytest.approx(
+        sum(len(a & b) / len(a | b) if a | b else 1 for a, b in sets) / 40
+    )
 
 
 def test_an_empty_row_that_is_right():
@@ -47,7 +49,10 @@ def test_silence_looks_good_to_one_of_them():
     Y = np.zeros((50, 200), dtype=bool)
     Y[:, 11] = True
     silent = np.zeros_like(Y)
-    assert hamming_loss(Y, silent) == pytest.approx(0.005) and exact_match(Y, silent) == jaccard(Y, silent) == 0
+    assert (
+        hamming_loss(Y, silent) == pytest.approx(0.005)
+        and exact_match(Y, silent) == jaccard(Y, silent) == 0
+    )
 
 
 def test_tags_that_nobody_needs_change_only_the_hamming_loss():
@@ -56,12 +61,18 @@ def test_tags_that_nobody_needs_change_only_the_hamming_loss():
     more = np.zeros((30, 45), dtype=bool)
     Y2, P2 = np.hstack([Y, more]), np.hstack([P, more])
     assert hamming_loss(Y2, P2) == pytest.approx(hamming_loss(Y, P) / 10)
-    assert jaccard(Y2, P2) == pytest.approx(jaccard(Y, P)) and exact_match(Y2, P2) == exact_match(Y, P)
+    assert jaccard(Y2, P2) == pytest.approx(jaccard(Y, P)) and exact_match(
+        Y2, P2
+    ) == exact_match(Y, P)
 
 
 def test_the_mean_goes_over_the_rows():
-    # One row with four of four tags, one with none of one. Counted together it would be 4 of 6.
-    Y, P = np.array([[T, T, T, T], [T, F, F, F]]), np.array([[T, T, T, T], [F, T, F, F]])
+    # One row with four of four tags, one with none of one.
+    # Counted together it would be 4 of 6.
+    Y, P = (
+        np.array([[T, T, T, T], [T, F, F, F]]),
+        np.array([[T, T, T, T], [F, T, F, F]]),
+    )
     assert jaccard(Y, P) == 0.5
 
 
@@ -72,4 +83,6 @@ def test_it_agrees_with_scikit_learn():
     Y[:, 0] = True  # no empty rows
     assert hamming_loss(Y, P) == pytest.approx(metrics.hamming_loss(Y, P))
     assert exact_match(Y, P) == pytest.approx(metrics.accuracy_score(Y, P))
-    assert jaccard(Y, P) == pytest.approx(metrics.jaccard_score(Y, P, average="samples"))
+    assert jaccard(Y, P) == pytest.approx(
+        metrics.jaccard_score(Y, P, average="samples")
+    )

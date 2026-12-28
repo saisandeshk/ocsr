@@ -9,5 +9,8 @@ def count_solutions(first: Line, second: Line) -> float:
 
 
 def meet(first: Line, second: Line) -> tuple[Fraction, Fraction]:
-    """The one point (x, y) on both lines. A ValueError if there is none, or more than one."""
+    """The one point (x, y) on both lines.
+
+    A ValueError if there is none, or more than one.
+    """
     ...

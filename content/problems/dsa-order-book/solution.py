@@ -2,21 +2,28 @@ import heapq
 
 
 class OrderBook:
-    """Matches buyers and sellers: the best price first, and at the same price whoever came first."""
+    """Matches buyers and sellers: the best price first,
+    and at the same price whoever came first."""
 
     def __init__(self):
         self.left: dict[int, int] = {}
         self.lines: dict[str, list[tuple[int, int]]] = {"buy": [], "sell": []}
         self.count = 0
 
-    def add(self, side: str, price: int, amount: int) -> tuple[int, list[tuple[int, int, int]]]:
-        """Match an order against the waiting ones, and let the rest wait. Its number, and its trades."""
+    def add(
+        self, side: str, price: int, amount: int
+    ) -> tuple[int, list[tuple[int, int, int]]]:
+        """Match an order against the waiting ones, and let the rest wait.
+
+        Its number, and its trades.
+        """
         self.count += 1
         sign = -1 if side == "buy" else 1
         other, trades = "sell" if side == "buy" else "buy", []
         while amount and (top := self._top(other)):
             key, number = top
-            # Keys are negative prices for bids, so in both cases the smallest key is the best price.
+            # Keys are negative prices for bids, so in both cases the smallest key
+            # is the best price.
             if abs(key) * sign < price * sign:
                 break
             taken = min(amount, self.left[number])

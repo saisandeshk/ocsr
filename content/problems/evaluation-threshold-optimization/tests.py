@@ -29,7 +29,10 @@ def test_a_score_exactly_on_the_line_counts():
 
 
 def test_scores_that_are_all_low():
-    labels, scores = np.array([0] * 8 + [1] * 2), np.array([0.01, 0.02, 0.03, 0.04, 0.05, 0.06, 0.07, 0.2, 0.15, 0.3])
+    labels, scores = (
+        np.array([0] * 8 + [1] * 2),
+        np.array([0.01, 0.02, 0.03, 0.04, 0.05, 0.06, 0.07, 0.2, 0.15, 0.3]),
+    )
     threshold, value = optimize_threshold(labels, scores)
     assert threshold == 0.15 and np.isclose(value, 0.8)
 
@@ -37,7 +40,10 @@ def test_scores_that_are_all_low():
 def test_another_measure_gives_another_line():
     labels, scores = np.array([0, 0, 0, 1]), np.array([0.1, 0.3, 0.6, 0.4])
     assert optimize_threshold(labels, scores)[0] == 0.4
-    assert optimize_threshold(labels, scores, lambda y, p: float(p.sum() == 1)) == (0.6, 1.0)
+    assert optimize_threshold(labels, scores, lambda y, p: float(p.sum() == 1)) == (
+        0.6,
+        1.0,
+    )
 
 
 def test_a_measure_that_is_always_negative():
@@ -50,7 +56,9 @@ def test_a_measure_that_is_always_negative():
 
 
 def test_of_equal_values_the_lowest_line():
-    assert optimize_threshold(np.array([0, 1]), np.array([0.2, 0.6]), lambda y, p: 7.0) == (0.2, 7.0)
+    assert optimize_threshold(
+        np.array([0, 1]), np.array([0.2, 0.6]), lambda y, p: 7.0
+    ) == (0.2, 7.0)
 
 
 def test_the_result_is_two_floats_and_nothing_is_changed():

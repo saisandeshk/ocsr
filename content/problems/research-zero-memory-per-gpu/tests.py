@@ -13,7 +13,12 @@ def test_without_zero_every_gpu_holds_16_bytes_for_each_weight():
 
 def test_each_stage_spreads_one_thing_more():
     # On 2 GPUs, 12, then 14, then 16 of the 16 bytes are halved.
-    assert [zero_memory_per_gpu(100, 2, stage) for stage in range(4)] == [1600, 1000, 900, 800]
+    assert [zero_memory_per_gpu(100, 2, stage) for stage in range(4)] == [
+        1600,
+        1000,
+        900,
+        800,
+    ]
 
 
 def test_on_one_gpu_all_stages_are_the_same():
@@ -21,10 +26,19 @@ def test_on_one_gpu_all_stages_are_the_same():
 
 
 def test_the_table_of_the_paper_for_a_trillion_weights():
-    # Rajbhandari and others, "ZeRO", table 1, in GB for each GPU, without the digits after the point.
-    table = {4: (7000, 5500, 4000), 16: (4750, 2875, 1000), 64: (4187, 2218, 250), 1024: (4011, 2013, 15)}
+    # Rajbhandari and others, "ZeRO", table 1, in GB for each GPU,
+    # without the digits after the point.
+    table = {
+        4: (7000, 5500, 4000),
+        16: (4750, 2875, 1000),
+        64: (4187, 2218, 250),
+        1024: (4011, 2013, 15),
+    }
     for N, row in table.items():
-        assert tuple(int(zero_memory_per_gpu(1e12, N, stage) / 1e9) for stage in (1, 2, 3)) == row
+        assert (
+            tuple(int(zero_memory_per_gpu(1e12, N, stage) / 1e9) for stage in (1, 2, 3))
+            == row
+        )
 
 
 def test_the_lowest_stage_and_not_the_smallest_memory():

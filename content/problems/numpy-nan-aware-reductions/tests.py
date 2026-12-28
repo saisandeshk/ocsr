@@ -35,19 +35,26 @@ def test_pieces_of_any_size_give_the_same_as_everything_at_once():
         for piece in np.split(X, cuts):
             total = summary(piece) if total is None else merge(total, summary(piece))
         assert close(total, summary(X))
-        assert total[1] == pytest.approx(np.nanmean(X, axis=0)) and spread(total) == pytest.approx(np.nanstd(X, axis=0))
+        assert total[1] == pytest.approx(np.nanmean(X, axis=0)) and spread(
+            total
+        ) == pytest.approx(np.nanstd(X, axis=0))
 
 
 def test_the_order_does_not_matter():
     rng = np.random.default_rng(2)
     a, b, c = (summary(rng.normal(size=(n, 2))) for n in (5, 30, 2))
-    assert close(merge(merge(a, b), c), merge(a, merge(b, c))) and close(merge(a, b), merge(b, a))
+    assert close(merge(merge(a, b), c), merge(a, merge(b, c))) and close(
+        merge(a, b), merge(b, a)
+    )
 
 
 def test_columns_without_values():
     with warnings.catch_warnings():
         warnings.simplefilter("error")
-        a, b = summary(np.array([[nan, 1.0], [nan, 5.0]])), summary(np.array([[nan, nan]]))
+        a, b = (
+            summary(np.array([[nan, 1.0], [nan, 5.0]])),
+            summary(np.array([[nan, nan]])),
+        )
         both = merge(a, b)
         assert [x.tolist() for x in both] == [[0, 2], [0, 3], [0, 8]]
         got = spread(both)
@@ -69,4 +76,6 @@ def test_nothing_that_is_passed_in_changes():
     before = [x.copy() for x in (*a, *b)]
     merge(a, b)
     spread(a)
-    assert all(np.array_equal(x, y) for x, y in zip(before, (*a, *b), strict=True)) and np.isnan(X[0, 1])
+    assert all(
+        np.array_equal(x, y) for x, y in zip(before, (*a, *b), strict=True)
+    ) and np.isnan(X[0, 1])

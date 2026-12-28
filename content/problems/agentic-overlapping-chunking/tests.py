@@ -7,15 +7,27 @@ chunk_tokens, join_hits = _module.chunk_tokens, _module.join_hits
 
 
 def test_chunks_that_share_one_token():
-    assert chunk_tokens(list(range(10)), 4, 1) == [[0, 1, 2, 3], [3, 4, 5, 6], [6, 7, 8, 9]]
+    assert chunk_tokens(list(range(10)), 4, 1) == [
+        [0, 1, 2, 3],
+        [3, 4, 5, 6],
+        [6, 7, 8, 9],
+    ]
 
 
 def test_a_last_chunk_that_is_shorter():
-    assert chunk_tokens(list(range(9)), 5, 2) == [[0, 1, 2, 3, 4], [3, 4, 5, 6, 7], [6, 7, 8]]
+    assert chunk_tokens(list(range(9)), 5, 2) == [
+        [0, 1, 2, 3, 4],
+        [3, 4, 5, 6, 7],
+        [6, 7, 8],
+    ]
 
 
 def test_without_an_overlap_it_is_a_plain_cut():
-    assert chunk_tokens(list("abcdefg"), 3, 0) == [["a", "b", "c"], ["d", "e", "f"], ["g"]]
+    assert chunk_tokens(list("abcdefg"), 3, 0) == [
+        ["a", "b", "c"],
+        ["d", "e", "f"],
+        ["g"],
+    ]
     assert chunk_tokens(list("abcdef"), 3, 0) == [["a", "b", "c"], ["d", "e", "f"]]
 
 
@@ -51,11 +63,17 @@ def test_neighbors_are_joined():
 
 
 def test_chunks_that_are_far_apart_stay_apart():
-    assert join_hits(list(range(20)), [4, 0], 5, 2) == [[0, 1, 2, 3, 4], [12, 13, 14, 15, 16]]
+    assert join_hits(list(range(20)), [4, 0], 5, 2) == [
+        [0, 1, 2, 3, 4],
+        [12, 13, 14, 15, 16],
+    ]
 
 
 def test_chunks_that_touch_are_joined():
-    assert join_hits(list(range(12)), [0, 1, 3], 3, 0) == [[0, 1, 2, 3, 4, 5], [9, 10, 11]]
+    assert join_hits(list(range(12)), [0, 1, 3], 3, 0) == [
+        [0, 1, 2, 3, 4, 5],
+        [9, 10, 11],
+    ]
 
 
 def test_a_large_overlap_reaches_over_a_missing_chunk():

@@ -3,7 +3,11 @@ import numpy as np
 from _load import load_solution
 
 mod = load_solution(__file__)
-dice_coefficient, dice_loss, dice_loss_grad = mod.dice_coefficient, mod.dice_loss, mod.dice_loss_grad
+dice_coefficient, dice_loss, dice_loss_grad = (
+    mod.dice_coefficient,
+    mod.dice_loss,
+    mod.dice_loss_grad,
+)
 
 
 def some_pair(seed, shape):
@@ -20,7 +24,10 @@ def test_three_pictures_by_hand():
 
 def test_an_empty_picture_with_an_empty_prediction_is_right():
     nothing = np.zeros((2, 4, 4))
-    assert np.allclose(dice_coefficient(nothing, nothing), 1) and dice_loss(nothing, nothing) == 0
+    assert (
+        np.allclose(dice_coefficient(nothing, nothing), 1)
+        and dice_loss(nothing, nothing) == 0
+    )
 
 
 def test_eps_stands_above_and_below():
@@ -39,7 +46,9 @@ def test_each_picture_counts_the_same():
 def test_more_background_changes_nothing():
     pred, target = some_pair(0, (3, 5, 6))
     wide = lambda x: np.pad(x, ((0, 0), (20, 20), (20, 20)))
-    assert np.allclose(dice_coefficient(wide(pred), wide(target)), dice_coefficient(pred, target))
+    assert np.allclose(
+        dice_coefficient(wide(pred), wide(target)), dice_coefficient(pred, target)
+    )
 
 
 def test_for_masks_it_follows_from_the_iou():
@@ -57,7 +66,9 @@ def test_the_gradient_agrees_with_small_steps():
         for i in np.ndindex(shape):
             h = np.zeros(shape)
             h[i] = 1e-5
-            want = (dice_loss(pred + h, target, eps) - dice_loss(pred - h, target, eps)) / 2e-5
+            want = (
+                dice_loss(pred + h, target, eps) - dice_loss(pred - h, target, eps)
+            ) / 2e-5
             assert np.isclose(grad[i], want, atol=1e-7)
 
 

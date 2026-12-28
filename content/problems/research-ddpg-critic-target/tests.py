@@ -12,23 +12,32 @@ def value(w, x, a):
 
 
 def test_the_goals_by_hand():
-    # At x' = 2 the frozen actor steers by -1: 1 * 4 + 2 * (-2) + 3 * 1 = 3. At x' = -1 by 0.5: 1 - 1 + 0.75.
-    got = goals(np.array([1.0, 0.0]), np.array([2.0, -1.0]), np.array([1.0, 2.0, 3.0]), 0.5, 0.5)
+    # At x' = 2 the frozen actor steers by -1: 1 * 4 + 2 * (-2) + 3 * 1 = 3.
+    # At x' = -1 by 0.5: 1 - 1 + 0.75.
+    got = goals(
+        np.array([1.0, 0.0]), np.array([2.0, -1.0]), np.array([1.0, 2.0, 3.0]), 0.5, 0.5
+    )
     np.testing.assert_allclose(got, [2.5, 0.375])
 
 
 def test_the_slope_of_the_actor_against_small_changes():
     rng, h = np.random.default_rng(0), 1e-5
     w, x, k = rng.normal(size=3), rng.normal(size=9), 0.7
-    want = (value(w, x, -(k + h) * x).mean() - value(w, x, -(k - h) * x).mean()) / (2 * h)
+    want = (value(w, x, -(k + h) * x).mean() - value(w, x, -(k - h) * x).mean()) / (
+        2 * h
+    )
     got = actor_slope(w, k, x)
     assert type(got) is float and got == pytest.approx(want, abs=1e-7)
 
 
 def test_at_the_best_action_the_slope_is_zero():
     # -(a + 3x)^2 is largest at a = -3x.
-    assert actor_slope(np.array([-9.0, -6.0, -1.0]), 3.0, np.array([1.0, -2.0, 0.5])) == pytest.approx(0)
-    assert actor_slope(np.array([-9.0, -6.0, -1.0]), 2.0, np.array([1.0, -2.0, 0.5])) > 0
+    assert actor_slope(
+        np.array([-9.0, -6.0, -1.0]), 3.0, np.array([1.0, -2.0, 0.5])
+    ) == pytest.approx(0)
+    assert (
+        actor_slope(np.array([-9.0, -6.0, -1.0]), 2.0, np.array([1.0, -2.0, 0.5])) > 0
+    )
 
 
 def test_one_whole_step_in_the_right_order():
@@ -37,7 +46,14 @@ def test_one_whole_step_in_the_right_order():
     w, k, wo, ko = rng.normal(size=3), 0.3, rng.normal(size=3), 0.9
     got = ddpg_step(w, k, wo, ko, (x, a, r, y), 0.1, 0.2, 0.9, 0.25)
     goal = [r[i] + 0.9 * value(wo, y[i], -ko * y[i]) for i in range(6)]
-    slope = sum((value(w, x[i], a[i]) - goal[i]) * np.array([x[i] ** 2, x[i] * a[i], a[i] ** 2]) for i in range(6)) / 6
+    slope = (
+        sum(
+            (value(w, x[i], a[i]) - goal[i])
+            * np.array([x[i] ** 2, x[i] * a[i], a[i] ** 2])
+            for i in range(6)
+        )
+        / 6
+    )
     new = w - 0.1 * slope
     k_new = k + 0.2 * np.mean([(new[1] * v + 2 * new[2] * -k * v) * -v for v in x])
     np.testing.assert_allclose(got[0], new)
@@ -56,7 +72,8 @@ def test_nothing_passed_in_is_changed():
 
 
 def test_it_finds_the_best_rule_of_another_world():
-    # x' = x + a, the reward -(x^2 + a^2), gamma 0.8. The equation for the best rule, solved by going round.
+    # x' = x + a, the reward -(x^2 + a^2), gamma 0.8.
+    # The equation for the best rule, solved by going round.
     P = 1.0
     for _ in range(200):
         P = 1 + 0.8 * P - (0.8 * P) ** 2 / (1 + 0.8 * P)

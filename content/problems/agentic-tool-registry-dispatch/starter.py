@@ -9,11 +9,15 @@ class Toolbox:
         ...
 
     def add(self, fn: Callable) -> Callable:
-        """Takes a function under its own name, and returns it. ValueError if the name is taken."""
+        """Takes a function under its own name, and returns it.
+
+        ValueError if the name is taken.
+        """
         ...
 
     def describe(self) -> list[str]:
-        """For each tool its name, its signature and the first line of its docstring, sorted by name."""
+        """For each tool its name, its signature and the first line of its docstring,
+        sorted by name."""
         ...
 
     def call(self, name: str, arguments: dict) -> dict:

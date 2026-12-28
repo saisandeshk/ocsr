@@ -26,7 +26,9 @@ def test_outside_of_the_picture_is_nothing():
     full = np.ones((5, 6), int)
     want = np.zeros((5, 6), int)
     want[1:-1, 1:-1] = 1
-    assert np.array_equal(erode(full, 3), want) and np.array_equal(dilate(full, 3), full)
+    assert np.array_equal(erode(full, 3), want) and np.array_equal(
+        dilate(full, 3), full
+    )
 
 
 def test_both_agree_with_a_loop_over_all_pixels():
@@ -34,7 +36,10 @@ def test_both_agree_with_a_loop_over_all_pixels():
     padded = np.pad(mask, 2)
     for i, j in np.ndindex(mask.shape):
         window = padded[i : i + 5, j : j + 5]
-        assert erode(mask, 5)[i, j] == window.all() and dilate(mask, 5)[i, j] == window.any()
+        assert (
+            erode(mask, 5)[i, j] == window.all()
+            and dilate(mask, 5)[i, j] == window.any()
+        )
 
 
 def test_the_opening_is_the_union_of_all_squares_that_fit():
@@ -56,7 +61,9 @@ def test_a_hole_is_filled_and_the_size_stays():
 
 def test_the_closing_removes_nothing_at_the_border():
     full = np.ones((4, 5), int)
-    assert np.array_equal(closing(full, 3), full) and np.array_equal(closing(full, 5), full)
+    assert np.array_equal(closing(full, 3), full) and np.array_equal(
+        closing(full, 5), full
+    )
     corner = np.zeros((6, 6), int)
     corner[0, 0] = 1
     assert np.array_equal(closing(corner, 3), corner)

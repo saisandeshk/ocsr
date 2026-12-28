@@ -4,14 +4,19 @@ import numpy as np
 
 
 def prune(w: np.ndarray, mask: np.ndarray, share: float) -> np.ndarray:
-    """A new mask, (P,), in which this share of the weights that are left is gone: the smallest of w, (P,)."""
+    """A new mask, (P,), in which this share of the weights that are left is gone:
+    the smallest of w, (P,)."""
     ...
 
 
 def find_ticket(
-    start: np.ndarray, train: Callable[[np.ndarray, np.ndarray], np.ndarray], rounds: int, share: float
+    start: np.ndarray,
+    train: Callable[[np.ndarray, np.ndarray], np.ndarray],
+    rounds: int,
+    share: float,
 ) -> np.ndarray:
-    """The mask, (P,), of the weights that are left after some rounds of training from the start and pruning."""
+    """The mask, (P,), of the weights that are left after some rounds of training
+    from the start and pruning."""
     ...
 
 
@@ -27,7 +32,9 @@ def _loss_and_slope(w: np.ndarray) -> tuple[float, np.ndarray]:
     hidden = np.maximum(_X @ A, 0)
     rest = hidden @ b - _y
     back = _X.T @ ((rest[:, None] * b) * (hidden > 0))
-    return rest @ rest / len(_y), np.concatenate([back.ravel(), hidden.T @ rest]) * 2 / len(_y)
+    return rest @ rest / len(_y), np.concatenate(
+        [back.ravel(), hidden.T @ rest]
+    ) * 2 / len(_y)
 
 
 def new_start(seed: int) -> np.ndarray:
@@ -43,7 +50,8 @@ def loss(w: np.ndarray) -> float:
 
 
 def train(w: np.ndarray, mask: np.ndarray) -> np.ndarray:
-    """400 steps of Adam from the weights w, in which the weights without a 1 in the mask stay 0."""
+    """400 steps of Adam from the weights w, in which the weights without a 1
+    in the mask stay 0."""
     w = w * mask
     m, v = np.zeros_like(w), np.zeros_like(w)
     for t in range(1, 401):

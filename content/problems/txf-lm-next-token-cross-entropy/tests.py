@@ -3,7 +3,10 @@ import numpy as np
 from _load import load_solution
 
 _module = load_solution(__file__)
-token_losses, next_token_cross_entropy_loss = _module.token_losses, _module.next_token_cross_entropy_loss
+token_losses, next_token_cross_entropy_loss = (
+    _module.token_losses,
+    _module.next_token_cross_entropy_loss,
+)
 
 
 def test_two_words_by_hand():
@@ -28,7 +31,9 @@ def test_the_mean_is_a_plain_number():
     rng = np.random.default_rng(1)
     logits, ids = rng.normal(size=(3, 4, 6)), rng.integers(0, 6, size=(3, 4))
     got = next_token_cross_entropy_loss(logits, ids)
-    assert isinstance(got, float) and np.isclose(got, token_losses(logits, ids).sum() / 9)
+    assert isinstance(got, float) and np.isclose(
+        got, token_losses(logits, ids).sum() / 9
+    )
 
 
 def test_a_model_that_knows_the_next_word():
@@ -48,14 +53,22 @@ def test_the_last_scores_and_the_first_word_do_not_count():
 
 
 def test_no_opinion_costs_the_logarithm_of_the_vocabulary():
-    assert np.isclose(next_token_cross_entropy_loss(np.zeros((1, 9, 50257)), np.zeros((1, 9), int)), np.log(50257))
+    assert np.isclose(
+        next_token_cross_entropy_loss(np.zeros((1, 9, 50257)), np.zeros((1, 9), int)),
+        np.log(50257),
+    )
 
 
 def test_huge_scores_stay_finite():
-    # The last row that counts is far below the others: two equal words, and one that is out of the question.
-    logits = np.array([[4000.0, 0, -4000], [4000, 0, -4000], [-4000, -4000, -9000], [0, 0, 0]])
+    # The last row that counts is far below the others: two equal words,
+    # and one that is out of the question.
+    logits = np.array(
+        [[4000.0, 0, -4000], [4000, 0, -4000], [-4000, -4000, -9000], [0, 0, 0]]
+    )
     with np.errstate(over="raise", invalid="raise", divide="raise"):
-        assert np.allclose(token_losses(logits, np.array([0, 0, 2, 1])), [0, 8000, np.log(2)])
+        assert np.allclose(
+            token_losses(logits, np.array([0, 0, 2, 1])), [0, 8000, np.log(2)]
+        )
 
 
 def test_more_axes_and_unchanged_arguments():
@@ -63,5 +76,7 @@ def test_more_axes_and_unchanged_arguments():
     logits, ids = rng.normal(size=(2, 3, 4, 5)), rng.integers(0, 5, size=(2, 3, 4))
     copies = logits.copy(), ids.copy()
     got = token_losses(logits, ids)
-    assert got.shape == (2, 3, 3) and np.allclose(got[1, 2], token_losses(logits[1, 2], ids[1, 2]))
+    assert got.shape == (2, 3, 3) and np.allclose(
+        got[1, 2], token_losses(logits[1, 2], ids[1, 2])
+    )
     assert np.array_equal(logits, copies[0]) and np.array_equal(ids, copies[1])

@@ -3,7 +3,11 @@ import numpy as np
 from _load import load_solution
 
 mod = load_solution(__file__)
-nearest_upsample_2x, fpn_merge, pyramid = mod.nearest_upsample_2x, mod.fpn_merge, mod.pyramid
+nearest_upsample_2x, fpn_merge, pyramid = (
+    mod.nearest_upsample_2x,
+    mod.fpn_merge,
+    mod.pyramid,
+)
 
 
 def kernel(D, C, seed):
@@ -18,12 +22,18 @@ def test_every_pixel_becomes_a_square():
 
 def test_one_step_adds_both_sides():
     rng = np.random.default_rng(0)
-    high, low, K = rng.normal(size=(5, 6, 4)), rng.normal(size=(2, 3, 2)), kernel(2, 5, 1)
+    high, low, K = (
+        rng.normal(size=(5, 6, 4)),
+        rng.normal(size=(2, 3, 2)),
+        kernel(2, 5, 1),
+    )
     got = fpn_merge(high, low, K)
     assert got.shape == (2, 6, 4)
     for i in range(6):
         for j in range(4):
-            assert np.allclose(got[:, i, j], K[:, :, 0, 0] @ high[:, i, j] + low[:, i // 2, j // 2])
+            assert np.allclose(
+                got[:, i, j], K[:, :, 0, 0] @ high[:, i, j] + low[:, i // 2, j // 2]
+            )
 
 
 def test_the_smallest_stage_is_only_convolved():
@@ -44,7 +54,11 @@ def test_the_results_come_in_the_order_of_the_stages():
 
 def test_the_smallest_stage_reaches_the_largest():
     rng = np.random.default_rng(5)
-    stages = [rng.normal(size=(1, 8, 8)), rng.normal(size=(1, 4, 4)), rng.normal(size=(1, 2, 2))]
+    stages = [
+        rng.normal(size=(1, 8, 8)),
+        rng.normal(size=(1, 4, 4)),
+        rng.normal(size=(1, 2, 2)),
+    ]
     kernels = [np.ones((1, 1, 1, 1))] * 3
     before = pyramid(stages, kernels)[0]
     stages[2] = stages[2] + np.array([[[0, 0], [5, 0]]])

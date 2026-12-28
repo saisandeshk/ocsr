@@ -5,7 +5,11 @@ import numpy as np
 from _load import load_solution
 
 mod = load_solution(__file__)
-disagreement, q_statistic, majority_right = mod.disagreement, mod.q_statistic, mod.majority_right
+disagreement, q_statistic, majority_right = (
+    mod.disagreement,
+    mod.q_statistic,
+    mod.majority_right,
+)
 
 
 import numpy as np
@@ -30,9 +34,14 @@ def test_all_pairs_agree_with_loops():
     for i in range(5):
         for j in range(5):
             pairs = list(zip(correct[i].tolist(), correct[j].tolist()))
-            n11, n00, n10, n01 = (pairs.count(p) for p in ((True, True), (False, False), (True, False), (False, True)))
+            n11, n00, n10, n01 = (
+                pairs.count(p)
+                for p in ((True, True), (False, False), (True, False), (False, True))
+            )
             assert d[i, j] == pytest.approx((n10 + n01) / 60)
-            assert q[i, j] == pytest.approx((n11 * n00 - n10 * n01) / (n11 * n00 + n10 * n01))
+            assert q[i, j] == pytest.approx(
+                (n11 * n00 - n10 * n01) / (n11 * n00 + n10 * n01)
+            )
 
 
 def test_opposite_models_have_minus_one():
@@ -68,7 +77,9 @@ def test_the_same_quality_gives_good_and_bad_teams():
 def test_large_counts_do_not_overflow():
     correct = np.random.default_rng(1).random((2, 100_000)) < 0.5
     small = correct.astype(np.int8)
-    assert abs(q_statistic(correct)[0, 1]) < 0.05 and np.allclose(q_statistic(small == 1), q_statistic(correct))
+    assert abs(q_statistic(correct)[0, 1]) < 0.05 and np.allclose(
+        q_statistic(small == 1), q_statistic(correct)
+    )
 
 
 def test_the_table_stays_as_it_is():

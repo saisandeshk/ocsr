@@ -4,5 +4,6 @@ def chunk_tokens(tokens: list, size: int, overlap: int) -> list[list]:
 
 
 def join_hits(tokens: list, hits: list[int], size: int, overlap: int) -> list[list]:
-    """The passages covered by the chunks with these numbers, in the order of the text."""
+    """The passages covered by the chunks with these numbers,
+    in the order of the text."""
     ...

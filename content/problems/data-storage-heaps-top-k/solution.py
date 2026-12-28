@@ -2,7 +2,10 @@ from collections.abc import Iterable
 
 
 def sift_down(h: list, i: int) -> int:
-    """Let the value at place i sink until none of its children is smaller. The number of swaps."""
+    """Let the value at place i sink until none of its children is smaller.
+
+    The number of swaps.
+    """
     swaps = 0
     while (child := 2 * i + 1) < len(h):
         if child + 1 < len(h) and h[child + 1] < h[child]:
@@ -20,7 +23,8 @@ def heapify(h: list) -> int:
 
 
 def largest(stream: Iterable, k: int) -> list:
-    """The k largest values of a stream in descending order, with never more than k of them kept."""
+    """The k largest values of a stream in descending order,
+    with never more than k of them kept."""
     h: list = []
     for value in stream:
         if len(h) < k:

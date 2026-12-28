@@ -2,7 +2,8 @@ import numpy as np
 
 
 def eigen_pairs(A: np.ndarray) -> list[tuple[float, np.ndarray]]:
-    """The two eigenvalues of A, (2, 2), the larger one first, each with its vector of length 1, (2,)."""
+    """The two eigenvalues of A, (2, 2), the larger one first,
+    each with its vector of length 1, (2,)."""
     ...
 
 

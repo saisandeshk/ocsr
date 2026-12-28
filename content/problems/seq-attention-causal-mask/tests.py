@@ -3,7 +3,10 @@ import numpy as np
 from _load import load_solution
 
 _module = load_solution(__file__)
-build_causal_mask, causal_attention = _module.build_causal_mask, _module.causal_attention
+build_causal_mask, causal_attention = (
+    _module.build_causal_mask,
+    _module.causal_attention,
+)
 
 
 def test_three_positions_by_hand():

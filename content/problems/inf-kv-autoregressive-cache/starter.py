@@ -17,12 +17,20 @@ class KVCache:
         ...
 
     def append(self, k: np.ndarray, v: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-        """Stores k (n, d_k) and v (n, d_v). Returns views of all keys and all values so far."""
+        """Stores k (n, d_k) and v (n, d_v).
+
+        Returns views of all keys and all values so far.
+        """
         ...
 
 
 def autoregressive_decode_with_cache(
-    X_prompt: np.ndarray, W_Q: np.ndarray, W_K: np.ndarray, W_V: np.ndarray, new_tokens: list[np.ndarray]
+    X_prompt: np.ndarray,
+    W_Q: np.ndarray,
+    W_K: np.ndarray,
+    W_V: np.ndarray,
+    new_tokens: list[np.ndarray],
 ) -> dict:
-    """The prompt (T, d) at once, then one word (d,) after the other, each computed only once."""
+    """The prompt (T, d) at once, then one word (d,) after the other,
+    each computed only once."""
     ...

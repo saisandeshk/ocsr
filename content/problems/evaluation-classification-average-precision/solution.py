@@ -13,6 +13,8 @@ def average_precision(y_true: np.ndarray, scores: np.ndarray) -> float:
         raise ValueError("There is not a single positive example.")
     order = np.argsort(-scores)
     found, falling = np.cumsum(y_true[order] == 1), scores[order]
-    last = np.append(np.flatnonzero(np.diff(falling)), len(falling) - 1)  # of each run of equal scores
+    last = np.append(
+        np.flatnonzero(np.diff(falling)), len(falling) - 1
+    )  # of each run of equal scores
     precision = found[last] / (last + 1)
     return float(np.sum(precision * np.diff(found[last], prepend=0)) / found[-1])

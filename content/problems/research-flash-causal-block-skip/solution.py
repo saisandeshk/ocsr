@@ -4,9 +4,13 @@ def _spans(n: int, block: int) -> list[tuple[int, int]]:
 
 
 def tile_map(n: int, block_q: int, block_k: int) -> list[str]:
-    """A string for each row of tiles: "#" needs no mask, "+" is hidden in part, "." can be left out."""
+    """A string for each row of tiles: "#" needs no mask, "+" is hidden in part,
+    "." can be left out."""
     return [
-        "".join("." if left > bottom else "#" if right <= top else "+" for left, right in _spans(n, block_k))
+        "".join(
+            "." if left > bottom else "#" if right <= top else "+"
+            for left, right in _spans(n, block_k)
+        )
         for top, bottom in _spans(n, block_q)
     ]
 

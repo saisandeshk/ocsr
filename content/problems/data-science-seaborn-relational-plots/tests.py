@@ -29,12 +29,16 @@ def test_the_mean_is_over_the_runs():
 def test_the_spread_divides_by_one_less():
     # The squares add up to 20, and 20 / 3 is the variance.
     mean, low, high = band(RUNS, "spread")
-    assert (high - mean)[0] == pytest.approx(np.sqrt(20 / 3)) and (mean - low)[0] == pytest.approx(np.sqrt(20 / 3))
+    assert (high - mean)[0] == pytest.approx(np.sqrt(20 / 3)) and (mean - low)[
+        0
+    ] == pytest.approx(np.sqrt(20 / 3))
 
 
 def test_the_uncertainty_of_the_mean():
     mean, low, high = band(RUNS, "mean")
-    assert (high - mean)[0] == pytest.approx(2 * np.sqrt(20 / 3) / 2) and (mean - low) == pytest.approx(high - mean)
+    assert (high - mean)[0] == pytest.approx(2 * np.sqrt(20 / 3) / 2) and (
+        mean - low
+    ) == pytest.approx(high - mean)
 
 
 def test_more_runs_make_only_one_of_them_narrower():
@@ -54,7 +58,11 @@ def test_the_line_and_the_band_are_drawn(ax):
     x = np.array([2.0, 5.0])
     draw_band(ax, x, RUNS, "spread")
     mean, low, high = band(RUNS, "spread")
-    assert len(ax.lines) == 1 and ax.lines[0].get_ydata().tolist() == mean.tolist() and ax.lines[0].get_xdata().tolist() == [2, 5]
+    assert (
+        len(ax.lines) == 1
+        and ax.lines[0].get_ydata().tolist() == mean.tolist()
+        and ax.lines[0].get_xdata().tolist() == [2, 5]
+    )
     corners = ax.collections[0].get_paths()[0].vertices
     for point in [*zip(x, low), *zip(x, high)]:
         assert np.isclose(corners, point).all(axis=1).any()
@@ -65,5 +73,7 @@ def test_the_legend_says_what_the_band_is(ax):
     assert [t.get_text() for t in ax.get_legend().get_texts()] == ["runs: mean ± 1 std"]
     ax.clear()
     draw_band(ax, np.arange(2), RUNS, "mean")
-    assert [t.get_text() for t in ax.get_legend().get_texts()] == ["mean ± 2 std errors"]
+    assert [t.get_text() for t in ax.get_legend().get_texts()] == [
+        "mean ± 2 std errors"
+    ]
     assert ax.collections[0].get_alpha() == 0.25

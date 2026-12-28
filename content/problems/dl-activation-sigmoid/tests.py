@@ -22,7 +22,10 @@ def test_the_slope_from_the_output():
 def test_a_batch_keeps_its_shape():
     x = np.zeros((2, 3, 4))
     assert np.allclose(sigmoid_forward(x), np.full((2, 3, 4), 0.5))
-    assert np.allclose(sigmoid_backward(np.ones((2, 3, 4)), np.full((2, 3, 4), 0.5)), np.full((2, 3, 4), 0.25))
+    assert np.allclose(
+        sigmoid_backward(np.ones((2, 3, 4)), np.full((2, 3, 4), 0.5)),
+        np.full((2, 3, 4), 0.25),
+    )
 
 
 def test_the_gradient_is_the_measured_slope():
@@ -30,7 +33,11 @@ def test_the_gradient_is_the_measured_slope():
     grad_output = np.random.default_rng(1).normal(size=(4, 5))
     h = 1e-5
     slope = (sigmoid_forward(x + h) - sigmoid_forward(x - h)) / (2 * h)
-    assert np.allclose(sigmoid_backward(grad_output, sigmoid_forward(x)), grad_output * slope, atol=1e-9)
+    assert np.allclose(
+        sigmoid_backward(grad_output, sigmoid_forward(x)),
+        grad_output * slope,
+        atol=1e-9,
+    )
 
 
 @pytest.mark.parametrize("dtype", [np.float32, np.float64])

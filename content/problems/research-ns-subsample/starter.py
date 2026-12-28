@@ -2,11 +2,16 @@ import numpy as np
 
 
 def keep_probability(counts: np.ndarray, t: float) -> np.ndarray:
-    """The probability of each word to stay in the text, (V,). t: the share up to which every word stays."""
+    """The probability of each word to stay in the text, (V,).
+
+    t: the share up to which every word stays.
+    """
     ...
 
 
-def thin_out(token_ids: np.ndarray, keep: np.ndarray, rng: np.random.Generator) -> np.ndarray:
+def thin_out(
+    token_ids: np.ndarray, keep: np.ndarray, rng: np.random.Generator
+) -> np.ndarray:
     """What is left of a text if each token stays with the probability of its word."""
     ...
 

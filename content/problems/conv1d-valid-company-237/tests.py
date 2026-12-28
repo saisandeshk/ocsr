@@ -9,7 +9,13 @@ conv1d, find = _module.conv1d, _module.find
 def loops(x, w, stride):
     (C, T), (F, _, K) = x.shape, w.shape
     starts = range(0, T - K + 1, stride)
-    return [[sum(w[f, c, k] * x[c, s + k] for c in range(C) for k in range(K)) for s in starts] for f in range(F)]
+    return [
+        [
+            sum(w[f, c, k] * x[c, s + k] for c in range(C) for k in range(K))
+            for s in starts
+        ]
+        for f in range(F)
+    ]
 
 
 def test_differences_of_neighbors():
@@ -24,10 +30,18 @@ def test_the_filter_is_not_turned_around():
 
 def test_channels_and_filters_agree_with_loops():
     rng = np.random.default_rng(0)
-    for C, T, F, K, stride in ((1, 9, 1, 3, 1), (3, 10, 2, 4, 1), (2, 11, 5, 3, 2), (4, 12, 3, 5, 3), (2, 6, 1, 6, 4)):
+    for C, T, F, K, stride in (
+        (1, 9, 1, 3, 1),
+        (3, 10, 2, 4, 1),
+        (2, 11, 5, 3, 2),
+        (4, 12, 3, 5, 3),
+        (2, 6, 1, 6, 4),
+    ):
         x, w = rng.normal(size=(C, T)), rng.normal(size=(F, C, K))
         got = conv1d(x, w, stride)
-        assert got.shape == (F, (T - K) // stride + 1) and np.allclose(got, loops(x, w, stride))
+        assert got.shape == (F, (T - K) // stride + 1) and np.allclose(
+            got, loops(x, w, stride)
+        )
 
 
 def test_the_channels_are_added_up():
@@ -49,7 +63,8 @@ def test_a_shape_is_found_without_noise():
 
 
 def test_a_high_signal_is_no_match():
-    # A plateau of 100 is much louder than the shape. A filter whose weights add up to 0 does not hear it.
+    # A plateau of 100 is much louder than the shape.
+    # A filter whose weights add up to 0 does not hear it.
     shape = np.array([4.0, 6.0, 4.0, 2.0])
     x = np.full((1, 60), 100.0)
     x[0, 30:34] += 3 * (shape - shape.mean())

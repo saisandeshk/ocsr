@@ -13,7 +13,11 @@ def after(total, block_size, names):
 
 def test_a_new_block_only_when_the_last_one_is_full():
     blocks, gone = after(4, 3, "aaa")
-    assert blocks.tables == {"a": [0]} and blocks.lengths == {"a": 3} and blocks.free == {1, 2, 3}
+    assert (
+        blocks.tables == {"a": [0]}
+        and blocks.lengths == {"a": 3}
+        and blocks.free == {1, 2, 3}
+    )
     blocks.append("a")
     assert blocks.tables == {"a": [0, 1]} and blocks.lengths == {"a": 4} and not gone
 
@@ -42,12 +46,20 @@ def test_the_newest_has_to_leave():
 def test_the_newest_leaves_even_if_it_asks_itself():
     blocks, gone = after(3, 1, "abbb")
     assert gone == ["b"]
-    assert blocks.tables == {"a": [0]} and blocks.lengths == {"a": 1} and blocks.free == {1, 2}
+    assert (
+        blocks.tables == {"a": [0]}
+        and blocks.lengths == {"a": 1}
+        and blocks.free == {1, 2}
+    )
 
 
 def test_who_finds_no_room_at_all_sends_nobody_away():
     blocks, gone = after(2, 1, "abc")
-    assert gone == ["c"] and blocks.tables == {"a": [0], "b": [1]} and blocks.lengths == {"a": 1, "b": 1}
+    assert (
+        gone == ["c"]
+        and blocks.tables == {"a": [0], "b": [1]}
+        and blocks.lengths == {"a": 1, "b": 1}
+    )
 
 
 def test_who_comes_back_begins_anew_and_is_the_newest():
@@ -60,7 +72,12 @@ def test_who_comes_back_begins_anew_and_is_the_newest():
 
 def test_the_oldest_alone_can_be_too_large():
     blocks, gone = after(2, 2, "aaaaa")
-    assert gone == ["a"] and not blocks.tables and not blocks.lengths and blocks.free == {0, 1}
+    assert (
+        gone == ["a"]
+        and not blocks.tables
+        and not blocks.lengths
+        and blocks.free == {0, 1}
+    )
 
 
 def test_no_block_is_ever_lost_or_given_twice():
@@ -79,4 +96,6 @@ def test_no_block_is_ever_lost_or_given_twice():
         assert list(blocks.tables) == list(blocks.lengths) == came
         used = [b for table in blocks.tables.values() for b in table]
         assert sorted([*used, *blocks.free]) == list(range(12))
-        assert all(len(t) == -(-blocks.lengths[n] // 3) for n, t in blocks.tables.items())
+        assert all(
+            len(t) == -(-blocks.lengths[n] // 3) for n, t in blocks.tables.items()
+        )

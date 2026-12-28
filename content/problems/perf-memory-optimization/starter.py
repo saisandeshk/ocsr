@@ -1,5 +1,6 @@
 def plan(tensors: list[tuple[str, int, int, int]]) -> tuple[dict[str, int], int]:
-    """A first byte for each tensor (name, size, first line, last line), and how large the block has to be."""
+    """A first byte for each tensor (name, size, first line, last line),
+    and how large the block has to be."""
     ...
 
 

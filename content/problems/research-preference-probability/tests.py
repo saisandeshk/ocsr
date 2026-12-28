@@ -3,7 +3,10 @@ import numpy as np
 from _load import load_solution
 
 _module = load_solution(__file__)
-preference_probability, fit_ratings = _module.preference_probability, _module.fit_ratings
+preference_probability, fit_ratings = (
+    _module.preference_probability,
+    _module.fit_ratings,
+)
 
 
 def _expected_wins(r, games):
@@ -28,13 +31,18 @@ def test_very_large_differences():
     with np.errstate(over="raise", invalid="raise"):
         assert preference_probability(5000.0, 0.0) == 1
         assert preference_probability(0.0, 5000.0) == 0
-        # Far below, the probability is e ** difference, and 1 minus something would lose it.
-        assert np.isclose(preference_probability(0.0, 50.0), np.exp(-50), rtol=1e-9, atol=0)
+        # Far below, the probability is e ** difference,
+        # and 1 minus something would lose it.
+        assert np.isclose(
+            preference_probability(0.0, 50.0), np.exp(-50), rtol=1e-9, atol=0
+        )
 
 
 def test_two_players_by_hand():
     # 6 games of 8, so the odds are 3 and the difference is log 3.
-    assert np.allclose(fit_ratings(np.array([[0, 6], [2, 0]])), [np.log(3) / 2, -np.log(3) / 2])
+    assert np.allclose(
+        fit_ratings(np.array([[0, 6], [2, 0]])), [np.log(3) / 2, -np.log(3) / 2]
+    )
 
 
 def test_a_chain_of_players_who_have_not_all_met():
@@ -43,7 +51,8 @@ def test_a_chain_of_players_who_have_not_all_met():
 
 
 def test_the_true_ratings_come_back():
-    # If everybody wins exactly as often as expected, the ratings behind it are the best ones.
+    # If everybody wins exactly as often as expected,
+    # the ratings behind it are the best ones.
     r = np.array([1.2, 0.3, -0.1, -0.5, -0.9])
     wins = _expected_wins(r, _random_games(5, seed=0))
     assert np.allclose(fit_ratings(wins), r - r.mean(), atol=1e-6)
@@ -55,11 +64,14 @@ def test_everybody_has_won_as_often_as_expected():
     wins = wins + np.tril(games - wins.T, k=-1)
     r = fit_ratings(wins)
     assert r.shape == (6,) and abs(r.mean()) < 1e-9
-    assert np.allclose(_expected_wins(r, games).sum(axis=1), wins.sum(axis=1), atol=1e-5)
+    assert np.allclose(
+        _expected_wins(r, games).sum(axis=1), wins.sum(axis=1), atol=1e-5
+    )
 
 
 def test_weak_opponents_do_not_make_a_player_strong():
-    # Player 2 has won 42 of 61 games, more than anybody else. But 40 of them were against the weak player 3.
+    # Player 2 has won 42 of 61 games, more than anybody else.
+    # But 40 of them were against the weak player 3.
     wins = np.array([[0, 5, 4, 0], [5, 0, 5, 0], [1, 1, 0, 40], [0, 0, 10, 0]])
     share = wins.sum(axis=1) / (wins + wins.T).sum(axis=1)
     r = fit_ratings(wins)

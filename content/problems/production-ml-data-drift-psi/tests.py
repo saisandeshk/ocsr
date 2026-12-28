@@ -14,7 +14,8 @@ def test_the_same_values_have_not_moved():
 
 
 def test_two_bins_by_hand():
-    # The edge is 2.5. Two and two values on one side; three and one on the other, each with half a row more.
+    # The edge is 2.5. Two and two values on one side; three and one on the other,
+    # each with half a row more.
     got = psi(np.array([1.0, 2.0, 3.0, 4.0]), np.array([0.0, -5.0, 1.0, 99.0]), bins=2)
     q = np.array([3.5, 1.5]) / 5
     assert math.isclose(got, float(np.sum((q - 0.5) * np.log(q / 0.5))))
@@ -46,7 +47,9 @@ def test_the_number_of_bins_can_be_chosen():
 
 def test_the_limit_shrinks_with_the_size_of_the_window():
     x = np.random.default_rng(3).normal(size=4000)
-    small, large = (chance_limit(x, rows, np.random.default_rng(0)) for rows in (40, 2000))
+    small, large = (
+        chance_limit(x, rows, np.random.default_rng(0)) for rows in (40, 2000)
+    )
     assert small > 10 * large and 0.2 < small < 1
 
 
@@ -62,4 +65,6 @@ def test_the_limit_is_the_95_percent_quantile_of_the_draws():
     x = np.random.default_rng(5).normal(size=300)
     rng = np.random.default_rng(6)
     want = np.quantile([psi(x, rng.choice(x, 30), 4) for _ in range(50)], 0.95)
-    assert math.isclose(chance_limit(x, 30, np.random.default_rng(6), runs=50, bins=4), want)
+    assert math.isclose(
+        chance_limit(x, 30, np.random.default_rng(6), runs=50, bins=4), want
+    )

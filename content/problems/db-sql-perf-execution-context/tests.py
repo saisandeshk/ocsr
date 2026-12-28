@@ -7,17 +7,23 @@ def test_two_references_have_no_index(sql):
 
 
 def test_an_index_that_begins_with_the_column_helps(sql):
-    good = sql.with_data("CREATE INDEX a ON orders (customer); CREATE INDEX b ON lines (product, amount);")
+    good = sql.with_data(
+        "CREATE INDEX a ON orders (customer); CREATE INDEX b ON lines (product, amount);"
+    )
     assert good.rows == []
 
 
 def test_an_index_in_which_it_comes_second_does_not(sql):
-    other = sql.with_data("CREATE INDEX a ON lines (amount, product); CREATE INDEX b ON orders (day, id, customer);")
+    other = sql.with_data(
+        "CREATE INDEX a ON lines (amount, product); CREATE INDEX b ON orders (day, id, customer);"
+    )
     assert other.rows == [("lines", "product"), ("orders", "customer")]
 
 
 def test_without_its_index_a_reference_turns_up(sql):
-    assert ("payments", "purchase") in sql.with_data("DROP INDEX payments_by_purchase;").rows
+    assert ("payments", "purchase") in sql.with_data(
+        "DROP INDEX payments_by_purchase;"
+    ).rows
 
 
 def test_tables_that_are_new_are_found_as_well(sql):
@@ -25,7 +31,12 @@ def test_tables_that_are_new_are_found_as_well(sql):
              product INTEGER REFERENCES products (id), about TEXT);
              CREATE INDEX reviews_by_text ON reviews (about);"""
     rows = sql.with_data(new).rows
-    assert rows == [("lines", "product"), ("orders", "customer"), ("reviews", "product"), ("reviews", "writer")]
+    assert rows == [
+        ("lines", "product"),
+        ("orders", "customer"),
+        ("reviews", "product"),
+        ("reviews", "writer"),
+    ]
 
 
 def test_an_index_of_another_table_is_no_help(sql):

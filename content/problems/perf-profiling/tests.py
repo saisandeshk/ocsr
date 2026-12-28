@@ -44,7 +44,10 @@ def test_only_direct_calls_are_taken_away():
 
 def test_two_calls_one_after_the_other():
     # The second call of b begins when the first one ends.
-    assert profile([("a", 0, 9), ("b", 1, 4), ("b", 4, 6)]) == {"a": (1, 9, 4), "b": (2, 5, 5)}
+    assert profile([("a", 0, 9), ("b", 1, 4), ("b", 4, 6)]) == {
+        "a": (1, 9, 4),
+        "b": (2, 5, 5),
+    }
 
 
 def test_a_function_that_calls_itself_counts_once_in_total():
@@ -73,7 +76,9 @@ def test_random_calls_agree_with_a_look_at_every_moment():
 
 def test_what_a_faster_function_brings():
     seen = {"a": (1, 100, 20), "b": (4, 80, 80)}
-    assert math.isclose(gain(seen, "b", 4), 100 / 40) and math.isclose(gain(seen, "a", 1e12), 1.25)
+    assert math.isclose(gain(seen, "b", 4), 100 / 40) and math.isclose(
+        gain(seen, "a", 1e12), 1.25
+    )
     assert gain(seen, "a", 1) == 1
 
 

@@ -16,7 +16,8 @@ def lora_forward(
 ) -> tuple[np.ndarray, tuple]:
     """A frozen linear layer with a side path through rank numbers.
 
-    x: (N, in). base_weight: (out, in). base_bias: (out,). lora_A: (rank, in). lora_B: (out, rank).
+    x: (N, in). base_weight: (out, in). base_bias: (out,). lora_A: (rank, in).
+    lora_B: (out, rank).
     Returns the output (N, out) and what lora_backward needs.
     """
     z = x @ lora_A.T

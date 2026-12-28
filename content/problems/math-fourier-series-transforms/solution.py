@@ -9,7 +9,10 @@ def strength(signal: np.ndarray, turns: int) -> float:
 
 
 def notes(signal: np.ndarray, rate: float, count: int) -> list[float]:
-    """The frequencies of the strongest waves, in turns per second, from low to high. signal: (N,)."""
+    """The frequencies of the strongest waves, in turns per second, from low to high.
+
+    signal: (N,).
+    """
     N = len(signal)
     strengths = [strength(signal, k) for k in range(1, (N + 1) // 2)]
     strongest = np.argsort(strengths)[-count:] + 1

@@ -11,7 +11,9 @@ def some(K, D, seed=0):
 
 def test_two_vectors_in_the_plane():
     # Of (2, 1), the shadow on the first axis is (2, 0).
-    assert np.allclose(gram_schmidt(np.array([[5.0, 0.0], [2.0, 1.0]])), [[1, 0], [0, 1]])
+    assert np.allclose(
+        gram_schmidt(np.array([[5.0, 0.0], [2.0, 1.0]])), [[1, 0], [0, 1]]
+    )
 
 
 def test_a_single_vector_gets_length_one():

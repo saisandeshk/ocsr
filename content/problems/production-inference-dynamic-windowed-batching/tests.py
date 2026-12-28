@@ -28,7 +28,8 @@ def test_a_request_that_comes_exactly_at_the_start_belongs_to_it():
 
 
 def test_while_the_gpu_is_busy_more_requests_join():
-    # The second batch may start at 3, but the GPU is busy until 11. By then, two more have come.
+    # The second batch may start at 3, but the GPU is busy until 11.
+    # By then, two more have come.
     assert serve([0, 2, 5, 11, 12], 4, 1, ten) == [(1, 11, 1), (11, 21, 3), (21, 31, 1)]
 
 
@@ -48,13 +49,21 @@ def test_random_loads_against_a_clock():
     rng = random.Random(0)
     for _ in range(200):
         arrivals = sorted(rng.randint(0, 40) for _ in range(rng.randint(1, 12)))
-        max_batch, max_wait, base = rng.randint(1, 5), rng.randint(0, 8), rng.randint(1, 9)
+        max_batch, max_wait, base = (
+            rng.randint(1, 5),
+            rng.randint(0, 8),
+            rng.randint(1, 9),
+        )
         want, queue, coming, busy = [], [], list(arrivals), 0
         now = 0
         while queue or coming:
             while coming and coming[0] <= now:
                 queue.append(coming.pop(0))
-            if queue and now >= busy and (len(queue) >= max_batch or now - queue[0] >= max_wait):
+            if (
+                queue
+                and now >= busy
+                and (len(queue) >= max_batch or now - queue[0] >= max_wait)
+            ):
                 size = min(len(queue), max_batch)
                 queue, busy = queue[size:], now + base + size
                 want.append((now, busy, size))

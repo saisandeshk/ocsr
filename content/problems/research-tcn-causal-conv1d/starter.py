@@ -2,7 +2,8 @@ import numpy as np
 
 
 def causal_conv(x: np.ndarray, w: np.ndarray, dilation: int = 1) -> np.ndarray:
-    """out[t] = sum over j of w[j] * x[t - dilation * j], with zeros before the beginning. x: (N, T). w: (K,)."""
+    """out[t] = sum over j of w[j] * x[t - dilation * j],
+    with zeros before the beginning. x: (N, T). w: (K,)."""
     ...
 
 

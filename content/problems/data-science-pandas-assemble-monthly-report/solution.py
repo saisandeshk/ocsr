@@ -3,7 +3,8 @@ import pandas as pd
 
 
 def monthly(orders: pd.DataFrame, until: str) -> pd.DataFrame:
-    """Orders, revenue and growth for every month, also for those in which nothing was sold."""
+    """Orders, revenue and growth for every month,
+    also for those in which nothing was sold."""
     month = pd.to_datetime(orders["date"]).dt.to_period("M")
     months = pd.period_range(month.min(), until, freq="M")
     amounts = orders["amount"].groupby(month)

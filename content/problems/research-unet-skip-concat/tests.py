@@ -20,10 +20,15 @@ def test_an_odd_rest_goes_away_at_the_end():
 
 
 def test_the_bridge_comes_first():
-    below, bridge = np.array([[[1.0, 2.0]], [[3.0, 4.0]]]), np.arange(24.0).reshape(1, 4, 6) + 100
+    below, bridge = (
+        np.array([[[1.0, 2.0]], [[3.0, 4.0]]]),
+        np.arange(24.0).reshape(1, 4, 6) + 100,
+    )
     out = up_step(below, bridge)
     assert out.shape == (3, 2, 4) and np.array_equal(out[0], bridge[0, 1:3, 1:5])
-    assert np.array_equal(out[1], [[1, 1, 2, 2]] * 2) and np.array_equal(out[2], [[3, 3, 4, 4]] * 2)
+    assert np.array_equal(out[1], [[1, 1, 2, 2]] * 2) and np.array_equal(
+        out[2], [[3, 3, 4, 4]] * 2
+    )
 
 
 def test_every_pixel_becomes_a_square():

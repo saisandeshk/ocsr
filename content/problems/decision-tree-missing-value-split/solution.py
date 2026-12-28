@@ -5,11 +5,16 @@ from _load import load_solution
 information_gain = load_solution("decision-trees-information-gain").information_gain
 
 
-def split_with_gaps(x: np.ndarray, labels: np.ndarray) -> tuple[float, bool, float] | None:
-    """The question "at most the threshold?" that gains most, as (threshold, gaps_left, gain), or None. Both (N,)."""
+def split_with_gaps(
+    x: np.ndarray, labels: np.ndarray
+) -> tuple[float, bool, float] | None:
+    """The question "at most the threshold?" that gains most,
+    as (threshold, gaps_left, gain), or None. Both (N,)."""
     gaps = np.isnan(x)
     values = np.unique(x[~gaps])
-    questions = [(t, side) for t in (values[:-1] + values[1:]) / 2 for side in (True, False)]
+    questions = [
+        (t, side) for t in (values[:-1] + values[1:]) / 2 for side in (True, False)
+    ]
     if gaps.any():
         questions.append((np.inf, False))
     best, most = None, 0.0

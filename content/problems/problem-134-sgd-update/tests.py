@@ -20,7 +20,11 @@ def test_a_row_that_occurs_three_times():
 def test_agrees_with_one_word_at_a_time():
     rng = np.random.default_rng(0)
     for shape in ((30,), (4, 5), (2, 3, 4), (3, 3)):
-        W, ids, grads = rng.normal(size=(6, 3)), rng.integers(0, 6, size=shape), rng.normal(size=(*shape, 3))
+        W, ids, grads = (
+            rng.normal(size=(6, 3)),
+            rng.integers(0, 6, size=shape),
+            rng.normal(size=(*shape, 3)),
+        )
         want = W.copy()
         for place in np.ndindex(shape):
             want[ids[place]] -= 0.3 * grads[place]
@@ -30,7 +34,11 @@ def test_agrees_with_one_word_at_a_time():
 
 def test_agrees_with_the_matrix_form():
     rng = np.random.default_rng(1)
-    W, ids, G = rng.normal(size=(4, 2)), np.array([3, 0, 3, 3, 1]), rng.normal(size=(5, 2))
+    W, ids, G = (
+        rng.normal(size=(4, 2)),
+        np.array([3, 0, 3, 3, 1]),
+        rng.normal(size=(5, 2)),
+    )
     want = W - 0.1 * np.eye(4)[ids].T @ G
     update(W, ids, G, 0.1)
     assert np.allclose(W, want)
@@ -55,4 +63,8 @@ def test_a_large_table_and_many_steps():
 def test_only_the_table_is_changed():
     W, ids, grads = np.zeros((2, 1)), np.array([1, 1]), np.array([[1.0], [2.0]])
     update(W, ids, grads, 0.1)
-    assert ids.tolist() == [1, 1] and grads.tolist() == [[1], [2]] and np.allclose(W, [[0], [-0.3]])
+    assert (
+        ids.tolist() == [1, 1]
+        and grads.tolist() == [[1], [2]]
+        and np.allclose(W, [[0], [-0.3]])
+    )

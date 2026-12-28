@@ -6,7 +6,10 @@ match_anchors = load_solution(__file__).match_anchors
 
 
 def bars(*widths):
-    """Boxes that begin at 0 and have the height 1. The IoU of two of them is the smaller width by the larger one."""
+    """Boxes that begin at 0 and have the height 1.
+
+    The IoU of two of them is the smaller width by the larger one.
+    """
     return np.array([[0.0, 0.0, w, 1.0] for w in widths])
 
 
@@ -18,7 +21,12 @@ def test_three_rules_for_one_object():
 
 def test_exactly_on_the_thresholds():
     # 0.75 is enough to learn. 0.25 is not below 0.25, so it is left out.
-    assert match_anchors(bars(100, 75, 25, 24), bars(100), 0.75, 0.25).tolist() == [0, 0, -2, -1]
+    assert match_anchors(bars(100, 75, 25, 24), bars(100), 0.75, 0.25).tolist() == [
+        0,
+        0,
+        -2,
+        -1,
+    ]
 
 
 def test_an_anchor_learns_the_object_that_it_overlaps_most():
@@ -44,13 +52,18 @@ def test_an_object_that_nobody_touches_claims_none():
 
 
 def test_equal_overlaps_go_to_the_lower_index():
-    # Both objects are the same, and so are the first two anchors. Object 1 claims anchor 0 after object 0.
+    # Both objects are the same, and so are the first two anchors.
+    # Object 1 claims anchor 0 after object 0.
     got = match_anchors(bars(10, 10, 9), bars(10, 10), 0.7, 0.3)
     assert got.tolist() == [1, 0, 0]
 
 
 def test_without_objects_all_is_background():
-    assert match_anchors(bars(1, 2, 3), np.zeros((0, 4)), 0.7, 0.3).tolist() == [-1, -1, -1]
+    assert match_anchors(bars(1, 2, 3), np.zeros((0, 4)), 0.7, 0.3).tolist() == [
+        -1,
+        -1,
+        -1,
+    ]
 
 
 def test_many_anchors_as_with_loops():
@@ -58,11 +71,17 @@ def test_many_anchors_as_with_loops():
 
     def boxes(n):
         corner = rng.uniform(0, 40, size=(n, 2))
-        return np.concatenate([corner, corner + rng.uniform(8, 25, size=(n, 2))], axis=1)
+        return np.concatenate(
+            [corner, corner + rng.uniform(8, 25, size=(n, 2))], axis=1
+        )
 
     def iou(p, q):
         w, h = (max(min(p[k + 2], q[k + 2]) - max(p[k], q[k]), 0) for k in (0, 1))
-        return w * h / ((p[2] - p[0]) * (p[3] - p[1]) + (q[2] - q[0]) * (q[3] - q[1]) - w * h)
+        return (
+            w
+            * h
+            / ((p[2] - p[0]) * (p[3] - p[1]) + (q[2] - q[0]) * (q[3] - q[1]) - w * h)
+        )
 
     anchors, gt = boxes(80), boxes(6)
     before = anchors.copy(), gt.copy()

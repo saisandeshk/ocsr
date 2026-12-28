@@ -12,15 +12,26 @@ def exploration(step: int, start: float, end: float, decay_steps: int) -> float:
     ...
 
 
-def targets(r: np.ndarray, done: np.ndarray, q_next: np.ndarray, gamma: float) -> np.ndarray:
-    """The goals (B,) from the rewards (B,), done (B,) and the values at the next states (B, K)."""
+def targets(
+    r: np.ndarray, done: np.ndarray, q_next: np.ndarray, gamma: float
+) -> np.ndarray:
+    """The goals (B,) from the rewards (B,), done (B,) and the values at the next
+    states (B, K)."""
     ...
 
 
 def dqn_step(
-    net: list[np.ndarray], frozen: list[np.ndarray], batch: tuple[np.ndarray, ...], lr: float, gamma: float, clip: float
+    net: list[np.ndarray],
+    frozen: list[np.ndarray],
+    batch: tuple[np.ndarray, ...],
+    lr: float,
+    gamma: float,
+    clip: float,
 ) -> float:
-    """One step on the Huber loss of a batch (x, a, r, x_next, done), in place. Returns the loss from before."""
+    """One step on the Huber loss of a batch (x, a, r, x_next, done), in place.
+
+    Returns the loss from before.
+    """
     ...
 
 
@@ -28,7 +39,8 @@ def dqn_step(
 
 
 def picture(state: tuple[int, int, int]) -> np.ndarray:
-    """The 30 pixels of a state (column of the ball, row of the ball, column of the paddle)."""
+    """The 30 pixels of a state (column of the ball, row of the ball,
+    column of the paddle)."""
     pixels = np.zeros((6, 5))
     pixels[state[1], state[0]] = pixels[5, state[2]] = 1
     return pixels.ravel()
@@ -36,20 +48,35 @@ def picture(state: tuple[int, int, int]) -> np.ndarray:
 
 def show(state: tuple[int, int, int]) -> str:
     """The picture as text."""
-    return "\n".join("".join(".#"[int(p)] for p in row) for row in picture(state).reshape(6, 5))
+    return "\n".join(
+        "".join(".#"[int(p)] for p in row) for row in picture(state).reshape(6, 5)
+    )
 
 
-def move(state: tuple[int, int, int], a: int) -> tuple[tuple[int, int, int], float, bool]:
-    """The ball falls by one row, the paddle goes left (0), stays (1) or goes right (2)."""
+def move(
+    state: tuple[int, int, int], a: int
+) -> tuple[tuple[int, int, int], float, bool]:
+    """The ball falls by one row, the paddle goes left (0),
+    stays (1) or goes right (2)."""
     ball, row, paddle = state
     paddle, row = min(4, max(0, paddle + a - 1)), row + 1
-    return (ball, row, paddle), 0.0 if row < 5 else 1.0 if ball == paddle else -1.0, row == 5
+    return (
+        (ball, row, paddle),
+        0.0 if row < 5 else 1.0 if ball == paddle else -1.0,
+        row == 5,
+    )
 
 
 def train(steps: int, rng: np.random.Generator) -> tuple[list[np.ndarray], list[float]]:
     """Plays and learns. Returns the network and the result of each game."""
     net, results = init(30, 32, 3, rng), []
-    store = (np.zeros((steps, 30)), np.zeros(steps, int), np.zeros(steps), np.zeros((steps, 30)), np.zeros(steps))
+    store = (
+        np.zeros((steps, 30)),
+        np.zeros(steps, int),
+        np.zeros(steps),
+        np.zeros((steps, 30)),
+        np.zeros(steps),
+    )
     state = (int(rng.integers(5)), 0, 2)
     for n in range(steps):
         if n % 200 == 0:
@@ -72,11 +99,14 @@ def train(steps: int, rng: np.random.Generator) -> tuple[list[np.ndarray], list[
 
 
 def caught(net: list[np.ndarray]) -> int:
-    """How many of the five balls, one for each column, the player catches without chance."""
+    """How many of the five balls, one for each column,
+    the player catches without chance."""
     won = 0
     for ball in range(5):
         state, done = (ball, 0, 2), False
         while not done:
-            state, r, done = move(state, int(forward(net, picture(state)[None])[1][0].argmax()))
+            state, r, done = move(
+                state, int(forward(net, picture(state)[None])[1][0].argmax())
+            )
         won += r > 0
     return won

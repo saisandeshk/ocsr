@@ -30,7 +30,11 @@ def test_each_window_agrees_with_a_search():
     for i in range(3):
         for j in range(4):
             window = x[3 * i : 3 * i + 3, 3 * j : 3 * j + 3]
-            assert pooled[i, j] == window.max() == window[switches[i, j] // 3, switches[i, j] % 3]
+            assert (
+                pooled[i, j]
+                == window.max()
+                == window[switches[i, j] // 3, switches[i, j] % 3]
+            )
 
 
 def test_the_values_go_back_to_their_places():
@@ -38,7 +42,9 @@ def test_the_values_go_back_to_their_places():
     back = unpool(*max_pool(x, 2), 2)
     assert back.shape == x.shape and np.count_nonzero(back) == 12
     assert np.all((back == x) | (back == 0))
-    assert np.array_equal(max_pool(np.abs(x), 2)[0], max_pool(unpool(*max_pool(np.abs(x), 2), 2), 2)[0])
+    assert np.array_equal(
+        max_pool(np.abs(x), 2)[0], max_pool(unpool(*max_pool(np.abs(x), 2), 2), 2)[0]
+    )
 
 
 def test_other_values_can_be_put_there():
@@ -55,7 +61,9 @@ def test_it_is_the_gradient_of_max_pooling():
     for i, j in np.ndindex(4, 4):
         step = np.zeros((4, 4))
         step[i, j] = 1e-6
-        change = ((max_pool(x + step, 2)[0] - max_pool(x - step, 2)[0]) * g).sum() / 2e-6
+        change = (
+            (max_pool(x + step, 2)[0] - max_pool(x - step, 2)[0]) * g
+        ).sum() / 2e-6
         assert np.isclose(back[i, j], change, atol=1e-6)
 
 

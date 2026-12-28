@@ -22,7 +22,9 @@ def test_a_stretch_along_both_axes():
 
 def test_a_turn_keeps_every_area():
     for angle in (0.3, 2.0, 5.5):
-        turn = np.array([[np.cos(angle), -np.sin(angle)], [np.sin(angle), np.cos(angle)]])
+        turn = np.array(
+            [[np.cos(angle), -np.sin(angle)], [np.sin(angle), np.cos(angle)]]
+        )
         assert np.isclose(area_factor(turn), 1)
 
 

@@ -11,7 +11,12 @@ selective_step, selective_scan = _module.selective_step, _module.selective_scan
 
 def _random(T=7, N=3, seed=0):
     rng = np.random.default_rng(seed)
-    return [rng.normal(size=T), rng.normal(size=T), -rng.uniform(0.1, 3, size=N), *rng.normal(size=(2, T, N))]
+    return [
+        rng.normal(size=T),
+        rng.normal(size=T),
+        -rng.uniform(0.1, 3, size=N),
+        *rng.normal(size=(2, T, N)),
+    ]
 
 
 def _word_by_word(x, delta_raw, A, B, C):
@@ -28,7 +33,9 @@ def _word_by_word(x, delta_raw, A, B, C):
 
 def test_the_step_by_hand():
     # log(1 + e ** 0) = log 2, and log(1 + e ** log 3) = log 4.
-    assert np.allclose(selective_step(np.array([0.0, np.log(3)])), [np.log(2), np.log(4)])
+    assert np.allclose(
+        selective_step(np.array([0.0, np.log(3)])), [np.log(2), np.log(4)]
+    )
     assert isinstance(selective_step(0.5), float)
 
 
@@ -42,13 +49,26 @@ def test_the_step_at_both_ends():
 
 def test_large_steps_replace_and_tiny_steps_keep():
     ones = np.ones((4, 1))
-    got = selective_scan(np.array([3.0, 9.0, 4.0, 8.0]), np.array([50.0, -50, 50, -50]), np.array([-1.0]), ones, ones)
+    got = selective_scan(
+        np.array([3.0, 9.0, 4.0, 8.0]),
+        np.array([50.0, -50, 50, -50]),
+        np.array([-1.0]),
+        ones,
+        ones,
+    )
     assert np.allclose(got, [3, 3, 4, 4])
 
 
 def test_one_word_by_hand():
-    # The step is log 2. With A = -1 half of the input gets in, with A = -2 it is (1 - 1/4) / 2 = 3/8.
-    got = selective_scan(np.array([8.0]), np.zeros(1), np.array([-1.0, -2.0]), np.ones((1, 2)), np.array([[1.0, 10.0]]))
+    # The step is log 2. With A = -1 half of the input gets in,
+    # with A = -2 it is (1 - 1/4) / 2 = 3/8.
+    got = selective_scan(
+        np.array([8.0]),
+        np.zeros(1),
+        np.array([-1.0, -2.0]),
+        np.ones((1, 2)),
+        np.array([[1.0, 10.0]]),
+    )
     assert np.allclose(got, [4 + 30])
 
 
@@ -71,7 +91,10 @@ def test_no_word_sees_a_later_one():
 
 def test_there_is_no_loop_over_the_words():
     tree = ast.parse(Path(_module.__file__).read_text())
-    assert not any(isinstance(node, (ast.For, ast.While, ast.comprehension)) for node in ast.walk(tree))
+    assert not any(
+        isinstance(node, (ast.For, ast.While, ast.comprehension))
+        for node in ast.walk(tree)
+    )
 
 
 def test_the_arrays_stay_as_they_were():

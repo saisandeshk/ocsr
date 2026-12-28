@@ -1,10 +1,14 @@
 from collections.abc import Hashable, Iterable, Iterator
 
 
-def join(small: Iterable[tuple], large: Iterable[tuple], parts: int, disk: "Disk") -> Iterator[tuple]:
-    """Yields a row of small + a row of large without its key, for all pairs with the same key (the first entry).
+def join(
+    small: Iterable[tuple], large: Iterable[tuple], parts: int, disk: "Disk"
+) -> Iterator[tuple]:
+    """Yields a row of small + a row of large without its key,
+    for all pairs with the same key (the first entry).
 
-    Both tables are split into parts on the disk, and only one part of `small` is in memory at a time.
+    Both tables are split into parts on the disk,
+    and only one part of `small` is in memory at a time.
     """
     ...
 

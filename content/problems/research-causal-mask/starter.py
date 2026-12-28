@@ -2,5 +2,8 @@ import numpy as np
 
 
 def causal_mask(n: int, start: int = 0) -> np.ndarray:
-    """Which keys each query may see, for the queries from position start on. Booleans, (n - start, n)."""
+    """Which keys each query may see, for the queries from position start on.
+
+    Booleans, (n - start, n).
+    """
     ...

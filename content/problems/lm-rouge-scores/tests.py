@@ -11,7 +11,11 @@ def stands_in(words, text):
 
 
 def by_trying_all(a, b):
-    return next(n for n in range(len(a), -1, -1) if any(stands_in(c, b) for c in combinations(a, n)))
+    return next(
+        n
+        for n in range(len(a), -1, -1)
+        if any(stands_in(c, b) for c in combinations(a, n))
+    )
 
 
 def test_gaps_are_allowed_and_the_order_counts():
@@ -22,7 +26,9 @@ def test_gaps_are_allowed_and_the_order_counts():
 def test_the_list_stands_in_both_texts_and_is_the_longest():
     rng = random.Random(0)
     for _ in range(60):
-        a, b = ([rng.choice("abcd") for _ in range(rng.randint(0, 8))] for _ in range(2))
+        a, b = (
+            [rng.choice("abcd") for _ in range(rng.randint(0, 8))] for _ in range(2)
+        )
         words = in_common(a, b)
         assert stands_in(words, a) and stands_in(words, b)
         assert len(words) == by_trying_all(a, b)

@@ -14,7 +14,8 @@ def sequence_log_prob(
     tied: bool,
     output_weight: np.ndarray | None,
 ) -> float:
-    """log p of all words of a text (1, T) but the first, each given the words before it."""
+    """log p of all words of a text (1, T) but the first,
+    each given the words before it."""
     ...
 
 
@@ -28,5 +29,6 @@ def beam_search_decode(
     num_new_tokens: int,
     beam_width: int,
 ) -> np.ndarray:
-    """The best continuation of a text (1, T) that a search with beam_width beams finds, (1, T + num_new_tokens)."""
+    """The best continuation of a text (1, T) that a search with beam_width beams
+    finds, (1, T + num_new_tokens)."""
     ...

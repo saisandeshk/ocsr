@@ -40,7 +40,10 @@ def test_with_recomputing_only_one_block_is_kept_in_full():
 
 
 def test_recomputing_pays_off_more_for_deep_models():
-    gain = lambda layers: most_tokens(1e12, 0, layers, 100, 400, True) / most_tokens(1e12, 0, layers, 100, 400)
+    gain = lambda layers: (
+        most_tokens(1e12, 0, layers, 100, 400, True)
+        / most_tokens(1e12, 0, layers, 100, 400)
+    )
     assert gain(2) < gain(8) < gain(64)
     assert gain(64) > 10
 

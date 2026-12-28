@@ -18,12 +18,21 @@ def test_the_border_between_two_blocks():
 
 
 def test_blocks_of_one_token():
-    assert [block_table_lookup([4, 1, 6], t, 1) for t in range(3)] == [(4, 0), (1, 0), (6, 0)]
+    assert [block_table_lookup([4, 1, 6], t, 1) for t in range(3)] == [
+        (4, 0),
+        (1, 0),
+        (6, 0),
+    ]
 
 
 def test_a_text_that_ends_within_a_block():
     pool = np.arange(24).reshape(4, 3, 2)
-    assert read_sequence(pool, [2, 0], 4).tolist() == [[12, 13], [14, 15], [16, 17], [0, 1]]
+    assert read_sequence(pool, [2, 0], 4).tolist() == [
+        [12, 13],
+        [14, 15],
+        [16, 17],
+        [0, 1],
+    ]
 
 
 def test_reading_agrees_with_looking_up_each_token():
@@ -39,7 +48,11 @@ def test_reading_agrees_with_looking_up_each_token():
 
 
 def test_what_was_written_token_by_token_is_read_in_order():
-    keys, pool, table = np.random.default_rng(1).normal(size=(11, 3)), np.zeros((8, 4, 3)), [6, 1, 3]
+    keys, pool, table = (
+        np.random.default_rng(1).normal(size=(11, 3)),
+        np.zeros((8, 4, 3)),
+        [6, 1, 3],
+    )
     for t, key in enumerate(keys):
         pool[block_table_lookup(table, t, 4)] = key
     assert np.array_equal(read_sequence(pool, table, 11), keys)

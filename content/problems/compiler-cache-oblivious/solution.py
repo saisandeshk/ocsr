@@ -6,7 +6,8 @@ misses = load_solution("mlc-loop-tiling-interchange").misses
 
 
 def halves(rows: int, cols: int) -> Iterator[tuple[int, int]]:
-    """All places (i, j) of a table, in the order that comes from cutting the longer side in two again and again."""
+    """All places (i, j) of a table, in the order that comes from cutting the longer
+    side in two again and again."""
 
     def walk(top: int, left: int, rows: int, cols: int) -> Iterator[tuple[int, int]]:
         if rows == cols == 1:
@@ -41,8 +42,13 @@ def by_tiles(rows: int, cols: int, tile: int) -> Iterator[tuple[int, int]]:
                     yield i, j
 
 
-def transpose_trace(places: Iterable[tuple[int, int]], rows: int, cols: int) -> Iterator[int]:
-    """The addresses for B[j, i] = A[i, j], place by place. B lies behind A, and both row by row."""
+def transpose_trace(
+    places: Iterable[tuple[int, int]], rows: int, cols: int
+) -> Iterator[int]:
+    """The addresses for B[j, i] = A[i, j], place by place.
+
+    B lies behind A, and both row by row.
+    """
     for i, j in places:
         yield i * cols + j
         yield rows * cols + j * rows + i

@@ -24,12 +24,16 @@ Y = (X[:, 0] > 14).astype(int)
 
 def test_a_score_for_each_outer_part():
     for k in (2, 3, 5):
-        got = nested_cross_validation(X, Y, {"at": [14.5]}, k, 2, threshold, right, seed=0)
+        got = nested_cross_validation(
+            X, Y, {"at": [14.5]}, k, 2, threshold, right, seed=0
+        )
         assert len(got) == k and all(score == 1.0 for score in got)
 
 
 def test_the_best_setting_is_found_inside():
-    got = nested_cross_validation(X, Y, {"at": [2.5, 14.5, 25.5]}, 5, 3, threshold, right, seed=1)
+    got = nested_cross_validation(
+        X, Y, {"at": [2.5, 14.5, 25.5]}, 5, 3, threshold, right, seed=1
+    )
     assert got == [1.0] * 5
 
 
@@ -41,7 +45,8 @@ def test_the_outer_test_rows_are_seen_once():
         return np.zeros(len(X_test))
 
     nested_cross_validation(X, Y, {"at": [1, 2]}, 3, 2, watch, right, seed=0)
-    # Two settings in two inner parts, and then the final model: five calls for each outer part.
+    # Two settings in two inner parts, and then the final model:
+    # five calls for each outer part.
     assert len(calls) == 15
     for i in range(0, 15, 5):
         *inner, (train, test) = calls[i : i + 5]
@@ -67,14 +72,22 @@ def test_rows_and_labels_stay_together():
         assert np.array_equal(y_train, X_train[:, 0] % 7)
         return X_test[:, 0] % 7
 
-    assert nested_cross_validation(X, X[:, 0] % 7, {"at": [0]}, 3, 3, look_up, right, seed=2) == [1.0] * 3
+    assert (
+        nested_cross_validation(
+            X, X[:, 0] % 7, {"at": [0]}, 3, 3, look_up, right, seed=2
+        )
+        == [1.0] * 3
+    )
 
 
 def test_the_scores_of_the_inner_parts_are_averaged():
-    # Setting 1 is right on half of everything, setting 2 on all rows below 15. The mean decides, not the best part.
+    # Setting 1 is right on half of everything, setting 2 on all rows below 15.
+    # The mean decides, not the best part.
     def model(params, X_train, y_train, X_test):
         x = X_test[:, 0]
-        return Y[x.astype(int)] ^ ((x % 2 == 0) if params["at"] == 1 else (x > 11)).astype(int)
+        return Y[x.astype(int)] ^ (
+            (x % 2 == 0) if params["at"] == 1 else (x > 11)
+        ).astype(int)
 
     got = nested_cross_validation(X, Y, {"at": [1, 2]}, 3, 3, model, right, seed=3)
     inner_choice_is_1 = np.mean(X[:, 0] % 2 == 1) > np.mean(X[:, 0] <= 11)
@@ -90,5 +103,7 @@ def test_noise_gives_an_honest_one_half():
 
     grid = {"seed": list(range(30))}
     naive = max(right(y, guess({"seed": s}, None, None, y)) for s in range(30))
-    honest = np.mean(nested_cross_validation(np.zeros((200, 1)), y, grid, 5, 3, guess, right, seed=0))
+    honest = np.mean(
+        nested_cross_validation(np.zeros((200, 1)), y, grid, 5, 3, guess, right, seed=0)
+    )
     assert naive > 0.55 and abs(honest - 0.5) < 0.08

@@ -10,9 +10,11 @@ def address(
     shift: np.ndarray,
     gamma: float,
 ) -> np.ndarray:
-    """The next address (N,): by content or from the last one w (N,), moved by at most one row, and sharpened.
+    """The next address (N,): by content or from the last one w (N,),
+    moved by at most one row, and sharpened.
 
-    M: (N, D). key: (D,). shift: (3,), the probabilities to go one row back, to stay and to go one row on.
+    M: (N, D). key: (D,). shift: (3,), the probabilities to go one row back,
+    to stay and to go one row on.
     """
     alike = M @ key / (np.linalg.norm(M, axis=1) * np.linalg.norm(key) + 1e-8)
     content = np.exp(beta * (alike - alike.max()))
@@ -27,6 +29,11 @@ def read(M: np.ndarray, w: np.ndarray) -> np.ndarray:
     return w @ M
 
 
-def write(M: np.ndarray, w: np.ndarray, erase: np.ndarray, add: np.ndarray) -> np.ndarray:
-    """The memory (N, D) after erasing and adding at the address w (N,). erase, add: (D,)."""
+def write(
+    M: np.ndarray, w: np.ndarray, erase: np.ndarray, add: np.ndarray
+) -> np.ndarray:
+    """The memory (N, D) after erasing and adding at the address w (N,).
+
+    erase, add: (D,).
+    """
     return M * (1 - np.outer(w, erase)) + np.outer(w, add)

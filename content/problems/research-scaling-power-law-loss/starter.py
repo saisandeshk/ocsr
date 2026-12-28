@@ -1,7 +1,9 @@
 import numpy as np
 
 
-def loss(weights: float | np.ndarray, critical: float = 8.8e13, alpha: float = 0.076) -> float | np.ndarray:
+def loss(
+    weights: float | np.ndarray, critical: float = 8.8e13, alpha: float = 0.076
+) -> float | np.ndarray:
     """The loss of models with so many weights, according to the power law."""
     ...
 

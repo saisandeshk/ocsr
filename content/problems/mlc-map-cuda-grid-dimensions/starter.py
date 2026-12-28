@@ -8,6 +8,8 @@ def idle_threads(shape: tuple[int, ...], block: tuple[int, ...]) -> int:
     ...
 
 
-def owner(index: tuple[int, ...], block: tuple[int, ...]) -> tuple[tuple[int, ...], tuple[int, ...]]:
+def owner(
+    index: tuple[int, ...], block: tuple[int, ...]
+) -> tuple[tuple[int, ...], tuple[int, ...]]:
     """Which block, and which thread in it, takes the element at index."""
     ...

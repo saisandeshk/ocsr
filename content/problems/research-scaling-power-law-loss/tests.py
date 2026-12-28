@@ -42,4 +42,8 @@ def test_the_same_factor_everywhere_gives_the_same_share():
 
 
 def test_a_single_model_gives_a_float():
-    assert isinstance(loss(1e9), float) and isinstance(weights_for(2.0), float) and isinstance(growth(0.5), float)
+    assert (
+        isinstance(loss(1e9), float)
+        and isinstance(weights_for(2.0), float)
+        and isinstance(growth(0.5), float)
+    )

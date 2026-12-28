@@ -48,5 +48,12 @@ def test_ids_without_the_mark_are_an_error():
 def test_labels_hold_the_tokens_of_the_answers():
     ids = np.array([4, 7, 30, 31, 9, 4])
     assert np.asarray(labels(ids, [7], 9)).tolist() == [-100, -100, 30, 31, 9, -100]
-    assert np.asarray(labels(ids, [7], 9, ignore=-1)).tolist() == [-1, -1, 30, 31, 9, -1]
+    assert np.asarray(labels(ids, [7], 9, ignore=-1)).tolist() == [
+        -1,
+        -1,
+        30,
+        31,
+        9,
+        -1,
+    ]
     assert ids.tolist() == [4, 7, 30, 31, 9, 4]

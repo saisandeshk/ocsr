@@ -30,7 +30,10 @@ def test_the_first_request_finds_nothing():
 
 
 def test_a_common_beginning_is_reused():
-    assert tokens_to_compute([[1, 2, 3, 4, 5, 6, 7], [1, 2, 3, 4, 9, 9, 9]], 2) == [7, 3]
+    assert tokens_to_compute([[1, 2, 3, 4, 5, 6, 7], [1, 2, 3, 4, 9, 9, 9]], 2) == [
+        7,
+        3,
+    ]
 
 
 def test_the_last_token_is_always_computed():
@@ -41,7 +44,10 @@ def test_the_last_token_is_always_computed():
 
 def test_nothing_is_reused_after_the_first_difference():
     # The third block is known under its own key, but not after this second block.
-    assert tokens_to_compute([[1, 1, 2, 2, 3, 3, 4], [1, 1, 9, 9, 3, 3, 4]], 2) == [7, 5]
+    assert tokens_to_compute([[1, 1, 2, 2, 3, 3, 4], [1, 1, 9, 9, 3, 3, 4]], 2) == [
+        7,
+        5,
+    ]
 
 
 def test_a_block_that_is_only_partly_the_same_does_not_count():
@@ -50,17 +56,31 @@ def test_a_block_that_is_only_partly_the_same_does_not_count():
 
 def test_a_chat_that_grows_turn_by_turn():
     chat = list(range(100))
-    assert tokens_to_compute([chat[:20], chat[:45], chat[:81], chat[:100]], 10) == [20, 25, 41, 20]
+    assert tokens_to_compute([chat[:20], chat[:45], chat[:81], chat[:100]], 10) == [
+        20,
+        25,
+        41,
+        20,
+    ]
 
 
 def test_random_requests_against_a_search_for_the_longest_beginning():
     rng = random.Random(0)
     for _ in range(100):
         b = rng.randint(1, 4)
-        requests = [[rng.randint(0, 1) for _ in range(rng.randint(1, 14))] for _ in range(8)]
+        requests = [
+            [rng.randint(0, 1) for _ in range(rng.randint(1, 14))] for _ in range(8)
+        ]
         want = []
         for i, r in enumerate(requests):
-            starts = {tuple(old[:k]) for old in requests[:i] for k in range(b, len(old) + 1, b)}
-            found = max((k for k in range(0, len(r), b) if k == 0 or tuple(r[:k]) in starts), default=0)
+            starts = {
+                tuple(old[:k])
+                for old in requests[:i]
+                for k in range(b, len(old) + 1, b)
+            }
+            found = max(
+                (k for k in range(0, len(r), b) if k == 0 or tuple(r[:k]) in starts),
+                default=0,
+            )
             want.append(len(r) - found)
         assert tokens_to_compute(requests, b) == want

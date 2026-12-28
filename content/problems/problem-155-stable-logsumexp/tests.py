@@ -22,7 +22,10 @@ def test_a_single_number_is_its_own_sum():
 def test_very_small_and_very_large_numbers():
     with warnings.catch_warnings():
         warnings.simplefilter("error")
-        assert np.isclose(log_sum(np.array([-1000.0, -1000.0, -1001.0])), -1000 + math.log(2 + 1 / math.e))
+        assert np.isclose(
+            log_sum(np.array([-1000.0, -1000.0, -1001.0])),
+            -1000 + math.log(2 + 1 / math.e),
+        )
         assert np.isclose(log_sum(np.full(8, 5000.0)), 5000 + math.log(8))
         assert np.isclose(log_sum(np.array([-4000.0, 4000.0])), 4000)
 

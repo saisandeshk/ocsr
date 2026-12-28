@@ -30,7 +30,10 @@ class Dual:
 
     def __truediv__(self, other):
         b = _dual(other)
-        return Dual(self.value / b.value, (self.slope * b.value - self.value * b.slope) / b.value**2)
+        return Dual(
+            self.value / b.value,
+            (self.slope * b.value - self.value * b.slope) / b.value**2,
+        )
 
     def __rtruediv__(self, other):
         return _dual(other) / self

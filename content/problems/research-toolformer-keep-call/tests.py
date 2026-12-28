@@ -10,8 +10,14 @@ E = math.e
 
 
 def call(at, name, answered, without=(1 / E,), unanswered=(1 / E,), answer="x"):
-    return {"at": at, "call": name, "answer": answer, "without": list(without),
-            "unanswered": list(unanswered), "answered": list(answered)}
+    return {
+        "at": at,
+        "call": name,
+        "answer": answer,
+        "without": list(without),
+        "unanswered": list(unanswered),
+        "answered": list(answered),
+    }
 
 
 def test_the_first_token_counts_a_third():
@@ -25,11 +31,15 @@ def test_all_five_weights_add_up_to_one():
 
 
 def test_the_sixth_token_does_not_count():
-    assert gain([0.5] * 5 + [0.001], [0.5] * 5 + [0.001], [0.5] * 5 + [1.0]) == pytest.approx(0)
+    assert gain(
+        [0.5] * 5 + [0.001], [0.5] * 5 + [0.001], [0.5] * 5 + [1.0]
+    ) == pytest.approx(0)
 
 
 def test_the_better_one_of_both_is_compared():
-    assert gain([0.01], [0.9], [0.9]) == pytest.approx(0) and gain([0.9], [0.01], [0.9]) == pytest.approx(0)
+    assert gain([0.01], [0.9], [0.9]) == pytest.approx(0) and gain(
+        [0.9], [0.01], [0.9]
+    ) == pytest.approx(0)
 
 
 def test_an_answer_can_make_it_worse():
@@ -37,12 +47,18 @@ def test_an_answer_can_make_it_worse():
 
 
 def test_a_call_is_written_into_the_text():
-    assert annotate("a b", [call(2, "F(1)", [1.0], answer="7")], 0.3) == "a [F(1) -> 7] b"
+    assert (
+        annotate("a b", [call(2, "F(1)", [1.0], answer="7")], 0.3) == "a [F(1) -> 7] b"
+    )
 
 
 def test_calls_that_help_too_little_are_left_out():
     c = call(0, "F()", [1.0])
-    assert annotate("a", [c], 0.34) == "a" and annotate("a", [c], 0.33) == "[F() -> x] a" and annotate("a", [], 0) == "a"
+    assert (
+        annotate("a", [c], 0.34) == "a"
+        and annotate("a", [c], 0.33) == "[F() -> x] a"
+        and annotate("a", [], 0) == "a"
+    )
 
 
 def test_positions_belong_to_the_original_text():
@@ -51,5 +67,10 @@ def test_positions_belong_to_the_original_text():
 
 
 def test_one_call_for_each_place_and_the_best():
-    calls = [call(0, "A()", [0.6]), call(0, "B()", [0.9]), call(0, "C()", [0.9]), call(0, "D()", [0.7])]
+    calls = [
+        call(0, "A()", [0.6]),
+        call(0, "B()", [0.9]),
+        call(0, "C()", [0.9]),
+        call(0, "D()", [0.7]),
+    ]
     assert annotate("t", calls, 0.01) == "[B() -> x] t"

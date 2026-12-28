@@ -59,7 +59,11 @@ def test_each_step_learns_from_the_one_before_it():
 def test_new_rows_go_through_the_same_steps():
     pipe = Pipeline([Center(), Times(10), Remember()]).fit(X, Y)
     # The training mean is (2, 4).
-    assert pipe.predict(np.array([[3.0, 4.0], [2.0, 5.0], [0.0, 0.0]])).tolist() == [10, 10, -60]
+    assert pipe.predict(np.array([[3.0, 4.0], [2.0, 5.0], [0.0, 0.0]])).tolist() == [
+        10,
+        10,
+        -60,
+    ]
 
 
 def test_predicting_learns_nothing():
@@ -93,7 +97,9 @@ def test_only_a_model():
 
 def test_a_pipeline_is_a_model_itself():
     inner = Pipeline([Times(2), Remember()])
-    assert Pipeline([Times(3), inner]).fit(X, Y).predict(np.ones((1, 2))).tolist() == [12]
+    assert Pipeline([Times(3), inner]).fit(X, Y).predict(np.ones((1, 2))).tolist() == [
+        12
+    ]
 
 
 def test_fit_returns_the_pipeline_and_the_list_stays():

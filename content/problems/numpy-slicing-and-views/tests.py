@@ -10,7 +10,12 @@ inside = _module.inside
 def test_a_frame_of_one_pixel():
     image = np.ones((4, 5), dtype=int)
     assert add_frame(image, 1, 0) is None
-    assert image.tolist() == [[0, 0, 0, 0, 0], [0, 1, 1, 1, 0], [0, 1, 1, 1, 0], [0, 0, 0, 0, 0]]
+    assert image.tolist() == [
+        [0, 0, 0, 0, 0],
+        [0, 1, 1, 1, 0],
+        [0, 1, 1, 1, 0],
+        [0, 0, 0, 0, 0],
+    ]
 
 
 def test_a_wider_frame_on_a_wide_image():
@@ -29,13 +34,20 @@ def test_a_width_of_0_paints_nothing():
 
 def test_what_is_inside():
     image = np.arange(30).reshape(5, 6)
-    assert np.array_equal(inside(image, 1), image[1:4, 1:5]) and np.array_equal(inside(image, 2), image[2:3, 2:4])
+    assert np.array_equal(inside(image, 1), image[1:4, 1:5]) and np.array_equal(
+        inside(image, 2), image[2:3, 2:4]
+    )
 
 
 def test_writing_into_the_inside_changes_the_image():
     image = np.zeros((4, 4))
     inside(image, 1)[:] = 5
-    assert np.shares_memory(image, inside(image, 1)) and image.sum() == 20 and image[1, 1] == 5 and image[0].sum() == 0
+    assert (
+        np.shares_memory(image, inside(image, 1))
+        and image.sum() == 20
+        and image[1, 1] == 5
+        and image[0].sum() == 0
+    )
 
 
 def test_a_frame_that_leaves_nothing_inside():
@@ -49,7 +61,12 @@ def test_a_frame_that_leaves_nothing_inside():
 def test_a_color_image():
     image = np.zeros((4, 4, 3))
     add_frame(image, 1, np.array([1.0, 2.0, 3.0]))
-    assert image[0, 2].tolist() == image[3, 3].tolist() == image[2, 0].tolist() == [1, 2, 3]
+    assert (
+        image[0, 2].tolist()
+        == image[3, 3].tolist()
+        == image[2, 0].tolist()
+        == [1, 2, 3]
+    )
     assert (image[1:3, 1:3] == 0).all() and inside(image, 1).shape == (2, 2, 3)
 
 

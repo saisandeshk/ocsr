@@ -10,6 +10,9 @@ def log_sum(logs: np.ndarray) -> float:
 
 
 def authors(log_words: np.ndarray) -> np.ndarray:
-    """The probability that each author wrote the page, (A,). log_words: (A, W), log probability of each word."""
+    """The probability that each author wrote the page, (A,).
+
+    log_words: (A, W), log probability of each word.
+    """
     pages = log_words.sum(axis=1)
     return np.exp(pages - log_sum(pages))

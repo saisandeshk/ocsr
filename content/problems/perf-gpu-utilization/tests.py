@@ -8,7 +8,9 @@ SMALL = {"blocks": 8, "threads": 1000, "registers": 12_000, "shared": 50_000}
 
 
 def test_the_number_of_threads_can_be_the_limit():
-    assert blocks_at_once(CHIP, 512, 8, 0) == 4 and blocks_at_once(SMALL, 300, 1, 0) == 3
+    assert (
+        blocks_at_once(CHIP, 512, 8, 0) == 4 and blocks_at_once(SMALL, 300, 1, 0) == 3
+    )
 
 
 def test_tiny_blocks_are_limited_by_their_number():
@@ -16,11 +18,20 @@ def test_tiny_blocks_are_limited_by_their_number():
 
 
 def test_the_registers_are_for_all_threads_together():
-    assert [blocks_at_once(CHIP, 256, r, 0) for r in (32, 33, 64, 65, 129)] == [8, 7, 4, 3, 1]
+    assert [blocks_at_once(CHIP, 256, r, 0) for r in (32, 33, 64, 65, 129)] == [
+        8,
+        7,
+        4,
+        3,
+        1,
+    ]
 
 
 def test_the_shared_memory_is_for_all_blocks_together():
-    assert blocks_at_once(SMALL, 100, 10, 12_500) == 4 and blocks_at_once(SMALL, 100, 10, 12_501) == 3
+    assert (
+        blocks_at_once(SMALL, 100, 10, 12_500) == 4
+        and blocks_at_once(SMALL, 100, 10, 12_501) == 3
+    )
 
 
 def test_what_is_not_needed_limits_nothing():
@@ -29,11 +40,15 @@ def test_what_is_not_needed_limits_nothing():
 
 def test_the_registers_that_cost_no_block():
     # Eight blocks of 256 threads share 65,536 registers: 32 for each.
-    assert registers_left(CHIP, 256, 16, 0) == 32 and registers_left(CHIP, 256, 33, 0) == 36
+    assert (
+        registers_left(CHIP, 256, 16, 0) == 32
+        and registers_left(CHIP, 256, 33, 0) == 36
+    )
 
 
 def test_registers_are_left_if_something_else_is_the_limit():
-    # The shared memory lets 3 blocks of 100 threads in, and 12,000 registers are there for them.
+    # The shared memory lets 3 blocks of 100 threads in,
+    # and 12,000 registers are there for them.
     assert registers_left(SMALL, 100, 10, 15_000) == 40
 
 

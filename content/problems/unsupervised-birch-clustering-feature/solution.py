@@ -20,12 +20,16 @@ def radius(a: Summary) -> float:
 
 
 def birch(X: np.ndarray, threshold: float) -> list[Summary]:
-    """Summaries of small heaps, each with a radius of at most the threshold, from one pass through X, (N, D)."""
+    """Summaries of small heaps, each with a radius of at most the threshold,
+    from one pass through X, (N, D)."""
     heaps: list[Summary] = []
     for x in X:
         point = summary(x[None])
         if heaps:
-            nearest = min(range(len(heaps)), key=lambda i: ((heaps[i][1] / heaps[i][0] - x) ** 2).sum())
+            nearest = min(
+                range(len(heaps)),
+                key=lambda i: ((heaps[i][1] / heaps[i][0] - x) ** 2).sum(),
+            )
             together = join(heaps[nearest], point)
             if radius(together) <= threshold:
                 heaps[nearest] = together

@@ -14,8 +14,11 @@ def slope_along(f: Hill, x: np.ndarray, direction: np.ndarray) -> float:
     return float(gradient(f, x) @ direction / np.linalg.norm(direction))
 
 
-def headings(f: Hill, x: np.ndarray, rise: float) -> tuple[np.ndarray, np.ndarray] | None:
-    """The directions of length 1, (2,), left and right of the steepest way up, in which f has the slope rise."""
+def headings(
+    f: Hill, x: np.ndarray, rise: float
+) -> tuple[np.ndarray, np.ndarray] | None:
+    """The directions of length 1, (2,), left and right of the steepest way up,
+    in which f has the slope rise."""
     g = gradient(f, x)
     steepest = np.linalg.norm(g)
     if abs(rise) > steepest:

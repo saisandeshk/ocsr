@@ -20,7 +20,10 @@ def test_the_average_day_promises_too_much():
 
 
 def test_a_day_on_which_nobody_comes():
-    assert np.isclose(mean_profit(20, np.zeros(4), 0.5, 2.0), -10) and mean_profit(0, np.array([5]), 0.5, 2.0) == 0
+    assert (
+        np.isclose(mean_profit(20, np.zeros(4), 0.5, 2.0), -10)
+        and mean_profit(0, np.array([5]), 0.5, 2.0) == 0
+    )
 
 
 def test_the_best_of_a_few_options():
@@ -33,9 +36,13 @@ def test_the_best_of_a_few_options():
 def test_the_shelf_runs_out_on_the_right_share_of_days():
     demand = np.arange(1, 101)
     for cost, price in ((1, 4), (0.3, 2), (3, 4)):
-        # One more pays as long as it is sold on more than the share cost / price of all days.
+        # One more pays as long as it is sold on more than the share
+        # cost / price of all days.
         b = best_number(np.arange(1, 101), demand, cost, price)
-        assert np.mean(demand > b) <= cost / price + 1e-9 and np.mean(demand > b - 1) >= cost / price - 1e-9, cost
+        assert (
+            np.mean(demand > b) <= cost / price + 1e-9
+            and np.mean(demand > b - 1) >= cost / price - 1e-9
+        ), cost
 
 
 def test_the_first_of_equally_good_options():

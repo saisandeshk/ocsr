@@ -23,7 +23,9 @@ def test_points_for_everybody_change_nothing():
 
 
 def test_whole_numbers_are_rewards_too():
-    np.testing.assert_allclose(advantages(np.array([1, 0, 0, 0])), [1, -1 / 3, -1 / 3, -1 / 3])
+    np.testing.assert_allclose(
+        advantages(np.array([1, 0, 0, 0])), [1, -1 / 3, -1 / 3, -1 / 3]
+    )
 
 
 def test_the_loss_of_two_short_answers_by_hand():
@@ -37,14 +39,18 @@ def test_the_loss_of_two_short_answers_by_hand():
 def test_the_question_and_the_filler_do_not_count():
     logprobs = np.array([[-9.0, -1.0, -np.inf], [-7.0, -2.0, -3.0]])
     written = np.array([[False, True, False], [False, True, True]])
-    assert policy_gradient_loss(logprobs, written, np.array([1.0, 0.0])) == pytest.approx(-(-1 + 5) / 2)
+    assert policy_gradient_loss(
+        logprobs, written, np.array([1.0, 0.0])
+    ) == pytest.approx(-(-1 + 5) / 2)
 
 
 def test_a_longer_answer_counts_with_all_of_its_tokens():
     logprobs = -np.ones((2, 6))
     written = np.arange(6) < np.array([[2], [6]])
     # The sums are -2 and -6. With means, the loss would be 0.
-    assert policy_gradient_loss(logprobs, written, np.array([1.0, 0.0])) == pytest.approx(-(-2 + 6) / 2)
+    assert policy_gradient_loss(
+        logprobs, written, np.array([1.0, 0.0])
+    ) == pytest.approx(-(-2 + 6) / 2)
 
 
 def test_on_average_it_climbs_towards_the_higher_reward():
@@ -52,12 +58,18 @@ def test_on_average_it_climbs_towards_the_higher_reward():
     mean = np.zeros(3)
     for drawn in itertools.product(range(3), repeat=3):
         drawn = list(drawn)
-        step = np.mean(advantages(points[drawn])[:, None] * (np.eye(3)[drawn] - p), axis=0)
+        step = np.mean(
+            advantages(points[drawn])[:, None] * (np.eye(3)[drawn] - p), axis=0
+        )
         mean += np.prod(p[drawn]) * step
     np.testing.assert_allclose(mean, p * (points - p @ points), atol=1e-12)
 
 
 def test_nothing_that_is_passed_in_changes():
-    logprobs, written, rewards = np.array([[-1.0, -np.inf]] * 2), np.array([[True, False]] * 2), np.array([1.0, 2.0])
+    logprobs, written, rewards = (
+        np.array([[-1.0, -np.inf]] * 2),
+        np.array([[True, False]] * 2),
+        np.array([1.0, 2.0]),
+    )
     policy_gradient_loss(logprobs, written, rewards)
     assert np.isinf(logprobs[0, 1]) and rewards.tolist() == [1.0, 2.0]

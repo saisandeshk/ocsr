@@ -7,7 +7,10 @@ def erode(mask: np.ndarray, k: int) -> np.ndarray:
 
 
 def dilate(mask: np.ndarray, k: int) -> np.ndarray:
-    """1 where at least one pixel of the k by k window is 1. mask: (H, W) with 0 and 1."""
+    """1 where at least one pixel of the k by k window is 1.
+
+    mask: (H, W) with 0 and 1.
+    """
     return _windows(mask, k).max(axis=(2, 3))
 
 

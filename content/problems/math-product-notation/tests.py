@@ -8,7 +8,10 @@ scientific_product = load_solution(__file__).scientific_product
 
 
 def off(factors):
-    """How far the result is from the exact product, as a share of it. Its form is checked too."""
+    """How far the result is from the exact product, as a share of it.
+
+    Its form is checked too.
+    """
     m, e = scientific_product(factors)
     assert isinstance(e, int) and 1 <= abs(m) < 10, (m, e)
     exact = Fraction(1)
@@ -43,7 +46,9 @@ def test_a_zero_wins_wherever_it_stands():
 
 def test_negative_factors_give_their_sign():
     assert off([-3.0, 40.0, 0.5]) < 1e-9
-    assert scientific_product([-3.0, 40.0])[0] < 0 < scientific_product([-3.0, -40.0])[0]
+    assert (
+        scientific_product([-3.0, 40.0])[0] < 0 < scientific_product([-3.0, -40.0])[0]
+    )
 
 
 def test_far_below_the_smallest_float():

@@ -7,7 +7,9 @@ REWARDS, VALUES = rng.normal(size=7), rng.normal(size=7)
 
 def test_two_tokens_worked_out_by_hand():
     # Surprises: 1 + 0.5 * 4 - 2 = 1, and 3 + 0.5 * 6 - 4 = 2
-    advantages, targets = gae(np.array([1.0, 3.0]), np.array([2.0, 4.0]), 6.0, gamma=0.5, lam=0.5)
+    advantages, targets = gae(
+        np.array([1.0, 3.0]), np.array([2.0, 4.0]), 6.0, gamma=0.5, lam=0.5
+    )
     np.testing.assert_allclose(advantages, [1 + 0.25 * 2, 2])
     np.testing.assert_allclose(targets, [3.5, 6])
 
@@ -16,18 +18,25 @@ def test_the_sum_of_the_formula_gives_the_same():
     gamma, lam = 0.9, 0.7
     after = np.append(VALUES[1:], 0.3)
     delta = REWARDS + gamma * after - VALUES
-    want = [sum((gamma * lam) ** (s - t) * delta[s] for s in range(t, 7)) for t in range(7)]
+    want = [
+        sum((gamma * lam) ** (s - t) * delta[s] for s in range(t, 7)) for t in range(7)
+    ]
     np.testing.assert_allclose(gae(REWARDS, VALUES, 0.3, gamma, lam)[0], want)
 
 
 def test_with_lambda_zero_only_the_own_surprise_counts():
     after = np.append(VALUES[1:], 0.0)
-    np.testing.assert_allclose(gae(REWARDS, VALUES, 0.0, 0.9, 0.0)[0], REWARDS + 0.9 * after - VALUES)
+    np.testing.assert_allclose(
+        gae(REWARDS, VALUES, 0.0, 0.9, 0.0)[0], REWARDS + 0.9 * after - VALUES
+    )
 
 
 def test_with_lambda_one_it_is_the_real_reward_minus_the_expected():
     gamma = 0.8
-    real = [sum(gamma ** (s - t) * REWARDS[s] for s in range(t, 7)) + gamma ** (7 - t) * 2.0 for t in range(7)]
+    real = [
+        sum(gamma ** (s - t) * REWARDS[s] for s in range(t, 7)) + gamma ** (7 - t) * 2.0
+        for t in range(7)
+    ]
     advantages, targets = gae(REWARDS, VALUES, 2.0, gamma, 1.0)
     np.testing.assert_allclose(advantages, real - VALUES)
     np.testing.assert_allclose(targets, real)

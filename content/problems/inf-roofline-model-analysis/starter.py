@@ -11,5 +11,6 @@ def attainable(intensity: float, peak_flops: float, bandwidth: float) -> float:
 def layer_times(
     layers: list[tuple[str, float, float]], peak_flops: float, bandwidth: float
 ) -> list[tuple[str, str, float]]:
-    """For each (name, flops, bytes) the name, what limits it, and the seconds it takes."""
+    """For each (name, flops, bytes) the name, what limits it,
+    and the seconds it takes."""
     ...

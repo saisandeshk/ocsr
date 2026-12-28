@@ -3,8 +3,13 @@ import numpy as np
 from _load import load_solution
 
 _module = load_solution(__file__)
-init_blocks, stack_transformer_blocks = _module.init_blocks, _module.stack_transformer_blocks
-transformer_block_forward = load_solution("txf-block-assemble-full-block").transformer_block_forward
+init_blocks, stack_transformer_blocks = (
+    _module.init_blocks,
+    _module.stack_transformer_blocks,
+)
+transformer_block_forward = load_solution(
+    "txf-block-assemble-full-block"
+).transformer_block_forward
 
 
 def _case(num_layers=3, seed=0):
@@ -30,7 +35,9 @@ def test_the_result_of_one_block_goes_into_the_next():
 
 def test_the_order_of_the_blocks_matters():
     x, blocks = _case(num_layers=2, seed=1)
-    want = transformer_block_forward(transformer_block_forward(x, 2, **blocks[0]), 2, **blocks[1])
+    want = transformer_block_forward(
+        transformer_block_forward(x, 2, **blocks[0]), 2, **blocks[1]
+    )
     assert np.allclose(stack_transformer_blocks(x, 2, blocks), want)
     assert not np.allclose(stack_transformer_blocks(x, 2, blocks[::-1]), want)
 
@@ -56,7 +63,14 @@ def test_every_block_gets_epsilon():
 
 def test_each_block_has_all_weights_in_their_shapes():
     blocks = init_blocks(np.random.default_rng(0), 3, 8, 20)
-    want = dict(weight_o=(8, 8), bias_o=(8,), ffn_weight1=(20, 8), ffn_bias1=(20,), ffn_weight2=(8, 20), ffn_bias2=(8,))
+    want = dict(
+        weight_o=(8, 8),
+        bias_o=(8,),
+        ffn_weight1=(20, 8),
+        ffn_bias1=(20,),
+        ffn_weight2=(8, 20),
+        ffn_bias2=(8,),
+    )
     want |= dict(gamma1=(8,), beta1=(8,), gamma2=(8,), beta2=(8,))
     assert len(blocks) == 3
     for params in blocks:
@@ -66,11 +80,15 @@ def test_each_block_has_all_weights_in_their_shapes():
 def test_norms_and_biases_start_neutral():
     for params in init_blocks(np.random.default_rng(0), 2, 8, 16):
         assert all(np.all(params[name] == 1) for name in ("gamma1", "gamma2"))
-        assert all(np.all(params[name] == 0) for name in ("beta1", "beta2", "bias_o", "ffn_bias1", "ffn_bias2"))
+        assert all(
+            np.all(params[name] == 0)
+            for name in ("beta1", "beta2", "bias_o", "ffn_bias1", "ffn_bias2")
+        )
 
 
 def test_what_is_added_to_the_line_starts_smaller():
-    # 2 * 8 = 16 additions, so a quarter. 128 * 128 numbers give the spread to about half a percent.
+    # 2 * 8 = 16 additions, so a quarter.
+    # 128 * 128 numbers give the spread to about half a percent.
     for params in init_blocks(np.random.default_rng(1), 8, 128, 512, std=0.1):
         assert np.isclose(params["ffn_weight1"].std(), 0.1, rtol=0.03)
         assert np.isclose(params["ffn_weight2"].std(), 0.025, rtol=0.03)
@@ -84,7 +102,14 @@ def test_what_a_deep_stack_adds_does_not_grow():
     for num_layers in (2, 32):
         rng = np.random.default_rng(2)
         x = rng.normal(size=(50, 1, 32))
-        added.append((stack_transformer_blocks(x, 4, init_blocks(rng, num_layers, 32, 64, std=0.1)) - x).std())
+        added.append(
+            (
+                stack_transformer_blocks(
+                    x, 4, init_blocks(rng, num_layers, 32, 64, std=0.1)
+                )
+                - x
+            ).std()
+        )
     assert 0.6 < added[1] / added[0] < 1.6
 
 

@@ -83,9 +83,15 @@ def test_a_folder_that_does_not_exist(tmp_path):
 
 
 def test_nothing_makes_an_empty_file(tmp_path):
-    assert write_safely(tmp_path / "a.txt", []) == 0 and (tmp_path / "a.txt").read_text() == ""
+    assert (
+        write_safely(tmp_path / "a.txt", []) == 0
+        and (tmp_path / "a.txt").read_text() == ""
+    )
 
 
 def test_letters_beyond_ascii(tmp_path):
     file = tmp_path / "a.txt"
-    assert write_safely(file, ["größe ", "→"]) == 7 and file.read_text(encoding="utf-8") == "größe →"
+    assert (
+        write_safely(file, ["größe ", "→"]) == 7
+        and file.read_text(encoding="utf-8") == "größe →"
+    )

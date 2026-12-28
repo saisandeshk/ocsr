@@ -6,7 +6,8 @@ def softmax_last_axis(Z: np.ndarray) -> np.ndarray:
 
     Z: (..., n), any number of axes before the last. The result has the same shape.
     """
-    # Only the differences within a row count, so its largest score may be 0: then no exponent is above 0.
+    # Only the differences within a row count, so its largest score may be 0:
+    # then no exponent is above 0.
     shifted = Z - Z.max(axis=-1, keepdims=True)
     e = np.exp(shifted)
     return e / e.sum(axis=-1, keepdims=True)

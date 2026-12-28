@@ -2,7 +2,10 @@ import numpy as np
 
 
 def softmax_forward(x: np.ndarray) -> np.ndarray:
-    """Turns every row along the last axis into probabilities. x: (..., n), and the result has the same shape."""
+    """Turns every row along the last axis into probabilities.
+
+    x: (..., n), and the result has the same shape.
+    """
     ...
 
 

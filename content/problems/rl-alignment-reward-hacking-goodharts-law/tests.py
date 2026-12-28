@@ -6,7 +6,9 @@ from solution import shown, where_to_stop
 
 
 def test_one_answer_is_an_average_one():
-    assert shown(np.array([1.0, 2.0, 6.0]), np.array([5.0, 0.0, 1.0]), 1) == pytest.approx((3.0, 2.0))
+    assert shown(
+        np.array([1.0, 2.0, 6.0]), np.array([5.0, 0.0, 1.0]), 1
+    ) == pytest.approx((3.0, 2.0))
 
 
 def test_two_answers_and_two_draws_by_hand():
@@ -17,8 +19,14 @@ def test_two_answers_and_two_draws_by_hand():
 
 
 def test_the_choice_agrees_with_trying_all_draws():
-    proxy, true = np.array([0.3, -1.0, 2.0, 0.9, 1.1]), np.array([1.0, 0.0, -4.0, 3.0, 2.5])
-    winners = [max(draw, key=lambda k: proxy[k]) for draw in itertools.product(range(5), repeat=4)]
+    proxy, true = (
+        np.array([0.3, -1.0, 2.0, 0.9, 1.1]),
+        np.array([1.0, 0.0, -4.0, 3.0, 2.5]),
+    )
+    winners = [
+        max(draw, key=lambda k: proxy[k])
+        for draw in itertools.product(range(5), repeat=4)
+    ]
     want = (np.mean(proxy[winners]), np.mean(true[winners]))
     assert shown(proxy, true, 4) == pytest.approx(want)
 

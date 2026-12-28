@@ -27,11 +27,20 @@ def kinds(pairs):
 
 
 def test_equal_texts_are_one_key():
-    assert same_key("ab", "a" + "b") is True and same_key("ab", "ba") is False and same_key((1, 2), (1.0, 2)) is True
+    assert (
+        same_key("ab", "a" + "b") is True
+        and same_key("ab", "ba") is False
+        and same_key((1, 2), (1.0, 2)) is True
+    )
 
 
 def test_numbers_of_all_types_are_one_key():
-    assert same_key(1, 1.0) and same_key(True, 1.0) and same_key(0, False) and same_key(Fraction(1, 2), 0.5)
+    assert (
+        same_key(1, 1.0)
+        and same_key(True, 1.0)
+        and same_key(0, False)
+        and same_key(Fraction(1, 2), 0.5)
+    )
     assert not same_key(1, "1") and not same_key(None, 0)
 
 
@@ -48,22 +57,54 @@ def test_equality_without_an_equal_hash_is_not_enough():
 
 
 def test_the_rule_agrees_with_a_real_dictionary():
-    things = [0, -0.0, False, 1, True, 1.0, "1", "", None, (), NAN, float("nan"), -1, -2, 2**61 - 1, Always(3), Always(4)]
+    things = [
+        0,
+        -0.0,
+        False,
+        1,
+        True,
+        1.0,
+        "1",
+        "",
+        None,
+        (),
+        NAN,
+        float("nan"),
+        -1,
+        -2,
+        2**61 - 1,
+        Always(3),
+        Always(4),
+    ]
     for a in things:
         for b in things:
             assert same_key(a, b) == (len({a: 0, b: 0}) == 1)
 
 
 def test_counting_plain_values_in_their_order():
-    assert count_values(["b", "a", "b", None, "b"]) == [("b", 3), ("a", 1), (None, 1)] and count_values([]) == []
+    assert (
+        count_values(["b", "a", "b", None, "b"]) == [("b", 3), ("a", 1), (None, 1)]
+        and count_values([]) == []
+    )
 
 
 def test_types_are_kept_apart():
     got = count_values([True, 1, 1.0, 1, "1", True, 0, False])
-    assert kinds(got) == [(bool, 2), (int, 2), (float, 1), (str, 1), (int, 1), (bool, 1)]
+    assert kinds(got) == [
+        (bool, 2),
+        (int, 2),
+        (float, 1),
+        (str, 1),
+        (int, 1),
+        (bool, 1),
+    ]
 
 
 def test_every_nan_is_the_same_value():
     values = [float("nan"), 2.0, NAN, float("inf") - float("inf"), 2.0, None]
     got = count_values(values)
-    assert [count for _, count in got] == [3, 2, 1] and math.isnan(got[0][0]) and got[2] == (None, 1)
+    assert (
+        [count for _, count in got] == [3, 2, 1]
+        and math.isnan(got[0][0])
+        and got[2] == (None, 1)
+    )

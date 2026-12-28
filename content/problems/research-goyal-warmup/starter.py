@@ -6,9 +6,11 @@ def learning_rate(
     warmup: float = 5,
     drops: tuple[float, ...] = (30, 60, 80),
 ) -> float:
-    """The learning rate for a large batch after so many epochs, which may be a fraction.
+    """The learning rate for a large batch after so many epochs,
+    which may be a fraction.
 
-    base: the rate that suits a batch of reference images. warmup: how many epochs the rate grows.
+    base: the rate that suits a batch of reference images.
+    warmup: how many epochs the rate grows.
     drops: the epochs from which on it is divided by 10 once more.
     """
     ...

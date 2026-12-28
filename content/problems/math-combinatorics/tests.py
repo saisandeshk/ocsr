@@ -15,11 +15,19 @@ def test_two_values_out_of_ten():
 
 
 def test_one_value_alone_has_no_pair():
-    assert all_different(365, 0) == 1 and all_different(365, 1) == 1 and all_different(1, 1) == 1
+    assert (
+        all_different(365, 0) == 1
+        and all_different(365, 1) == 1
+        and all_different(1, 1) == 1
+    )
 
 
 def test_more_values_than_there_are_places():
-    assert all_different(365, 366) == 0 and all_different(3, 10) == 0 and all_different(1, 2) == 0
+    assert (
+        all_different(365, 366) == 0
+        and all_different(3, 10) == 0
+        and all_different(1, 2) == 0
+    )
 
 
 def test_agrees_with_a_list_of_all_cases():
@@ -43,7 +51,10 @@ def test_the_number_is_the_smallest_one():
     for n in (2, 10, 1000, 50_000):
         for chance in (0.001, 0.1, 0.5, 0.9):
             k = how_many(n, chance)
-            assert 1 - all_different(n, k) >= chance > 1 - all_different(n, k - 1), (n, chance)
+            assert 1 - all_different(n, k) >= chance > 1 - all_different(n, k - 1), (
+                n,
+                chance,
+            )
 
 
 def test_a_pair_needs_at_least_two():

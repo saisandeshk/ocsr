@@ -2,7 +2,8 @@ from collections.abc import Iterable
 
 
 def scientific_product(factors: Iterable[float]) -> tuple[float, int]:
-    """The product as (m, e): it is m * 10**e, and the absolute value of m is at least 1 and below 10."""
+    """The product as (m, e): it is m * 10**e,
+    and the absolute value of m is at least 1 and below 10."""
     m, e = 1.0, 0
     for factor in factors:
         m *= factor

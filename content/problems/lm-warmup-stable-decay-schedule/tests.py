@@ -27,11 +27,15 @@ def test_a_landing_of_a_single_step():
 def test_a_landing_changes_nothing_before_it():
     whole = wsd(100, 3e-4, 10, 0)
     for landing in (10, 37, 90):
-        assert np.array_equal(wsd(100, 3e-4, 10, 0, landing=landing, decay=7)[:landing], whole[:landing])
+        assert np.array_equal(
+            wsd(100, 3e-4, 10, 0, landing=landing, decay=7)[:landing], whole[:landing]
+        )
 
 
 def test_the_steps_can_end_in_every_part():
-    assert np.allclose(wsd(2, 1.0, 4, 0), [0.25, 0.5]) and wsd(0, 1.0, 4, 0).shape == (0,)
+    assert np.allclose(wsd(2, 1.0, 4, 0), [0.25, 0.5]) and wsd(0, 1.0, 4, 0).shape == (
+        0,
+    )
     assert np.allclose(wsd(3, 1.0, 0, 0, landing=1, decay=10), [1, 0.9, 0.8])
 
 

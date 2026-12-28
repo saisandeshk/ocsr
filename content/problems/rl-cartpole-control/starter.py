@@ -6,20 +6,31 @@ Score = Callable[[np.ndarray], np.ndarray]
 
 
 def improve(
-    score: Score, mean: np.ndarray, std: np.ndarray, n: int, keep: int, rng: np.random.Generator
+    score: Score,
+    mean: np.ndarray,
+    std: np.ndarray,
+    n: int,
+    keep: int,
+    rng: np.random.Generator,
 ) -> tuple[np.ndarray, np.ndarray]:
-    """The mean and the spread, (D,), of the best of n sets of weights that were drawn around the old mean."""
+    """The mean and the spread, (D,), of the best of n sets of weights that were drawn
+    around the old mean."""
     ...
 
 
-def search(score: Score, D: int, rounds: int, n: int, keep: int, rng: np.random.Generator) -> np.ndarray:
+def search(
+    score: Score, D: int, rounds: int, n: int, keep: int, rng: np.random.Generator
+) -> np.ndarray:
     """Weights, (D,), with a high score, found in so many rounds."""
     ...
 
 
 # Ready to use:
 def balance(W: np.ndarray, seed: int) -> np.ndarray:
-    """For how many steps, at most 500, each row of W, (n, 4), keeps the pole up. All begin in the same way."""
+    """For how many steps, at most 500, each row of W, (n, 4), keeps the pole up.
+
+    All begin in the same way.
+    """
     state = np.tile(np.random.default_rng(seed).uniform(-0.05, 0.05, 4), (len(W), 1))
     steps, up = np.zeros(len(W), int), np.ones(len(W), bool)
     for _ in range(500):

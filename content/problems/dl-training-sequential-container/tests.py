@@ -68,9 +68,14 @@ def test_the_gradient_goes_back_from_the_last_to_the_first():
 
 def test_only_the_reverse_order_fits_the_shapes():
     rng = np.random.default_rng(0)
-    model = Sequential(Matrix(rng.normal(size=(2, 3))), Square(), Matrix(rng.normal(size=(3, 4))))
+    model = Sequential(
+        Matrix(rng.normal(size=(2, 3))), Square(), Matrix(rng.normal(size=(3, 4)))
+    )
     x, grad_output, h = rng.normal(size=2), rng.normal(size=4), 1e-6
-    want = [(model.forward(x + h * e) - model.forward(x - h * e)) @ grad_output / (2 * h) for e in np.eye(2)]
+    want = [
+        (model.forward(x + h * e) - model.forward(x - h * e)) @ grad_output / (2 * h)
+        for e in np.eye(2)
+    ]
     model.forward(x)
     assert np.allclose(model.backward(grad_output), want)
 

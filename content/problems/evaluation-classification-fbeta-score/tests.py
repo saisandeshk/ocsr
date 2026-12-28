@@ -13,7 +13,9 @@ import pytest
 
 
 def counts(tp, fn, fp, tn=0):
-    return np.repeat([1, 1, 0, 0], [tp, fn, fp, tn]), np.repeat([1, 0, 1, 0], [tp, fn, fp, tn])
+    return np.repeat([1, 1, 0, 0], [tp, fn, fp, tn]), np.repeat(
+        [1, 0, 1, 0], [tp, fn, fp, tn]
+    )
 
 
 def test_beta_one_is_the_ordinary_f1():
@@ -26,7 +28,9 @@ def test_the_formula_with_precision_and_recall():
     for tp, fn, fp in ((3, 1, 2), (10, 40, 5), (7, 0, 90)):
         P, R = tp / (tp + fp), tp / (tp + fn)
         for beta in (0.3, 2.0, 5.0):
-            assert f_beta(*counts(tp, fn, fp, 11), beta) == pytest.approx((1 + beta**2) * P * R / (beta**2 * P + R))
+            assert f_beta(*counts(tp, fn, fp, 11), beta) == pytest.approx(
+                (1 + beta**2) * P * R / (beta**2 * P + R)
+            )
 
 
 def test_with_beta_two_a_miss_is_worth_four_false_alarms():
@@ -48,9 +52,15 @@ def test_a_beta_of_zero_or_less_is_refused():
 
 
 def test_the_best_cut_on_a_few_rows():
-    labels, scores = np.array([1, 0, 1, 0, 0, 0, 1]), np.array([0.9, 0.8, 0.7, 0.4, 0.3, 0.25, 0.2])
+    labels, scores = (
+        np.array([1, 0, 1, 0, 0, 0, 1]),
+        np.array([0.9, 0.8, 0.7, 0.4, 0.3, 0.25, 0.2]),
+    )
     # Careful: only 0.9. Greedy for finds: everything.
-    assert best_cut(labels, scores, 0.1)[0] == 0.9 and best_cut(labels, scores, 5.0)[0] == 0.2
+    assert (
+        best_cut(labels, scores, 0.1)[0] == 0.9
+        and best_cut(labels, scores, 5.0)[0] == 0.2
+    )
     cut, value = best_cut(labels, scores, 1.0)
     assert (cut, value) == pytest.approx((0.7, 4 / 6))
 
@@ -62,14 +72,18 @@ def test_no_other_cut_is_better():
     for beta in (0.5, 3.0):
         cut, value = best_cut(labels, scores, beta)
         assert value == pytest.approx(f_beta(labels, (scores >= cut).astype(int), beta))
-        assert value == pytest.approx(max(f_beta(labels, (scores >= t).astype(int), beta) for t in scores))
+        assert value == pytest.approx(
+            max(f_beta(labels, (scores >= t).astype(int), beta) for t in scores)
+        )
 
 
 def test_it_agrees_with_scikit_learn():
     metrics = pytest.importorskip("sklearn.metrics")
     rng = np.random.default_rng(1)
     labels, predictions = (rng.random((2, 200)) < 0.4).astype(int)
-    assert f_beta(labels, predictions, 1.7) == pytest.approx(metrics.fbeta_score(labels, predictions, beta=1.7))
+    assert f_beta(labels, predictions, 1.7) == pytest.approx(
+        metrics.fbeta_score(labels, predictions, beta=1.7)
+    )
 
 
 def test_what_is_passed_in_stays():

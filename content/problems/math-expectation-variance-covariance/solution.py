@@ -8,7 +8,9 @@ def expectation(values: np.ndarray, probabilities: np.ndarray) -> float:
 
 def variance(values: np.ndarray, probabilities: np.ndarray) -> float:
     """The average squared distance from the expectation. Both (K,)."""
-    return expectation((values - expectation(values, probabilities)) ** 2, probabilities)
+    return expectation(
+        (values - expectation(values, probabilities)) ** 2, probabilities
+    )
 
 
 def covariance(x: np.ndarray, y: np.ndarray, ddof: int = 0) -> float:

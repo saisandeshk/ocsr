@@ -10,9 +10,11 @@ def retry(
     sleep: Callable[[float], object],
     rng: random.Random,
 ) -> object:
-    """The result of work(), which is called up to `tries` times while it fails with a ConnectionError or TimeoutError.
+    """The result of work(), which is called up to `tries` times while it fails
+    with a ConnectionError or TimeoutError.
 
-    After failure k = 0, 1, … it sleeps for a random time from 0 to min(cap, base * 2**k).
+    After failure k = 0, 1, … it sleeps for a random time from 0
+    to min(cap, base * 2**k).
     """
     for k in range(tries):
         try:

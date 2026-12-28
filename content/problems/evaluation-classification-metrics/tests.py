@@ -18,7 +18,9 @@ def area(labels, scores):
 
 def test_precision_and_recall_by_hand():
     # Three alarms, two of them right. Four real cases, two of them found.
-    got = precision_recall_f1(np.array([1, 1, 0, 1, 1, 0]), np.array([1, 1, 1, 0, 0, 0]))
+    got = precision_recall_f1(
+        np.array([1, 1, 0, 1, 1, 0]), np.array([1, 1, 1, 0, 0, 0])
+    )
     assert np.allclose(got, [2 / 3, 2 / 4, 4 / 7])
 
 
@@ -38,7 +40,9 @@ def test_who_always_raises_an_alarm_finds_all():
 def test_the_points_of_the_curve():
     fpr, tpr, thresholds = roc_curve(LABELS, SCORES)
     assert np.array_equal(thresholds, [np.inf, 0.9, 0.6, 0.4, 0.1])
-    assert np.allclose(fpr, [0, 0, 1 / 3, 2 / 3, 1]) and np.allclose(tpr, [0, 0.5, 0.5, 1, 1])
+    assert np.allclose(fpr, [0, 0, 1 / 3, 2 / 3, 1]) and np.allclose(
+        tpr, [0, 0.5, 0.5, 1, 1]
+    )
 
 
 def test_equal_scores_give_one_point():

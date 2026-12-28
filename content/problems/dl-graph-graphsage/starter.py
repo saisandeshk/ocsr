@@ -16,5 +16,8 @@ def embed(
     sizes: list[int],
     rng: np.random.Generator,
 ) -> np.ndarray:
-    """The features of one node after len(weights) layers. Layer k asks sizes[k] neighbors."""
+    """The features of one node after len(weights) layers.
+
+    Layer k asks sizes[k] neighbors.
+    """
     ...

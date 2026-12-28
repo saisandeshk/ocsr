@@ -29,7 +29,11 @@ def test_the_seven_billion_model_with_its_tied_table():
 
 
 def test_the_next_step_would_be_too_wide():
-    for budget, blocks, vocab in ((125_000_000, 12, 32_000), (10**9, 24, 50_000), (7 * 10**6, 3, 5000)):
+    for budget, blocks, vocab in (
+        (125_000_000, 12, 32_000),
+        (10**9, 24, 50_000),
+        (7 * 10**6, 3, 5000),
+    ):
         d = widest(budget, blocks, vocab)
         assert d % 64 == 0
         assert count(d, blocks, vocab) <= budget < count(d + 64, blocks, vocab)

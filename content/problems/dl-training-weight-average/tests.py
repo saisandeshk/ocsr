@@ -26,13 +26,18 @@ def test_at_first_it_is_a_plain_mean():
 
 def test_later_the_decay_takes_over():
     # Decay 0.5: 4, then the mean of 4 and 8, then halfway to 2, then halfway to 0.
-    assert np.allclose([after(0.5, [4, 8, 2, 0][:n]) for n in (1, 2, 3, 4)], [4, 6, 4, 2])
+    assert np.allclose(
+        [after(0.5, [4, 8, 2, 0][:n]) for n in (1, 2, 3, 4)], [4, 6, 4, 2]
+    )
 
 
 def test_a_long_run_agrees_with_weights_that_fade():
     values, d = np.random.default_rng(1).normal(size=60), 0.9
-    # The first ten are averaged evenly. From then on, everything old fades by d with each update.
-    want = d**50 * values[:10].mean() + sum((1 - d) * d ** (59 - i) * values[i] for i in range(10, 60))
+    # The first ten are averaged evenly.
+    # From then on, everything old fades by d with each update.
+    want = d**50 * values[:10].mean() + sum(
+        (1 - d) * d ** (59 - i) * values[i] for i in range(10, 60)
+    )
     assert np.isclose(after(d, values), want)
 
 
@@ -70,7 +75,11 @@ def test_the_caller_may_change_what_was_returned():
 
 
 def test_the_noise_that_is_left_agrees_with_the_formula():
-    rng, w, means = np.random.default_rng(3), np.zeros(4000), {d: WeightAverage(d) for d in (0.5, 0.95)}
+    rng, w, means = (
+        np.random.default_rng(3),
+        np.zeros(4000),
+        {d: WeightAverage(d) for d in (0.5, 0.95)},
+    )
     for _ in range(300):
         w = 0.8 * w + rng.normal(size=4000)
         for mean in means.values():

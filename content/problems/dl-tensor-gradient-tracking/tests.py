@@ -27,7 +27,15 @@ def test_a_sum_broadcasts():
     assert np.array_equal(add_records(a, b)["data"], [[11, 22], [13, 24]])
 
 
-@pytest.mark.parametrize("a, b, want", [(True, False, True), (False, True, True), (True, True, True), (False, False, False)])
+@pytest.mark.parametrize(
+    "a, b, want",
+    [
+        (True, False, True),
+        (False, True, True),
+        (True, True, True),
+        (False, False, False),
+    ],
+)
 def test_a_sum_needs_a_gradient_if_one_input_does(a, b, want):
     left, right = (make_tensor_record(np.zeros(2), requires_grad=x) for x in (a, b))
     assert add_records(left, right)["requires_grad"] is want
@@ -40,7 +48,10 @@ def test_a_sum_stays_on_the_device_of_both():
 
 def test_two_devices_cannot_be_added():
     with pytest.raises(ValueError):
-        add_records(make_tensor_record(np.zeros(2)), make_tensor_record(np.zeros(2), device="cuda:0"))
+        add_records(
+            make_tensor_record(np.zeros(2)),
+            make_tensor_record(np.zeros(2), device="cuda:0"),
+        )
 
 
 def test_the_mark_goes_through_a_chain_until_it_is_detached():
@@ -80,6 +91,10 @@ def test_no_record_is_changed():
     to_device_record(rec, "cuda:0")
     add_records(rec, other)
     add_records(other, rec)
-    assert (rec["device"], rec["requires_grad"], other["requires_grad"]) == ("cpu", True, False)
+    assert (rec["device"], rec["requires_grad"], other["requires_grad"]) == (
+        "cpu",
+        True,
+        False,
+    )
     assert np.array_equal(rec["data"], [1.0, 2.0])
     assert np.array_equal(other["data"], [3.0, 4.0])

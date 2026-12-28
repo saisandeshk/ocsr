@@ -30,25 +30,39 @@ def test_it_goes_beyond_the_answer_with_the_text():
 
 
 def test_the_network_is_called_once_with_both_halves():
-    model, x, ids = Model(), np.random.default_rng(0).normal(size=(3, 2)), np.array([4, 0, 1])
+    model, x, ids = (
+        Model(),
+        np.random.default_rng(0).normal(size=(3, 2)),
+        np.array([4, 0, 1]),
+    )
     guided(model, ids, 7, 2.5)(x, 12)
     assert len(model.calls) == 1
     seen, t, asked = model.calls[0]
-    assert np.array_equal(seen, np.concatenate([x, x])) and t == 12 and asked.tolist() == [4, 0, 1, 7, 7, 7]
+    assert (
+        np.array_equal(seen, np.concatenate([x, x]))
+        and t == 12
+        and asked.tolist() == [4, 0, 1, 7, 7, 7]
+    )
 
 
 def test_the_same_function_serves_every_step():
     model = Model()
     predict = guided(model, np.array([1, 1]), 0, 2)
     got = [predict(np.zeros((2, 1)), t) for t in (5, 3)]
-    assert np.allclose(got[0], 25) and np.allclose(got[1], 23) and [c[1] for c in model.calls] == [5, 3]
+    assert (
+        np.allclose(got[0], 25)
+        and np.allclose(got[1], 23)
+        and [c[1] for c in model.calls] == [5, 3]
+    )
 
 
 def test_dropping_follows_the_numbers_of_the_generator():
     ids = np.array([3, 1, 4, 1, 5, 9, 2, 6])
     u = np.random.default_rng(1).random(8)
     got = drop_condition(ids, 0.4, 0, np.random.default_rng(1))
-    assert got.tolist() == [0 if v < 0.4 else i for v, i in zip(u, ids)] and np.issubdtype(got.dtype, np.integer)
+    assert got.tolist() == [
+        0 if v < 0.4 else i for v, i in zip(u, ids)
+    ] and np.issubdtype(got.dtype, np.integer)
 
 
 def test_never_and_always():
@@ -65,7 +79,10 @@ def test_guidance_moves_the_pictures_and_makes_them_alike():
         results.append(mod.ddim_sample(predict, noise, 60, bars))
     means, spreads = [x.mean() for x in results], [x.std() for x in results]
     assert abs(means[0] + 1) < 0.05 and abs(spreads[0] - 0.5) < 0.05
-    assert means[2] < means[1] < means[0] - 0.2 and spreads[2] < spreads[1] < spreads[0] - 0.1
+    assert (
+        means[2] < means[1] < means[0] - 0.2
+        and spreads[2] < spreads[1] < spreads[0] - 0.1
+    )
 
 
 def test_what_is_passed_in_stays_as_it_was():

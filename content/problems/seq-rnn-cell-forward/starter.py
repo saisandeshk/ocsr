@@ -11,6 +11,7 @@ def rnn_cell_forward(
 ) -> np.ndarray:
     """The new memory (N, H) after one step.
 
-    x: (N, D). h_prev: (N, H). weight_ih: (H, D). weight_hh: (H, H). bias_ih, bias_hh: (H,).
+    x: (N, D). h_prev: (N, H). weight_ih: (H, D). weight_hh: (H, H).
+    bias_ih, bias_hh: (H,).
     """
     ...

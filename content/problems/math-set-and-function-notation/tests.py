@@ -21,7 +21,10 @@ def test_the_same_pair_twice_is_no_fault():
 
 
 def test_inputs_may_share_an_output():
-    assert function_faults([(x, x * x) for x in range(-3, 4)], set(range(-3, 4))) == (set(), set())
+    assert function_faults([(x, x * x) for x in range(-3, 4)], set(range(-3, 4))) == (
+        set(),
+        set(),
+    )
 
 
 def test_the_way_back_from_squares_fails_in_both_ways():
@@ -51,4 +54,8 @@ def test_nothing_that_was_passed_in_is_changed():
     pairs, domain, table = [("a", 1), ("b", 2)], {"a", "c"}, {"a": 1, "b": 2}
     function_faults(pairs, domain)
     undo(table)
-    assert (pairs, domain, table) == ([("a", 1), ("b", 2)], {"a", "c"}, {"a": 1, "b": 2})
+    assert (pairs, domain, table) == (
+        [("a", 1), ("b", 2)],
+        {"a", "c"},
+        {"a": 1, "b": 2},
+    )

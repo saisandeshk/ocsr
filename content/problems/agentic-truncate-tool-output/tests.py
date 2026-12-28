@@ -8,7 +8,9 @@ def lines(n, length=9):
 
 
 def test_a_short_text_stays_as_it_is():
-    assert shorten("a\nb\n", 60) == "a\nb\n" and shorten("x" * 60, 60, width=5) == "x" * 60
+    assert (
+        shorten("a\nb\n", 60) == "a\nb\n" and shorten("x" * 60, 60, width=5) == "x" * 60
+    )
 
 
 def test_long_lines_are_cut_first():
@@ -18,7 +20,12 @@ def test_long_lines_are_cut_first():
 def test_the_middle_is_left_out_and_counted():
     # Lines of 9 letters and a break. A quarter of 100 is room for two at the start.
     got = shorten(lines(1000), 100).split("\n")
-    assert got == ["000000000", "000000001", "[… 993 lines left out …]", *(f"{i:09}" for i in range(995, 1000))]
+    assert got == [
+        "000000000",
+        "000000001",
+        "[… 993 lines left out …]",
+        *(f"{i:09}" for i in range(995, 1000)),
+    ]
 
 
 def test_it_is_never_longer_than_allowed_and_as_long_as_possible():
@@ -30,7 +37,12 @@ def test_it_is_never_longer_than_allowed_and_as_long_as_possible():
             left_out = int(got[at].split()[1])
             assert left_out == n - (len(got) - 1)
             # With one more line from the end it would be too long.
-            more = [*got[:at], f"[… {left_out - 1} lines left out …]", f"{n - (len(got) - at):09}", *got[at + 1 :]]
+            more = [
+                *got[:at],
+                f"[… {left_out - 1} lines left out …]",
+                f"{n - (len(got) - at):09}",
+                *got[at + 1 :],
+            ]
             assert len("\n".join(more)) > most
             assert sum(len(x) + 1 for x in got[:at]) <= most / 4
 

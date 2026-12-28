@@ -1,5 +1,6 @@
 def plan(tensors: list[tuple[str, int, int, int]]) -> tuple[dict[str, int], int]:
-    """A first byte for each tensor (name, size, first line, last line), and how large the block has to be."""
+    """A first byte for each tensor (name, size, first line, last line),
+    and how large the block has to be."""
     place: dict[str, int] = {}
     put: list[tuple[int, int, int, int]] = []  # first byte, end, first line, last line
     for name, size, first, last in sorted(tensors, key=lambda t: (-t[1], t[2], t[0])):
@@ -16,4 +17,10 @@ def plan(tensors: list[tuple[str, int, int, int]]) -> tuple[dict[str, int], int]
 
 def most_alive(tensors: list[tuple[str, int, int, int]]) -> int:
     """The most bytes that are needed at one time. No plan can do with less."""
-    return max((sum(size for _, size, a, b in tensors if a <= t <= b) for _, _, t, _ in tensors), default=0)
+    return max(
+        (
+            sum(size for _, size, a, b in tensors if a <= t <= b)
+            for _, _, t, _ in tensors
+        ),
+        default=0,
+    )

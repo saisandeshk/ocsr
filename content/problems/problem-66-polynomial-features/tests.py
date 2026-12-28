@@ -11,7 +11,9 @@ expand = _module.expand
 
 def test_powers_of_a_single_feature():
     assert products(1, 3) == [(), (0,), (0, 0), (0, 0, 0)]
-    assert np.allclose(expand(np.array([[2.0], [-3.0]]), 3), [[1, 2, 4, 8], [1, -3, 9, -27]])
+    assert np.allclose(
+        expand(np.array([[2.0], [-3.0]]), 3), [[1, 2, 4, 8], [1, -3, 9, -27]]
+    )
 
 
 def test_three_features_and_two_factors():
@@ -23,7 +25,9 @@ def test_three_features_and_two_factors():
 
 def test_only_the_one_for_degree_zero():
     assert products(4, 0) == [()]
-    assert np.allclose(expand(np.array([[7.0, 8.0], [9.0, 1.0], [0.0, 0.0]]), 0), np.ones((3, 1)))
+    assert np.allclose(
+        expand(np.array([[7.0, 8.0], [9.0, 1.0], [0.0, 0.0]]), 0), np.ones((3, 1))
+    )
 
 
 def test_each_product_occurs_once():

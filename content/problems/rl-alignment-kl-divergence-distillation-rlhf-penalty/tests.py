@@ -35,9 +35,13 @@ def test_a_sum_over_the_words_and_a_mean_over_the_rows():
     p, q = np.vstack([HALF, HALF, HALF]), np.vstack([QUARTER, HALF, HALF])
     assert np.isclose(distillation_loss(p, q), 0.5 * np.log(4 / 3) / 3)
     p, q = _random(5, 7, seed=1), _random(5, 7, seed=2)
-    want = np.mean([sum(a * np.log(a / b) for a, b in zip(*rows)) for rows in zip(p, q)])
+    want = np.mean(
+        [sum(a * np.log(a / b) for a, b in zip(*rows)) for rows in zip(p, q)]
+    )
     assert np.isclose(distillation_loss(p, q), want)
-    assert isinstance(distillation_loss(p, q), float) and isinstance(rlhf_kl_penalty(p, q, 1.0), float)
+    assert isinstance(distillation_loss(p, q), float) and isinstance(
+        rlhf_kl_penalty(p, q, 1.0), float
+    )
 
 
 def test_a_word_without_weight_adds_nothing():
@@ -55,6 +59,7 @@ def test_what_the_other_finds_impossible_costs_infinitely_much():
 
 
 def test_nothing_is_added_to_the_probabilities():
-    # A word with the probability 1e-20 costs 1/2 log(1/2 / 1e-20), which a small number inside would cut off.
+    # A word with the probability 1e-20 costs 1/2 log(1/2 / 1e-20),
+    # which a small number inside would cut off.
     got = distillation_loss(HALF, np.array([[1 - 1e-20, 1e-20]]))
     assert np.isclose(got, 0.5 * np.log(0.5) + 0.5 * np.log(0.5e20), rtol=1e-12)

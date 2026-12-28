@@ -12,10 +12,14 @@ def difference(pair: dict) -> int:
 
 
 def balanced(pairs: list[dict], width: int) -> list[dict]:
-    """The pairs that stay if longer and shorter answers have to win equally often at every difference in length."""
+    """The pairs that stay if longer and shorter answers have to win equally often
+    at every difference in length."""
     kind = lambda d: ((abs(d) - 1) // width, d > 0)
     counts = Counter(kind(d) for d in map(difference, pairs) if d != 0)
-    room = {(group, longer): min(n, counts[group, not longer]) for (group, longer), n in counts.items()}
+    room = {
+        (group, longer): min(n, counts[group, not longer])
+        for (group, longer), n in counts.items()
+    }
     kept = []
     for pair in pairs:
         d = difference(pair)

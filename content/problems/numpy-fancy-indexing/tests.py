@@ -30,7 +30,11 @@ def test_all_of_them_is_a_full_sorting():
 def test_as_many_rows_as_columns():
     scores = np.array([[1.0, 2.0, 3.0], [6.0, 5.0, 4.0], [8.0, 9.0, 7.0]])
     indexes, values = top_k(scores, 3)
-    assert indexes.tolist() == [[2, 1, 0], [0, 1, 2], [1, 0, 2]] and values.tolist() == [[3, 2, 1], [6, 5, 4], [9, 8, 7]]
+    assert indexes.tolist() == [
+        [2, 1, 0],
+        [0, 1, 2],
+        [1, 0, 2],
+    ] and values.tolist() == [[3, 2, 1], [6, 5, 4], [9, 8, 7]]
 
 
 def test_scores_below_0():
@@ -42,7 +46,10 @@ def test_the_values_stand_at_the_indexes():
     indexes, values = top_k(scores, 7)
     for b in range(6):
         want = sorted(range(30), key=lambda v: (-scores[b, v], v))[:7]
-        assert indexes[b].tolist() == want and values[b].tolist() == scores[b, want].tolist()
+        assert (
+            indexes[b].tolist() == want
+            and values[b].tolist() == scores[b, want].tolist()
+        )
 
 
 def test_the_scores_are_left_as_they_were():

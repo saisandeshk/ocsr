@@ -22,4 +22,8 @@ class InOrder:
 
     def missing(self) -> list[int]:
         """The numbers that others are waiting for."""
-        return [n for n in range(self.next, max(self.waiting, default=0)) if n not in self.waiting]
+        return [
+            n
+            for n in range(self.next, max(self.waiting, default=0))
+            if n not in self.waiting
+        ]

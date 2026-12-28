@@ -1,8 +1,13 @@
 import numpy as np
 
 
-def rule(baskets: np.ndarray, left: list[int], right: list[int]) -> tuple[float, float, float]:
-    """Support, confidence and lift of the rule "who buys left also buys right". baskets: (N, d) of 0 and 1."""
+def rule(
+    baskets: np.ndarray, left: list[int], right: list[int]
+) -> tuple[float, float, float]:
+    """Support, confidence and lift of the rule "who buys left also buys right".
+
+    baskets: (N, d) of 0 and 1.
+    """
     has_left = (baskets[:, left] != 0).all(axis=1)
     has_right = (baskets[:, right] != 0).all(axis=1)
     support = (has_left & has_right).mean()

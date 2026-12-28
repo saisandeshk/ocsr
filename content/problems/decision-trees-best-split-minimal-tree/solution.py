@@ -6,8 +6,11 @@ gini_impurity = load_solution("decision-trees-gini-impurity").gini_impurity
 information_gain = load_solution("decision-trees-information-gain").information_gain
 
 
-def find_best_split(input: np.ndarray, labels: np.ndarray) -> tuple[int, float, float] | None:
-    """The question "feature <= threshold" that gains most, as (feature, threshold, gain), or None.
+def find_best_split(
+    input: np.ndarray, labels: np.ndarray
+) -> tuple[int, float, float] | None:
+    """The question "feature <= threshold" that gains most,
+    as (feature, threshold, gain), or None.
 
     input: (N, D). labels: (N,), whole numbers.
     """
@@ -24,8 +27,13 @@ def find_best_split(input: np.ndarray, labels: np.ndarray) -> tuple[int, float, 
 
 
 def build_tree(input: np.ndarray, labels: np.ndarray, max_depth: int) -> dict:
-    """{"leaf": True, "prediction": label} or {"leaf": False, "feature", "threshold", "left", "right"}."""
-    split = find_best_split(input, labels) if max_depth > 0 and gini_impurity(labels) > 0 else None
+    """{"leaf": True, "prediction": label} or {"leaf": False, "feature", "threshold",
+    "left", "right"}."""
+    split = (
+        find_best_split(input, labels)
+        if max_depth > 0 and gini_impurity(labels) > 0
+        else None
+    )
     if split is None:
         values, counts = np.unique(labels, return_counts=True)
         return {"leaf": True, "prediction": int(values[counts.argmax()])}
@@ -46,7 +54,11 @@ def predict_tree(tree: dict, input: np.ndarray) -> np.ndarray:
     def leaf(row):
         node = tree
         while not node["leaf"]:
-            node = node["left"] if row[node["feature"]] <= node["threshold"] else node["right"]
+            node = (
+                node["left"]
+                if row[node["feature"]] <= node["threshold"]
+                else node["right"]
+            )
         return node["prediction"]
 
     return np.array([leaf(row) for row in input], dtype=int)

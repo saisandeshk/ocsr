@@ -9,7 +9,12 @@ rebuild, best_order = mod.rebuild, mod.best_order
 
 
 def step(name, files="", seconds=1, needs=""):
-    return {"name": name, "files": files.split(), "seconds": seconds, "needs": needs.split()}
+    return {
+        "name": name,
+        "files": files.split(),
+        "seconds": seconds,
+        "needs": needs.split(),
+    }
 
 
 def names(steps):
@@ -49,16 +54,27 @@ STEPS = [
 
 
 def test_all_steps_after_the_changed_one_run_again():
-    assert rebuild(STEPS, {"app"}) == ["all", "list", "install"] and rebuild(STEPS, {"wants", "app"}) == ["all", "list", "install"]
+    assert rebuild(STEPS, {"app"}) == ["all", "list", "install"] and rebuild(
+        STEPS, {"wants", "app"}
+    ) == ["all", "list", "install"]
 
 
 def test_a_later_change_leaves_the_steps_before_it():
     order = [step("a", "x"), step("b"), step("c", "y z"), step("d")]
-    assert rebuild(order, {"z"}) == ["c", "d"] and rebuild(order, {"z", "x"}) == ["a", "b", "c", "d"]
+    assert rebuild(order, {"z"}) == ["c", "d"] and rebuild(order, {"z", "x"}) == [
+        "a",
+        "b",
+        "c",
+        "d",
+    ]
 
 
 def test_nothing_changed_or_nothing_that_is_copied():
-    assert rebuild(STEPS, set()) == [] and rebuild(STEPS, {"notes.txt"}) == [] and rebuild([], {"app"}) == []
+    assert (
+        rebuild(STEPS, set()) == []
+        and rebuild(STEPS, {"notes.txt"}) == []
+        and rebuild([], {"app"}) == []
+    )
 
 
 def test_the_slow_step_goes_above_the_file_that_changes():
@@ -67,8 +83,13 @@ def test_the_slow_step_goes_above_the_file_that_changes():
 
 
 def test_every_step_comes_after_what_it_needs():
-    # The compiler is slow and depends on a file that changes often. It must stay behind it all the same.
-    steps = [step("run", "", 5, "build"), step("build", "", 60, "source"), step("source", "main.c", 1)]
+    # The compiler is slow and depends on a file that changes often.
+    # It must stay behind it all the same.
+    steps = [
+        step("run", "", 5, "build"),
+        step("build", "", 60, "source"),
+        step("source", "main.c", 1),
+    ]
     assert names(best_order(steps, {"main.c": 0.95})) == ["source", "build", "run"]
 
 
@@ -81,7 +102,10 @@ def test_the_expected_time_is_the_lowest_of_all_orders():
         step("code", "app wants", 1, "tools"),
         step("tests", "", 12, "code install"),
     ]
-    for chance in ({"data.csv": 0.3, "wants": 0.2, "app": 0.8}, {"data.csv": 0.02, "wants": 0.5, "app": 0.5}):
+    for chance in (
+        {"data.csv": 0.3, "wants": 0.2, "app": 0.8},
+        {"data.csv": 0.02, "wants": 0.5, "app": 0.5},
+    ):
         got = best_order(steps, chance)
         assert sorted(names(got)) == sorted(names(steps))
         assert math.isclose(cost(got, chance), cheapest(steps, chance), rel_tol=1e-9)
@@ -89,7 +113,12 @@ def test_the_expected_time_is_the_lowest_of_all_orders():
 
 def test_a_file_that_is_copied_twice_counts_once():
     # b copies the same file as a. Counted twice, it would look worse than c.
-    steps = [step("a", "x", 1), step("b", "x", 10, "a"), step("c", "y", 10, "a"), step("d", "", 100, "b")]
+    steps = [
+        step("a", "x", 1),
+        step("b", "x", 10, "a"),
+        step("c", "y", 10, "a"),
+        step("d", "", 100, "b"),
+    ]
     chance = {"x": 0.5, "y": 0.3}
     got = best_order(steps, chance)
     assert names(got) == ["a", "b", "d", "c"]
@@ -98,4 +127,8 @@ def test_a_file_that_is_copied_twice_counts_once():
 def test_the_steps_themselves_come_back_unchanged():
     before = copy.deepcopy(STEPS)
     got = best_order(STEPS, {"app": 0.5, "wants": 0.5})
-    assert STEPS == before and all(any(s is t for t in STEPS) for s in got) and len(got) == 4
+    assert (
+        STEPS == before
+        and all(any(s is t for t in STEPS) for s in got)
+        and len(got) == 4
+    )

@@ -16,5 +16,6 @@ def greedy_decode(
     num_new_tokens: int,
     end_token: int | None = None,
 ) -> np.ndarray:
-    """The texts (B, T) with at most num_new_tokens more words, each the best one at its time."""
+    """The texts (B, T) with at most num_new_tokens more words,
+    each the best one at its time."""
     ...

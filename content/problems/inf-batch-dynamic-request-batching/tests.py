@@ -52,7 +52,10 @@ def test_sorting_saves_most_of_the_padding():
     rng = random.Random(2)
     lengths = [int(rng.lognormvariate(4, 1)) + 1 for _ in range(2000)]
     mixed = [list(range(i, min(i + 16, 2000))) for i in range(0, 2000, 16)]
-    assert padding_share(lengths, mixed) > 0.6 and padding_share(lengths, make_batches(lengths, 4096)) < 0.05
+    assert (
+        padding_share(lengths, mixed) > 0.6
+        and padding_share(lengths, make_batches(lengths, 4096)) < 0.05
+    )
 
 
 def test_no_texts_need_no_batches():

@@ -27,7 +27,8 @@ def some(M, K, L, N, seed=0):
 
 
 def test_both_ways_counted_by_hand():
-    # (2, 3) (3, 4) is 24, (2, 4) (4, 5) is 40. (3, 4) (4, 5) is 60, (2, 3) (3, 5) is 30.
+    # (2, 3) (3, 4) is 24, (2, 4) (4, 5) is 40.
+    # (3, 4) (4, 5) is 60, (2, 3) (3, 5) is 30.
     assert costs(*some(2, 3, 4, 5)) == (64, 90)
 
 
@@ -48,7 +49,11 @@ def test_the_product_is_right_for_many_shapes():
 
 
 def test_the_cheaper_way_is_taken():
-    for shape, first in (((9, 2, 9, 1), ((2, 9), (9, 1))), ((1, 9, 2, 9), ((1, 9), (9, 2))), ((4, 4, 4, 4), ((4, 4), (4, 4)))):
+    for shape, first in (
+        ((9, 2, 9, 1), ((2, 9), (9, 1))),
+        ((1, 9, 2, 9), ((1, 9), (9, 2))),
+        ((4, 4, 4, 4), ((4, 4), (4, 4))),
+    ):
         Noted.seen = []
         product_of_three(*(a.view(Noted) for a in some(*shape)))
         assert len(Noted.seen) == 2 and Noted.seen[0] == first, shape
@@ -60,7 +65,9 @@ def test_no_large_matrix_is_built_in_the_middle():
     got = product_of_three(A, B, x)
     peak = tracemalloc.get_traced_memory()[1]
     tracemalloc.stop()
-    assert np.allclose(got, 3000) and peak < 1_000_000  # the matrix (1500, 1500) takes 18,000,000 bytes
+    assert (
+        np.allclose(got, 3000) and peak < 1_000_000
+    )  # the matrix (1500, 1500) takes 18,000,000 bytes
 
 
 def test_the_counts_are_plain_whole_numbers():
