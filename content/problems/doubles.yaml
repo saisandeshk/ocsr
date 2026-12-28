@@ -474,3 +474,22 @@ rl-dueling-networks: [research-dueling-q, research-dueling-centered-advantage, r
 research-dqn-td-target: [rl-dqn-basics, research-dqn-epsilon-schedule, research-dqn-clipped-td-error]
 research-double-dqn-target: [research-double-dqn-greedy-action, research-double-dqn-overestimation-gap]
 rl-target-networks: [research-ddpg-soft-update]
+
+# basics
+python-names-objects-names: [python-what-a-variable-is]
+python-functions-as-objects:
+  [python-what-a-function-is, python-functions-assemble-pipeline, python-functions-as-values-assemble-pipeline]
+python-functions-arguments: [python-functions-defining-calling]
+python-names-identity: [python-lists-copying-nesting]
+python-oop-vector-views: [python-names-views-copies]
+python-content-hash-and-cache-path: [python-content-addressed-store, python-verified-checkout]
+python-strings-splitting-joining: [python-strings-searching-cleanup]
+python-strings-formatting: [python-strings-sales-report]
+python-lists-indexing-slicing: [python-strings-indexing-slicing]
+python-lists-adding-removing: [python-dicts-iterating-views, python-lists-inventory-cleanup]
+python-lists-comprehensions: [python-tuples-packing-unpacking]
+python-tuples-dict-keys: [python-tuples-route-analysis]
+python-dicts-reading-updating: [python-dicts-order-summary]
+python-sets-basics: [python-sets-comprehensions-use-cases]
+python-sets-operations: [python-sets-event-analysis]
+python-layer-cache-cascade: [python-dockerfile-rebuild-cost]
