@@ -334,3 +334,9 @@ sheet-longest-common-subsequence: [dsa-lcs]
 sheet-zero-one-knapsack: [dsa-knapsack]
 sheet-dijkstra-shortest-paths: [dsa-graph-shortest-path]
 data-storage-hash-tables: [dsa-hashtable]
+
+# machines
+mlc-map-cuda-grid-dimensions: [systems-perf-real-kernels-cuda-triton]
+mlc-loop-tiling-interchange: [perf-cache-aware-algorithm]
+inf-roofline-model-analysis: [perf-memory-bandwidth-calculator]
+math-big-o-notation: [perf-algorithm-complexity-vs-constants]
