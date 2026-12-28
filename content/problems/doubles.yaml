@@ -362,3 +362,4 @@ vision-inception-module: [research-googlenet-conv-params, research-googlenet-inc
 research-zeiler-unpool: [research-zeiler-max-switches]
 research-unet-skip-concat: [research-unet-crop, research-unet-upsample]
 research-se-recalibrate: [research-se-squeeze, research-se-excitation]
+vision-content-style-loss: [vision-gram-matrix]
