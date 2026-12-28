@@ -685,11 +685,24 @@ export class Show {
   }
 }
 
+/** How many letters wide a line of code is. A tab goes to the next stop, as a browser draws it. */
+const TAB = 8;
+const across = (line: string) => {
+  let n = 0;
+  for (const c of line) n = c === "\t" ? (Math.floor(n / TAB) + 1) * TAB : n + 1;
+  return n;
+};
 /** Lines that are a little too long for a page beside the editor: how long, so that their letters can be as much smaller there as it takes
- *  (lesson.css). */
+ *  (lesson.css). One that is much too long has to be moved sideways in any case. */
 const wide = (text: string) => {
-  const most = Math.max(...text.split("\n").map((l) => l.length));
-  return most > 70 && most <= 92 ? ` style="--wide: ${most}"` : "";
+  const most = Math.max(
+    ...text
+      .split("\n")
+      .map(across)
+      .filter((n) => n <= 92),
+    0,
+  );
+  return most > 70 ? ` style="--wide: ${most}"` : "";
 };
 const HIDE =
   /^<\/?(?:div|section|center|p|details|summary|button|canvas|label|input|select|option|textarea|iframe|script|style|svg|form|a|img|font|span|table|tr|td|th|tbody|thead|ul|ol|li|h\d|hr|video|audio|source)\b/i;
