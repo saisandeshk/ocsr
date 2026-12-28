@@ -8,6 +8,7 @@ import { slug } from "./courses.ts";
 import { picture, type CaseProblem } from "./examples.ts";
 import { review } from "./exercise.ts";
 import { faults, fences } from "./lesson.ts";
+import { measure } from "./figure.ts";
 import { inline, parse, parseInfo, plain, type Node } from "./markdown.ts";
 import { ready } from "./paint.ts";
 import { fold, Show } from "./show.ts";
@@ -311,10 +312,15 @@ const tidy = (head: string) =>
     .replace(/^(\w+): ([^'"|>\[{\n].*: .*)$/gm, (_, k, v) => `${k}: ${JSON.stringify(v)}`)
     .replace(/^(\w+): '(.*)'\s*$/gm, (_, k, v) => `${k}: ${JSON.stringify(v.replaceAll("''", "'"))}`);
 
+/** Where a picture lies that belongs to a page of ours, by its address in the page: problem/<name>/<file>. */
+export const pictureAt = (path: string) =>
+  /^problem\/([\w-]+\/[\w-]+\.svg)$/.exec(path)?.[1].replace(/^/, "content/problems/");
 const link =
   (t: TrenTorch, p: ProblemAt, ids: Set<string>) =>
   (href: string): Target => {
     if (/^[a-z][a-z0-9+.-]*:/i.test(href)) return { kind: "web", url: href };
+    if (/^[\w-]+\.svg$/.test(href))
+      return { kind: "figure", path: `problem/${p.ref.slice("trentorch/".length)}/${href}` };
     if (href.startsWith("#"))
       return ids.has(href.slice(1))
         ? { kind: "doc", ref: p.ref, id: href.slice(1), title: p.title }
@@ -327,6 +333,10 @@ const link =
       ? { kind: "doc", ref: hit.ref, title: hit.title }
       : { kind: "dead", why: "This page is only on the TrenTorch website." };
   };
+const pictureOf = (own: Tree) => (path: string) => {
+  const at = pictureAt(path);
+  return at && own.has(at) ? measure(own.read(at)) : null;
+};
 type Parts = Record<string, Node[]>;
 /** The text by its ## headings, in lower case; "" is what comes before the first. A few files open a block with one backtick. */
 function parts(text: string): Parts {
@@ -508,7 +518,7 @@ export async function problemDoc(t: TrenTorch, p: ProblemAt, tree: Tree, own: Tr
     );
   if (there) statement.push(...parse(`### What the starter brings along\n\n\`\`\`python\n${there}\n\`\`\``));
   await ready(fences([...statement, ...theory, ...hints, ...later]).map((f) => parseInfo(f.info).lang));
-  const show = new Show({ link: link(t, p, headIds([...statement, ...theory])) });
+  const show = new Show({ link: link(t, p, headIds([...statement, ...theory])), figure: pictureOf(own) });
   const better = p.better && t.problems[p.better];
   let html = better
     ? show.blocks(parse(`> **There is a better one for this.** [${better.title}](${better.ref.slice(10)})`))
@@ -643,7 +653,7 @@ export async function solutionOf(
   const text = quiet(read("README.md"));
   const why = parts(text.replace(/^---\n[\s\S]*?\n---\n?/, "")).explanation ?? [];
   await ready([...fences(why).map((f) => parseInfo(f.info).lang), ...EXT.map(([, l]) => l)]);
-  const show = new Show({ link: link(t, p, headIds(why)) });
+  const show = new Show({ link: link(t, p, headIds(why)), figure: pictureOf(own) });
   const files = EXT.filter(([x]) => has(`solution.${x}`)).map(([x]) => ({
     path: `solution.${x === "py" && p.kind === "sql" ? "sql" : x}`,
     text: read(`solution.${x}`),

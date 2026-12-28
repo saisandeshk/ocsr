@@ -19,7 +19,7 @@ import { darken, measure, type Figure } from "./figure.ts";
 import { fences, lessonDoc, linesOf, nodesOf, pageDoc, type Faults } from "./lesson.ts";
 import { nameOf } from "../../../shared/labs.ts";
 import { labDoc, readLabs, type LabAt } from "./labs.ts";
-import { judgingOf, mended, problemDoc, readTrenTorch, solutionOf, type TrenTorch } from "./problem.ts";
+import { judgingOf, mended, pictureAt, problemDoc, readTrenTorch, solutionOf, type TrenTorch } from "./problem.ts";
 import { find, Folder, specs, type Spec, type Tree } from "./sources.ts";
 
 /** Raise when what is saved between runs changes shape. */
@@ -321,6 +321,8 @@ export class Library {
     return f;
   }
   drawing(path: string, dark: boolean): string {
+    const ours = pictureAt(path);
+    if (ours && this.own.has(ours)) return dark ? darken(this.own.read(ours)) : this.own.read(ours);
     const [c, ...r] = path.split("/");
     const at = posix.normalize(`courses/${c}/assets/${r.join("/")}`);
     if (!at.startsWith(`courses/${c}/assets/`) || !this.trees.courses?.has(at))

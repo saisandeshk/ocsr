@@ -206,6 +206,9 @@ def page_faults(name: str, page: str) -> list[str]:
     for to in sorted(set(re.findall(r"\]\(([\w-]+)\)", page))):
         if to not in problems() and not (HERE / to).is_dir():
             bad.append(f"a link leads to {to}, which is no problem of the desk")
+    pictures = {p.name for p in (HERE / name).glob("*.svg")}
+    named = set(re.findall(r"!\[[^\]]+\]\(([\w-]+\.svg)\)", page))
+    bad += [f"the picture {p} is not there" for p in sorted(named - pictures)] + [f"nothing shows the picture {p}" for p in sorted(pictures - named)]
     for line in re.findall(r"^.{85,}$", "\n".join(re.findall(r"```(?:python|text)[^\n]*\n(.*?)```", page, re.S)), re.M):
         bad.append(f"a line of {len(line)} characters in an example is cut off on the page: {line[:60]}…")
     return bad

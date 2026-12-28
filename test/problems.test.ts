@@ -29,7 +29,23 @@ test("each folder has a page, and only files that the desk looks for", () => {
   assert.ok(names.length);
   none(all.filter((n) => !readdirSync(join(dir, n)).length));
   const known = (n: string) => (mended.includes(n) ? [...FILES, "afterwards.md"] : FILES);
-  none(all.flatMap((n) => readdirSync(join(dir, n)).flatMap((f) => (known(n).includes(f) ? [] : [`${n}/${f}`]))));
+  // A page may have pictures, and shows all that it has.
+  const shown = (n: string) =>
+    (mended.includes(n) ? [] : [...read(n, "README.md").matchAll(/!\[[^\]]+\]\(([\w-]+\.svg)\)/g)]).map((m) => m[1]);
+  none(
+    all.flatMap((n) =>
+      readdirSync(join(dir, n))
+        .filter((f) => ![...known(n), ...shown(n)].includes(f))
+        .map((f) => `${n}/${f}`),
+    ),
+  );
+  none(
+    all.flatMap((n) =>
+      shown(n)
+        .filter((f) => !existsSync(join(dir, n, f)))
+        .map((f) => `${n}/${f} is not there`),
+    ),
+  );
 });
 
 test("the starter names what is to be written, and gives nothing away", () => {
