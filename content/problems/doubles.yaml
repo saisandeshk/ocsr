@@ -30,7 +30,7 @@ problem-22-entropy-of-a-distribution: [entropy-of-clicks-company-203]
 # Preparing data
 math-missing-values:
   [problem-23-mean-imputation, problem-24-median-imputation, missing-value-mean-imputation-company-204]
-math-one-hot-encoding: [problem-25-one-hot-encode-categories]
+math-one-hot-encoding: [problem-25-one-hot-encode-categories, evaluation-one-hot-encoder]
 math-feature-scaling:
   [
     problem-26-min-max-scaling,
@@ -367,3 +367,10 @@ research-wavenet-mu-law-encode: [research-wavenet-mu-law-decode]
 research-wavenet-receptive-field: [research-tcn-receptive-field]
 research-tcn-causal-conv1d: [research-tcn-causal-padding]
 research-act-output: [research-act-remainder, research-act-ponder-cost]
+
+# classic
+math-mini-batch-gradient-descent: [linear-regression-production-mini-batch]
+data-science-categorical-association: [feature-selection-chi-square-statistic]
+problem-97-gaussian-log-likelihood: [distance-mahalanobis]
+evaluation-bayesian-optimization: [research-ei-expected-improvement]
+dl-training-overparameterization-double-descent: [research-double-descent-regime]
