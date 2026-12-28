@@ -168,7 +168,10 @@ export default function (app: App) {
       return kind ? app.use<Packages>("packages").want(kind, text, entry, dir) : {};
     };
     const run = async (): Promise<Partial<RunState>> => {
-      if (lang === "sql") return sql(l, dir, entry, request, o, set, out);
+      const tables = lang === "sql" && existsSync(join(dirname(entry), "sql_runtime.py"));
+      if (lang === "sql" && !tables) return sql(l, dir, entry, request, o, set, out);
+      if (tables)
+        request = { ...request, args: "", options: { flags: o.only && o.only[1] > o.only[0] ? o.only.join() : "" } };
       const b = await builder.build(workspace, request, abort.signal);
       const built = { buildMs: b.ms, cached: b.cached, files: b.files, problems: b.problems };
       if (!b.ok) {
@@ -322,7 +325,13 @@ export default function (app: App) {
       if (end.crash) l.shapes?.explain(end.crash);
       if (l.curves) runs.keep(workspace, request.path, l.state.began ?? Date.now(), !!end.ok, program, l.curves.tables);
       const more =
-        lang === "make" ? fromText(text, files) : lang === "java" && end.code ? fromText(text, files, "javac") : [];
+        lang === "make"
+          ? fromText(text, files)
+          : lang === "java" && end.code
+            ? fromText(text, files, "javac")
+            : tables
+              ? fromText(text, files, "sqlite")
+              : [];
       const module =
         lang === "python" && end.code
           ? // Not `sklearn.cross_validation`: sklearn is there, and has no such part any more.
@@ -339,6 +348,7 @@ export default function (app: App) {
         ...missing,
         ...(lang === "make" && end.code ? wanting(text) : {}),
         ...(end.code ? lacking(text) : {}),
+        ...(tables && more.length ? { message: "Finished, with 1 error" } : {}),
         problems: [...b.problems, ...end.problems, ...more],
       };
     };

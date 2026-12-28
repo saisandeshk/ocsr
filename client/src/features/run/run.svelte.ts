@@ -23,6 +23,8 @@ export type Kept = {
 };
 /** What runs, and stops, in another way than as a program: by language. */
 export const ways = new Map<string, { title: string; run: () => unknown; stop: () => unknown; busy: () => boolean }>();
+/** The query of a problem. It runs on the tables of that problem (server/modules/run/query.py), and not in PostgreSQL. */
+export const onTables = (path: string) => /^practice\/[^/]+\/solution\.sql$/.test(path);
 export const runs = new Set([
   "c",
   "cpp",

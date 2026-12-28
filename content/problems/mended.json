@@ -1,42 +1,57 @@
 [
- {
-  "in": "14-dsa-sheet/05-binary-search/02-binary-search-on-the-answer/03-min-days-bouquets/README.md",
-  "from": "On day 12 everything has bloomed: `[7,7,7]` and `[7,7,7]` around the `12`.",
-  "to": "Before day 12 only the first four flowers stand side by side, which is enough for one bouquet. On day 12 all seven have bloomed: `[7, 7, 7]` and `[7, 12, 7]`."
- },
- {
-  "in": "14-dsa-sheet/01-basics/theory.md",
-  "from": "sort the items yourself with a key, exactly as in 8.1: count first",
-  "to": "sort the items yourself with a key: count first"
- },
- {
-  "in": "14-dsa-sheet/17-dynamic-programming/theory.md",
-  "from": "    n = len(cost)\n    if n == 2:\n        return min(cost[0], cost[1])\n    dp0, dp1 = cost[0], cost[1]\n",
-  "to": "    n = len(cost)\n    if n < 2:\n        return 0  # one jump leads past the end\n    dp0, dp1 = cost[0], cost[1]\n"
- },
- {
-  "in": "14-dsa-sheet/17-dynamic-programming/theory.md",
-  "from": "    int n = cost.size();\n    if (n == 2) return min(cost[0], cost[1]);\n",
-  "to": "    int n = cost.size();\n    if (n < 2) return 0;  // one jump leads past the end\n"
- },
- {
-  "in": "14-dsa-sheet/17-dynamic-programming/theory.md",
-  "from": "Time cost is $O(n^2)$ for the nested loops (substring lookup is $O(1)$ with a hash set), space is $O(n)$.",
-  "to": "The nested loops look at $O(n^2)$ pieces, and each piece `s[j:i]` is copied and hashed, which takes as many steps as it has letters. So the time is $O(n^3)$ in the worst case. When no word is longer than $m$ letters and longer pieces are skipped, it is $O(n m^2)$. Space is $O(n)$."
- },
- {
-  "in": "03-data-science/04-data-storage-retrieval/02-databases/06-transactions/tests.py",
-  "from": "    store.begin()\n    assert store.layers[-1] == {}\n",
-  "to": "    tracemalloc.start()\n    store.begin()\n    taken, _ = tracemalloc.get_traced_memory()\n    tracemalloc.stop()\n    assert taken < 10_000  # a copy of 1,000 entries takes more than 36,000 bytes\n"
- },
- {
-  "in": "03-data-science/04-data-storage-retrieval/02-databases/06-transactions/tests.py",
-  "from": "import ",
-  "to": "import tracemalloc\n\nimport "
- },
- {
-  "in": "03-data-science/04-sql/04-performance/01-indexing-basics/README.md",
-  "from": "Run `EXPLAIN QUERY PLAN SELECT ...` yourself: `SCAN orders` is slow, `SEARCH orders USING INDEX ...` is fast.",
-  "to": "The tests ask SQLite with `EXPLAIN QUERY PLAN SELECT ...`: `SCAN orders` is slow, `SEARCH orders USING INDEX ...` is fast. Run in this desk uses PostgreSQL, where you write `EXPLAIN SELECT ...` and look for `Seq Scan` and `Index Scan`."
- }
+  {
+    "in": "14-dsa-sheet/05-binary-search/02-binary-search-on-the-answer/03-min-days-bouquets/README.md",
+    "from": "On day 12 everything has bloomed: `[7,7,7]` and `[7,7,7]` around the `12`.",
+    "to": "Before day 12 only the first four flowers stand side by side, which is enough for one bouquet. On day 12 all seven have bloomed: `[7, 7, 7]` and `[7, 12, 7]`."
+  },
+  {
+    "in": "14-dsa-sheet/01-basics/theory.md",
+    "from": "sort the items yourself with a key, exactly as in 8.1: count first",
+    "to": "sort the items yourself with a key: count first"
+  },
+  {
+    "in": "14-dsa-sheet/17-dynamic-programming/theory.md",
+    "from": "    n = len(cost)\n    if n == 2:\n        return min(cost[0], cost[1])\n    dp0, dp1 = cost[0], cost[1]\n",
+    "to": "    n = len(cost)\n    if n < 2:\n        return 0  # one jump leads past the end\n    dp0, dp1 = cost[0], cost[1]\n"
+  },
+  {
+    "in": "14-dsa-sheet/17-dynamic-programming/theory.md",
+    "from": "    int n = cost.size();\n    if (n == 2) return min(cost[0], cost[1]);\n",
+    "to": "    int n = cost.size();\n    if (n < 2) return 0;  // one jump leads past the end\n"
+  },
+  {
+    "in": "14-dsa-sheet/17-dynamic-programming/theory.md",
+    "from": "Time cost is $O(n^2)$ for the nested loops (substring lookup is $O(1)$ with a hash set), space is $O(n)$.",
+    "to": "The nested loops look at $O(n^2)$ pieces, and each piece `s[j:i]` is copied and hashed, which takes as many steps as it has letters. So the time is $O(n^3)$ in the worst case. When no word is longer than $m$ letters and longer pieces are skipped, it is $O(n m^2)$. Space is $O(n)$."
+  },
+  {
+    "in": "03-data-science/04-data-storage-retrieval/02-databases/06-transactions/tests.py",
+    "from": "    store.begin()\n    assert store.layers[-1] == {}\n",
+    "to": "    tracemalloc.start()\n    store.begin()\n    taken, _ = tracemalloc.get_traced_memory()\n    tracemalloc.stop()\n    assert taken < 10_000  # a copy of 1,000 entries takes more than 36,000 bytes\n"
+  },
+  {
+    "in": "03-data-science/04-data-storage-retrieval/02-databases/06-transactions/tests.py",
+    "from": "import ",
+    "to": "import tracemalloc\n\nimport "
+  },
+  {
+    "in": "14-dsa-sheet/07-recursion-and-backtracking/03-backtracking-puzzles/03-binary-strings-no-adjacent-ones/README.md",
+    "from": "(4,181 for `n = 18`)",
+    "to": "(2,584 for `n = 16`)"
+  },
+  {
+    "in": "14-dsa-sheet/01-basics/03-python-toolbox/12-factorial-digit-sum/README.md",
+    "from": "any `n` above about 1,800 fails, because `1800!` already has more than 4,300 digits",
+    "to": "any `n` from 1,559 on fails, because `1559!` is the first with more than 4,300 digits"
+  },
+  {
+    "in": "14-dsa-sheet/21-design/03-classic-designs/04-hit-counter/README.md",
+    "from": "`h` is the largest number of hits inside one 300-second window.",
+    "to": "`h` is the largest number of hits that the window holds: those of the last 300 seconds before a `count`, and all that have come in since. With hits alone and never a `count`, it keeps them all."
+  },
+  {
+    "in": "14-dsa-sheet/04-hashing/01-counting-with-dictionaries/06-word-pattern/README.md",
+    "from": "(`a` and `b` would both... `a` would need two words)",
+    "to": "(`a` would need two words)"
+  }
 ]

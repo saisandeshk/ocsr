@@ -8,7 +8,7 @@ import { registerPanel, registerSlot } from "../../core/registry";
 import { ide } from "../../ide/ide.svelte";
 import "./marks.css";
 import { problems } from "./problems.svelte";
-import { runner, ways } from "./run.svelte";
+import { onTables, runner, ways } from "./run.svelte";
 import "./tasks";
 
 const asm = () => import("./Asm.svelte");
@@ -53,6 +53,8 @@ const tests = () => {
     : /^\s*(async )?def test|^class Test/m.test(text) && !text.includes("__main__");
 };
 const sql = () => !!runner.path && langOf(runner.path) === "sql";
+/** Of a query that goes to the workspace's own database, and not to the tables of a problem. */
+const database = () => sql() && !onTables(runner.path!);
 command(
   {
     id: "run.go",
@@ -108,14 +110,14 @@ command(
     id: "run.bookshop",
     title: "Load the Bookshop into this workspace's database",
     group: "Run",
-    when: () => here() && sql(),
+    when: () => here() && database(),
     run: () => runner.database("bookshop"),
   },
   {
     id: "run.empty",
     title: "Empty this workspace's database",
     group: "Run",
-    when: () => here() && sql(),
+    when: () => here() && database(),
     run: () => runner.database("empty"),
   },
   {
