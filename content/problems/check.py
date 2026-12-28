@@ -221,7 +221,7 @@ def check(name: str) -> list[str]:
     if wrong or not good:
         bad.append(f"the solution fails {wrong} of its tests: {said}")
     try:
-        ast.parse(starter)
+        ast.parse("" if tables(name) else starter)
     except SyntaxError as e:
         bad.append(f"the starter is not Python: {e}")
     p, f, _ = run(name, starter, tests)
