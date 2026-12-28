@@ -343,3 +343,9 @@ math-big-o-notation: [perf-algorithm-complexity-vs-constants]
 systems-perf-magnitude-pruning: [compiler-unstructured-sparsity]
 systems-perf-iterative-pruning-schedule: [compiler-pruning]
 systems-perf-torchscript-onnx-export: [inference-onnx-export]
+
+# acting
+rl-epsilon-soft-mc-control: [rl-monte-carlo-control-sim]
+rl-offpolicy-mc-importance-sampling: [rl-weighted-importance-sampling]
+agentic-memory-retrieval-score: [research-ga-recency-score, research-ga-retrieval-score, research-ga-top-k]
+agentic-loop-decompose-goal-subtasks: [agentic-dag-execution-order]
