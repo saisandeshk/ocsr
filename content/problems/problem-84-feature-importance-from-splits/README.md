@@ -1,6 +1,6 @@
 ---
 name: problem-84-feature-importance-from-splits
-title: Shuffle a column and see what breaks
+title: Shuffle a column and see what breaks (permutation importance)
 tags: [interpretability, evaluation]
 difficulty: Beginner
 ---

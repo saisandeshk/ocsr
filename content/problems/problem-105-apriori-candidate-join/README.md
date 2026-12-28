@@ -1,6 +1,6 @@
 ---
 name: problem-105-apriori-candidate-join
-title: Do not ask about sets that have no chance
+title: Do not ask about sets that have no chance (Apriori)
 tags: [association-rules, search]
 difficulty: Intermediate
 ---

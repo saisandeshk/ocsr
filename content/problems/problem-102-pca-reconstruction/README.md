@@ -1,6 +1,6 @@
 ---
 name: problem-102-pca-reconstruction
-title: What cannot be rebuilt is strange
+title: What cannot be rebuilt is strange (PCA)
 tags: [pca, anomaly-detection, linear-algebra]
 difficulty: Intermediate
 ---

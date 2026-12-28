@@ -1,6 +1,6 @@
 ---
 name: problem-87-stacked-predictions
-title: Let the models vote, but not on rows that they know
+title: Let the models vote on rows that are new to them (stacking)
 tags: [ensembles, validation, data-leakage]
 difficulty: Intermediate
 ---

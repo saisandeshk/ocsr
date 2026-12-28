@@ -41,16 +41,13 @@ math-feature-scaling:
   ]
 math-outlier-detection: [problem-29-iqr-outlier-flagging, problem-41-winsorize-values, problem-107-anomaly-z-score]
 data-science-pandas-groupby-aggregate: [problem-40-group-aggregation]
-data-science-data-splits:
+evaluation-splitting-and-resampling: [problem-63-k-fold-indices, research-sklearn-kfold, research-sklearn-cv-mean]
+evaluation-model-selection-class-imbalance:
   [
     problem-31-stratified-split,
     stratified-split-company-227,
     evaluation-stratified-train-test-split,
-    problem-63-k-fold-indices,
     problem-64-stratified-k-fold,
-    research-sklearn-kfold,
-    research-sklearn-cv-mean,
-    evaluation-splitting-and-resampling,
   ]
 math-data-leakage: [problem-39-leakage-detector]
 evaluation-standard-scaler-no-leakage:
@@ -118,19 +115,18 @@ ensembles-gradient-boosting-negative-gradient: [problem-80-gradient-boosting-res
 ensembles-newton-leaf-weights:
   [problem-82-xgboost-style-leaf-weight, research-xgboost-leaf-weight, research-xgboost-logistic-grads]
 ensembles-regularized-boosting: [problem-83-xgboost-split-gain, research-xgboost-split-gain]
-decision-trees-feature-importance: [problem-84-feature-importance-from-splits]
-ensembles-stacking-oof: [problem-87-stacked-predictions, problem-88-blended-prediction]
+problem-87-stacked-predictions: [ensembles-stacking-oof]
 
 # Groups and directions
 unsupervised-kmeans-assignment: [problem-89-k-means-assignment, kmeans-assignment-company-211]
 unsupervised-kmeans-centroid-update:
   [problem-90-k-means-centroid-update, problem-91-k-means-one-iteration, problem-92-k-means-inertia]
-unsupervised-hierarchical-clustering: [problem-93-hierarchical-single-link-distance, problem-94-complete-link-distance]
-unsupervised-dbscan: [problem-95-dbscan-core-point, problem-96-dbscan-region-query, dbscan-core-point-company-234]
-unsupervised-gaussian-mixture:
-  [problem-97-gaussian-log-likelihood, problem-98-gmm-responsibility, gmm-responsibility-company-235]
+problem-93-hierarchical-single-link-distance: [unsupervised-hierarchical-clustering, problem-94-complete-link-distance]
+problem-95-dbscan-core-point: [dbscan-core-point-company-234]
+problem-96-dbscan-region-query: [unsupervised-dbscan]
+problem-98-gmm-responsibility: [unsupervised-gaussian-mixture, gmm-responsibility-company-235]
 problem-99-pca-centering: [center-features-for-pca-company-212]
-unsupervised-pca-projection: [problem-101-101-pca-projection, problem-102-pca-reconstruction, pca-top-component-company-233]
+unsupervised-pca-projection: [problem-101-101-pca-projection, pca-top-component-company-233]
 manifold-pca-explained-variance-ratio: [problem-103-explained-variance-ratio]
 unsupervised-silhouette-score: [problem-104-silhouette-score-one-point]
 unsupervised-isolation-forest: [problem-108-isolation-path-length]

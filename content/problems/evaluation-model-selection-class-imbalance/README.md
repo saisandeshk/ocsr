@@ -1,6 +1,6 @@
 ---
 name: evaluation-model-selection-class-imbalance
-title: Deal the rare ones evenly
+title: Deal the rare ones evenly (stratified folds)
 tags: [validation, cross-validation, class-imbalance]
 difficulty: Intermediate
 ---
@@ -61,7 +61,7 @@ Why are both conditions met? The cards of one class stand next to each other in 
 
 If a class is so rare that it does not even give one row to each part, no way of dealing helps. Then one takes fewer parts, or repeats the whole thing with several seeds and takes the mean.
 
-Dealing evenly also makes the score calmer for classes that are not rare. It is the default for classifiers in scikit-learn: `cross_val_score` uses `StratifiedKFold` when it sees class labels. For numbers in place of classes, one sorts them into a few bins and deals by bin.
+Dealing evenly also makes the score calmer for classes that are not rare. If you only need a single split, hold one of the parts back. It is the default for classifiers in scikit-learn: `cross_val_score` uses `StratifiedKFold` when it sees class labels. For numbers in place of classes, one sorts them into a few bins and deals by bin.
 
 Even parts are only half of the matter. With 8 frauds in 1,000, a model that never says fraud is right in 99.2% of the cases. Which score to look at is [another question](evaluation-classification-average-precision).
 

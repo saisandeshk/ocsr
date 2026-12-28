@@ -1,6 +1,6 @@
 ---
 name: problem-95-dbscan-core-point
-title: Is it crowded here?
+title: "Is it crowded here? (core points)"
 tags: [clustering, density]
 difficulty: Beginner
 ---

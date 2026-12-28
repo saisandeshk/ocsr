@@ -1,6 +1,6 @@
 ---
 name: evaluation-splitting-and-resampling
-title: Every row is tested exactly once
+title: Every row is tested exactly once (k-fold)
 tags: [validation, cross-validation]
 difficulty: Beginner
 ---

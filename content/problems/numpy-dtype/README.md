@@ -1,6 +1,6 @@
 ---
 name: numpy-dtype
-title: Where 200 + 100 is 44
+title: Where 200 + 100 is 44 (uint8)
 tags: [numpy, dtype, images]
 difficulty: Beginner
 ---

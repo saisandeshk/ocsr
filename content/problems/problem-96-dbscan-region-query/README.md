@@ -1,6 +1,6 @@
 ---
 name: problem-96-dbscan-region-query
-title: Clusters that grow from point to point
+title: Clusters that grow from point to point (DBSCAN)
 tags: [clustering, density, graph-traversal]
 difficulty: Intermediate
 ---

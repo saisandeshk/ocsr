@@ -1,6 +1,6 @@
 ---
 name: problem-98-gmm-responsibility
-title: Everybody belongs a little to every group
+title: Everybody belongs a little to every group (Gaussian mixture)
 tags: [clustering, probability, expectation-maximization]
 difficulty: Advanced
 ---

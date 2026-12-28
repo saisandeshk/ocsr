@@ -1,6 +1,6 @@
 ---
 name: problem-106-support-counting
-title: A rule that sounds strong and says nothing
+title: A rule that sounds strong and says nothing (lift)
 tags: [association-rules, probability]
 difficulty: Beginner
 ---

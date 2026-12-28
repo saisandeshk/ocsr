@@ -1,6 +1,6 @@
 ---
 name: problem-93-hierarchical-single-link-distance
-title: "Join the two closest, again and again"
+title: "Join the two closest, again and again (hierarchical clustering)"
 tags: [clustering, hierarchy]
 difficulty: Intermediate
 ---

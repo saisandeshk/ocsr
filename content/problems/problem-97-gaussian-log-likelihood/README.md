@@ -1,6 +1,6 @@
 ---
 name: problem-97-gaussian-log-likelihood
-title: How far is far, if the columns belong together?
+title: "How far is far, if the columns belong together? (Mahalanobis)"
 tags: [probability, normal-distribution, linear-algebra, anomaly-detection]
 difficulty: Intermediate
 ---

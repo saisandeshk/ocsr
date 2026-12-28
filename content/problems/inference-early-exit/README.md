@@ -1,6 +1,6 @@
 ---
 name: inference-early-exit
-title: Stop at the first layer that is sure
+title: Stop at the first layer that is sure (early exit)
 tags: [inference, efficiency]
 difficulty: Intermediate
 ---
