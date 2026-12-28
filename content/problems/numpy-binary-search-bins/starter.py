@@ -1,11 +1,11 @@
 import numpy as np
 
 
-def drawer(values: np.ndarray, limits: np.ndarray) -> np.ndarray:
-    """The number of the drawer, (N,), in which each value lies. Drawer k begins at limits[k]."""
+def last_index(times: np.ndarray, moments: np.ndarray) -> np.ndarray:
+    """For each moment, (N,), the number of the last entry of times, (K,), that is not later, or -1."""
     ...
 
 
-def tax(income: np.ndarray, limits: np.ndarray, rates: np.ndarray) -> np.ndarray:
-    """The tax for each income, (N,), if each part of it is taxed with the rate, (K,), of its drawer."""
+def as_of(times: np.ndarray, values: np.ndarray, moments: np.ndarray, max_age: float) -> np.ndarray:
+    """The value that was known at each moment, (N,), and nan where there was none, or only one that is too old."""
     ...

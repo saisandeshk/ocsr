@@ -1,13 +1,13 @@
 import numpy as np
 
 
-def drawer(values: np.ndarray, limits: np.ndarray) -> np.ndarray:
-    """The number of the drawer, (N,), in which each value lies. Drawer k begins at limits[k]."""
-    return np.searchsorted(limits, values, side="right") - 1
+def last_index(times: np.ndarray, moments: np.ndarray) -> np.ndarray:
+    """For each moment, (N,), the number of the last entry of times, (K,), that is not later, or -1."""
+    return np.searchsorted(times, moments, side="right") - 1
 
 
-def tax(income: np.ndarray, limits: np.ndarray, rates: np.ndarray) -> np.ndarray:
-    """The tax for each income, (N,), if each part of it is taxed with the rate, (K,), of its drawer."""
-    below = np.append(0.0, np.cumsum(rates[:-1] * np.diff(limits)))
-    k = drawer(income, limits)
-    return below[k] + rates[k] * (income - limits[k])
+def as_of(times: np.ndarray, values: np.ndarray, moments: np.ndarray, max_age: float) -> np.ndarray:
+    """The value that was known at each moment, (N,), and nan where there was none, or only one that is too old."""
+    i = last_index(times, moments)
+    known = (i >= 0) & (moments - times[i] <= max_age)
+    return np.where(known, values[i], np.nan)

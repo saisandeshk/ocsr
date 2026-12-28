@@ -20,7 +20,7 @@ math-gaussian-elimination:
     numpy-solving-linear-systems,
     numpy-assemble-solve-a-linear-system,
   ]
-math-correlation-matrix: [problem-30-correlation-matrix, weighted-covariance-company-226]
+math-correlation-matrix: [problem-30-correlation-matrix, weighted-covariance-company-226, numpy-descriptive-statistics]
 
 # Probability and statistics
 math-random-variables-distributions: [problem-17-bernoulli-mean-and-variance]
@@ -49,7 +49,7 @@ math-feature-scaling:
     standardize-column-company-224,
   ]
 math-outlier-detection: [problem-29-iqr-outlier-flagging, problem-41-winsorize-values, problem-107-anomaly-z-score]
-data-science-pandas-groupby-aggregate: [problem-40-group-aggregation]
+data-science-pandas-groupby-aggregate: [problem-40-group-aggregation, numpy-unique-counting]
 evaluation-splitting-and-resampling: [problem-63-k-fold-indices, research-sklearn-kfold, research-sklearn-cv-mean]
 evaluation-model-selection-class-imbalance:
   [
@@ -155,7 +155,7 @@ dl-core-binary-cross-entropy-loss: [classification-production-bce-with-logits]
 dl-training-linear-forward: [problem-116-linear-layer-forward, dense-forward-pass-company-214]
 dl-training-linear-backward: [problem-117-linear-layer-backward]
 dl-core-numerical-gradient-checking: [gradient-check-one-parameter-company-250]
-dl-training-weight-initialization: [problem-120-xavier-initialization, problem-121-he-initialization, research-he-init-sample]
+dl-training-weight-initialization: [problem-120-xavier-initialization, problem-121-he-initialization, research-he-init-sample, numpy-normal-distribution-and-weight-init]
 dl-training-batchnorm:
   [
     problem-122-batch-normalization-forward,
@@ -325,7 +325,7 @@ inf-quant-per-channel: [systems-perf-quantize-weight-matrix-tradeoff]
 systems-perf-vectorize-naive-loop: [perf-vectorization, perf-vectorization-detection]
 systems-distributed-data-parallelism-gradient-averaging: [dist-data-parallelism, dist-data-parallelism-gradient-avg]
 dist-pipeline-parallelism: [dist-model-parallelism, dist-model-parallelism-layer-split]
-numpy-vectorized-vs-loop-speed: [numpy-measuring-vectorized-vs-loop-performance]
+numpy-vectorized-vs-loop-speed: [numpy-measuring-vectorized-vs-loop-performance, python-numpy-bridge-interpreter-mechanics, numpy-cumulative-windows]
 
 # Algorithms that the sheet has as well
 sheet-implement-trie: [dsa-trie]
@@ -493,3 +493,8 @@ python-dicts-reading-updating: [python-dicts-order-summary]
 python-sets-basics: [python-sets-comprehensions-use-cases]
 python-sets-operations: [python-sets-event-analysis]
 python-layer-cache-cascade: [python-dockerfile-rebuild-cost]
+numpy-array-creation: [numpy-what-an-ndarray-is, numpy-assemble-build-and-describe]
+numpy-incompatible-shapes-and-errors: [numpy-the-broadcasting-problem, numpy-shape-ndim-size, numpy-assemble-normalize-a-batch]
+numpy-assemble-prepare-batch: [numpy-transpose, numpy-joining-splitting, numpy-adding-removing-dimensions]
+numpy-view-vs-copy-classification: [numpy-shared-memory-copies, numpy-assemble-trace-ownership]
+numpy-elementwise-operations: [numpy-assemble-analyze-a-dataset]
