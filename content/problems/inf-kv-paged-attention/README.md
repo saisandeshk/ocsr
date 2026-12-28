@@ -1,115 +1,116 @@
 ---
 name: inf-kv-paged-attention
-title: "Paged attention: memory in blocks, on demand"
-tags: [inference, kv-cache, memory, serving]
+title: Who has to leave when the blocks run out
+tags: [inference, kv-cache, serving, simulation]
 difficulty: Advanced
 ---
 
 ## Statement
 
-Nobody knows how long an answer will be. A server that reserves room for the longest possible one wastes most of its memory. Paged attention, the idea behind vLLM, cuts the memory for the [KV cache](inf-kv-autoregressive-cache) into blocks of `block_size` words. A request gets a block when it needs one, and a table notes which blocks belong to it, in the order of the text. The blocks can lie anywhere.
+A server keeps the caches of all conversations in blocks of equal size. A conversation takes a new block only [when its last one is full](research-vllm-num-blocks), so nobody has to know how long it will get. But all of them grow, and at some point the last free block is gone in the middle of an answer. Then somebody has to leave. vLLM lets the conversation go that came last: its blocks are freed, and later it is computed again from its text. The one that has waited the longest is never sent away for a newer one.
 
-The table makes something else possible. If one prompt gets two answers, both can use the same blocks for what they share. Such a block has two owners. Only when one of them wants to write into it does it need a copy of its own.
+Write the class `Blocks` for a memory with `total` blocks, numbered from 0, of `block_size` tokens each. Its fields are set up in the starter:
 
-```text
-fork a → b        block 0: 4 of 4 words    owners a, b
-                  block 1: 2 of 4 words    owners a, b
+- `tables`: for each conversation in memory, the list of its blocks, in the order of its text. The conversations stand in the order in which they came.
+- `lengths`: for each of them, the number of its tokens.
+- `free`: the set of the free blocks.
 
-append b          b must not write into block 1, a uses it.
-                  Copy it to block 2 and write there.
+Two methods are yours.
 
-                  a: [0, 1]     b: [0, 2]
-```
-
-Write `paged_attention_allocate(block_size, total_blocks, events)`. Blocks have the numbers 0 to `total_blocks - 1`, all free at the start. The events are handled in order:
-
-- `("append", name)` adds one word to a sequence. An unknown name starts a new one.
-- `("fork", (name, new_name))` creates a second sequence with the same content. It takes no new block.
-- `("free", name)` ends a sequence. Unknown names are ignored.
-
-It returns a dict:
-
-- `"block_tables"`: for every living sequence the list of its blocks,
-- `"free_blocks_remaining"`: how many blocks belong to nobody,
-- `"out_of_memory_at_event"`: the index of the first event that needed a block when none was free, or `None`. Handling stops there, and that event changes nothing.
+- `append(name)` adds one token to the conversation `name`, which begins with it if it is not in memory. If this needs a new block, take the free one with the *lowest number*. If none is free, send away the conversation that came last, and again, until one is free. This can be the conversation `name` itself: then its token is not stored, and `append` is over. Return the list of the names that were sent away, in the order in which they left.
+- `release(name)` ends a conversation. Its blocks are free again.
 
 ### Example
 
-The drawing as events. In the second run `a` ends: block 1 is free again, and block 0 still has an owner. The third run has 2 blocks, and the copy finds no room.
+Three blocks for two tokens each. When `a` needs its second block, the last one, `c`, has to go.
 
 ```python
-events = [("append", "a")] * 6 + [("fork", ("a", "b")), ("append", "b")]
-for blocks, more in ((5, []), (5, [("free", "a")]), (2, [])):
-    found = paged_attention_allocate(4, blocks, events + more)
-    print(*found.values())
+blocks = Blocks(total=3, block_size=2)
+for name in "abcab":
+    print(name, blocks.append(name), blocks.tables)
+print(blocks.append("a"), blocks.tables, blocks.lengths)
+blocks.release("a")
+print(blocks.free)
 ```
 
 ```text output
-{'a': [0, 1], 'b': [0, 2]} 2 None
-{'b': [0, 2]} 3 None
-{'a': [0, 1], 'b': [0, 1]} 0 7
+a [] {'a': [0]}
+b [] {'a': [0], 'b': [1]}
+c [] {'a': [0], 'b': [1], 'c': [2]}
+a [] {'a': [0], 'b': [1], 'c': [2]}
+b [] {'a': [0], 'b': [1], 'c': [2]}
+['c'] {'a': [0, 2], 'b': [1]} {'a': 3, 'b': 2}
+{0, 2}
 ```
 
 ### Rules
 
-- A new block is taken only when a word has no room, and it is always the free one with the lowest number.
-- A block is free again when its last owner is gone.
-- An append into a block that others own too takes a new block for the copy, and gives up its share of the old one. A full block is never written to, so it is never copied.
+- Whoever was sent away or released is in none of the fields any more. If it comes again, it begins anew with its first token, and counts as the newest.
+- A conversation that is not yet in memory and needs its first block is the newest already. If no block is free, only it itself is sent away, and nobody else.
+- `release` is only called for conversations in memory. `total` and `block_size` are at least 1.
 
 ### Hints
 
 <details>
-<summary>Hint 1: when a word has no room</summary>
+<summary>Hint 1: when is a new block needed?</summary>
 
-A sequence has `n` words. For which `n` does the next word need a new block, also at the very beginning?
-
-</details>
-
-<details>
-<summary>Hint 2: count the owners</summary>
-
-For each block, you need one number that says how many tables it is in. Which of the three events change it, and in which direction? When is a block free?
+The first token needs one, and so does the first after each full block. Which condition on the length covers both?
 
 </details>
 
 <details>
-<summary>Hint 3: append has three cases</summary>
+<summary>Hint 2: who came last?</summary>
 
-The last block is full or missing, or it has room and one owner, or it has room and several. In two of the cases you take a block. Do all checks before you change anything.
+A dictionary in Python keeps the order in which its keys were added. `next(reversed(tables))` is the newest key. What has to be true for a new conversation, so that this finds it as well?
 
 </details>
+
+<details>
+<summary>Hint 3: the loop</summary>
+
+As long as no block is free: find the newest, release it, note its name. If it is the one that wanted to grow, stop.
+
+</details>
+
+## Theory
+
+### Why the newest
+
+Somebody's work is lost in any case. The newest conversation has usually written the least, so the least has to be computed again. And if the oldest always stays, it will come to its end at some point and free its blocks. So the server always gets somewhere. If the oldest could be sent away, two long conversations might throw each other out again and again, and neither would ever be done.
+
+### All blocks or none
+
+It would not help to take only one block from a conversation. To write its next token, it needs the keys and values of its whole text. So all its blocks are freed together. The paper on vLLM calls this *all or nothing*.
 
 ## Explanation
 
-Everything hangs on the owner count. A block is taken with one owner, a fork adds one to every block in the table, and leaving takes one away. At 0 the block goes back to the free ones. This is reference counting, as in Python's own memory, and copying only when somebody writes is what an operating system does when a process forks.
+Entering the new conversation into `tables` before looking for a block makes the special case vanish: it is then the newest, and the loop finds it first.
 
-A full block needs no copy, although it is shared, because the next word goes into a new block in any case. So two answers to one long prompt share all of it, except for at most one block.
+Forgetting to remove the length of a conversation that was sent away is a mistake that shows late. When it comes back, its first token is counted as its fifth, and it writes into a block that it does not have.
 
-The free blocks are kept in a heap, which gives the lowest number quickly. For the correctness any free block would do. The memory lost to a sequence is what is empty in its last block, at most `block_size - 1` words. vLLM uses 16 words per block by default and reports less than 4% waste, where earlier servers lost more than half.
+A set with `min` looks at all free blocks each time. That is fine for a simulation. A server with a hundred thousand blocks keeps them in a queue and takes any free one, since the number of a block has no meaning. The lowest one is taken here only so that everybody gets the same result.
 
-Running out of memory is normal in operation. vLLM then stops the youngest request, gives its blocks to the others, and computes it again later.
-
-The price of blocks is paid in attention: keys do not lie in one piece any more, and the kernel has to look up each block in the table.
+Being sent away has a price: the text so far has to be computed again in one pass. The alternative is to copy the blocks to the memory of the host and back. Which is faster depends on the length of the text and on the connection between the two.
 
 ## Afterwards
 
 <details>
-<summary>When does a sequence take a new block?</summary>
+<summary>A server lets conversations grow without knowing their lengths. What does it do when no block is free?</summary>
 
-When its number of words is a multiple of the block size, or when it has to write into a block that others own as well.
-
-</details>
-
-<details>
-<summary>How can several answers to one prompt share its cache?</summary>
-
-Their tables point to the same blocks, and each block counts its owners. Only a block that somebody writes into is copied first.
+It sends away the conversation that came last, frees all of its blocks, and computes it again later from its text.
 
 </details>
 
 <details>
-<summary>How much memory does a sequence waste with blocks of 16 words?</summary>
+<summary>Why is the oldest conversation never sent away?</summary>
 
-At most 15 words, in its last block. Reserving for the longest answer can waste thousands.
+It can then always finish and free its blocks. Otherwise conversations could throw each other out forever.
+
+</details>
+
+<details>
+<summary>Why are all blocks of a conversation freed at once?</summary>
+
+The next token needs the keys and values of the whole text. A part of them is of no use.
 
 </details>

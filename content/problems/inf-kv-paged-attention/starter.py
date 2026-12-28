@@ -1,6 +1,14 @@
-import heapq
+class Blocks:
+    def __init__(self, total: int, block_size: int):
+        self.block_size = block_size
+        self.tables: dict[str, list[int]] = {}
+        self.lengths: dict[str, int] = {}
+        self.free = set(range(total))
 
+    def append(self, name: str) -> list[str]:
+        """Adds a token to a conversation. Returns who was sent away for it, in order."""
+        ...
 
-def paged_attention_allocate(block_size: int, total_blocks: int, events: list[tuple]) -> dict:
-    """Handles ("append", name), ("fork", (name, new_name)) and ("free", name). Returns tables, free blocks, failure."""
-    ...
+    def release(self, name: str) -> None:
+        """Ends a conversation and frees its blocks."""
+        ...

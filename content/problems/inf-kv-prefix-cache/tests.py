@@ -1,78 +1,66 @@
-import hashlib
+import random
 
 from _load import load_solution
 
 _module = load_solution(__file__)
-block_hashes, prefix_cache_lookup = _module.block_hashes, _module.prefix_cache_lookup
+digest = _module.digest
+block_keys = _module.block_keys
+tokens_to_compute = _module.tokens_to_compute
 
 
-def _look(tokens, block_size, store):
-    got = prefix_cache_lookup(tokens, block_size, store)
-    assert got["reused_tokens"] == got["blocks_reused"] * block_size
-    return got["blocks_reused"], got["tokens_to_prefill"]
+def test_the_keys_form_a_chain():
+    first = digest("", [1, 2])
+    assert block_keys([1, 2, 3, 4], 2) == [first, digest(first, [3, 4])]
 
 
-def test_a_hash_by_its_definition():
-    first = hashlib.sha256(b"SEED|1,2").hexdigest()
-    second = hashlib.sha256(f"{first}|3,4".encode()).hexdigest()
-    assert block_hashes([1, 2, 3, 4], 2) == [first, second]
-    assert first.startswith("31c353c25f87a878")
+def test_only_full_blocks_have_a_key():
+    assert len(block_keys(list(range(11)), 4)) == 2
+    assert block_keys([1, 2, 3], 4) == [] and block_keys([], 4) == []
 
 
-def test_only_full_blocks_have_a_hash():
-    assert len(block_hashes(list(range(7)), 3)) == 2 and len(block_hashes(list(range(6)), 3)) == 2
-    assert block_hashes([1, 2], 3) == [] and block_hashes([], 3) == []
+def test_the_same_block_after_another_beginning_has_another_key():
+    a, b = block_keys([1, 1, 7, 7], 2), block_keys([2, 2, 7, 7], 2)
+    assert a[0] != b[0] and a[1] != b[1]
+    c = block_keys([7, 7, 7, 7], 2)
+    assert c[0] != c[1]
 
 
-def test_large_ids_are_not_mixed_up():
-    # Without a separator, 1 and 23 would look like 12 and 3.
-    assert block_hashes([1, 23], 2) != block_hashes([12, 3], 2)
+def test_the_first_request_finds_nothing():
+    assert tokens_to_compute([[1, 2, 3, 4, 5]], 2) == [5]
 
 
-def test_the_hash_of_a_block_depends_on_its_beginning():
-    one, two = block_hashes([1, 2, 5, 6, 7, 8], 2), block_hashes([3, 4, 5, 6, 7, 8], 2)
-    assert not set(one) & set(two)
+def test_a_common_beginning_is_reused():
+    assert tokens_to_compute([[1, 2, 3, 4, 5, 6, 7], [1, 2, 3, 4, 9, 9, 9]], 2) == [7, 3]
 
 
-def test_an_empty_store_knows_nothing():
-    got = prefix_cache_lookup([9, 9, 9, 9, 9], 2, [])
-    assert got["blocks_reused"] == 0 and got["tokens_to_prefill"] == [9, 9, 9, 9, 9]
-    assert got["updated_cache_store"] == sorted(block_hashes([9, 9, 9, 9], 2))
+def test_the_last_token_is_always_computed():
+    same = [1, 2, 3, 4]
+    assert tokens_to_compute([same, same, [*same, 5]], 2) == [4, 2, 1]
+    assert tokens_to_compute([[1], [1], [1]], 1) == [1, 1, 1]
 
 
-def test_the_same_beginning_is_found():
-    store = block_hashes([1, 2, 3, 4, 5, 6], 2)
-    assert _look([1, 2, 3, 4, 7, 8, 9], 2, store) == (2, [7, 8, 9])
-    assert _look([1, 2, 3, 4, 5, 6], 2, store) == (3, [])
+def test_nothing_is_reused_after_the_first_difference():
+    # The third block is known under its own key, but not after this second block.
+    assert tokens_to_compute([[1, 1, 2, 2, 3, 3, 4], [1, 1, 9, 9, 3, 3, 4]], 2) == [7, 5]
 
 
-def test_a_difference_within_a_block_loses_that_block():
-    store = block_hashes([1, 2, 3, 4], 2)
-    assert _look([1, 2, 3, 9], 2, store) == (1, [3, 9])
-    assert _look([9, 2, 3, 4], 2, store) == (0, [9, 2, 3, 4])
+def test_a_block_that_is_only_partly_the_same_does_not_count():
+    assert tokens_to_compute([[1, 2, 3, 4, 5, 6], [1, 2, 3, 9, 5, 6]], 4) == [6, 6]
 
 
-def test_a_rest_is_never_known():
-    store = prefix_cache_lookup([1, 2, 3], 2, [])["updated_cache_store"]
-    assert _look([1, 2, 3], 2, store) == (1, [3])
+def test_a_chat_that_grows_turn_by_turn():
+    chat = list(range(100))
+    assert tokens_to_compute([chat[:20], chat[:45], chat[:81], chat[:100]], 10) == [20, 25, 41, 20]
 
 
-def test_a_gap_ends_the_search():
-    # The first block was thrown away, and the later two are still there.
-    store = block_hashes([1, 2, 3, 4, 5, 6], 2)
-    assert _look([1, 2, 3, 4, 5, 6], 2, store[1:]) == (0, [1, 2, 3, 4, 5, 6])
-    assert _look([1, 2, 3, 4, 5, 6], 2, [store[0], store[2]]) == (1, [3, 4, 5, 6])
-
-
-def test_the_store_grows_and_stays_sorted():
-    first = prefix_cache_lookup([1, 2, 3, 4], 2, [])["updated_cache_store"]
-    second = prefix_cache_lookup([1, 2, 5, 6], 2, first)["updated_cache_store"]
-    assert len(first) == 2 and len(second) == 3
-    assert second == sorted(set(first) | set(block_hashes([1, 2, 5, 6], 2)))
-
-
-def test_the_arguments_stay_as_they_were():
-    tokens, store = [1, 2, 3], ["z", "a"]
-    got = prefix_cache_lookup(tokens, 2, store)
-    got["tokens_to_prefill"].append(0)
-    assert tokens == [1, 2, 3] and store == ["z", "a"]
+def test_random_requests_against_a_search_for_the_longest_beginning():
+    rng = random.Random(0)
+    for _ in range(100):
+        b = rng.randint(1, 4)
+        requests = [[rng.randint(0, 1) for _ in range(rng.randint(1, 14))] for _ in range(8)]
+        want = []
+        for i, r in enumerate(requests):
+            starts = {tuple(old[:k]) for old in requests[:i] for k in range(b, len(old) + 1, b)}
+            found = max((k for k in range(0, len(r), b) if k == 0 or tuple(r[:k]) in starts), default=0)
+            want.append(len(r) - found)
+        assert tokens_to_compute(requests, b) == want

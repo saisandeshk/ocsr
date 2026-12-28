@@ -1,12 +1,15 @@
 import hashlib
-from itertools import takewhile
 
 
-def block_hashes(tokens: list[int], block_size: int) -> list[str]:
-    """One hash per full block. Each covers everything from the first token to the end of its block."""
+def digest(before: str, tokens: list[int]) -> str:
+    return hashlib.sha256(f"{before}|{','.join(map(str, tokens))}".encode()).hexdigest()
+
+
+def block_keys(tokens: list[int], block_size: int) -> list[str]:
+    """A key for each full block, which stands for all tokens up to its end."""
     ...
 
 
-def prefix_cache_lookup(tokens: list[int], block_size: int, cache_store: list[str]) -> dict:
-    """How much of the beginning is known, what has to be computed, and the store afterwards."""
+def tokens_to_compute(requests: list[list[int]], block_size: int) -> list[int]:
+    """How many tokens of each request are not found in what the earlier ones have left."""
     ...

@@ -1,24 +1,28 @@
 import hashlib
-from itertools import takewhile
 
 
-def block_hashes(tokens: list[int], block_size: int) -> list[str]:
-    """One hash per full block. Each covers everything from the first token to the end of its block."""
-    hashes, last = [], "SEED"
+def digest(before: str, tokens: list[int]) -> str:
+    return hashlib.sha256(f"{before}|{','.join(map(str, tokens))}".encode()).hexdigest()
+
+
+def block_keys(tokens: list[int], block_size: int) -> list[str]:
+    """A key for each full block, which stands for all tokens up to its end."""
+    keys, before = [], ""
     for end in range(block_size, len(tokens) + 1, block_size):
-        block = ",".join(map(str, tokens[end - block_size : end]))
-        last = hashlib.sha256(f"{last}|{block}".encode()).hexdigest()
-        hashes.append(last)
-    return hashes
+        before = digest(before, tokens[end - block_size : end])
+        keys.append(before)
+    return keys
 
 
-def prefix_cache_lookup(tokens: list[int], block_size: int, cache_store: list[str]) -> dict:
-    """How much of the beginning is known, what has to be computed, and the store afterwards."""
-    known, hashes = set(cache_store), block_hashes(tokens, block_size)
-    blocks = len(list(takewhile(known.__contains__, hashes)))
-    return {
-        "blocks_reused": blocks,
-        "reused_tokens": blocks * block_size,
-        "tokens_to_prefill": tokens[blocks * block_size :],
-        "updated_cache_store": sorted(known.union(hashes)),
-    }
+def tokens_to_compute(requests: list[list[int]], block_size: int) -> list[int]:
+    """How many tokens of each request are not found in what the earlier ones have left."""
+    known, out = set(), []
+    for tokens in requests:
+        keys = block_keys(tokens, block_size)
+        most = (len(tokens) - 1) // block_size  # the last token is always computed
+        reused = 0
+        while reused < most and keys[reused] in known:
+            reused += 1
+        out.append(len(tokens) - reused * block_size)
+        known.update(keys)
+    return out
