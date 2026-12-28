@@ -6,7 +6,7 @@ Keep the start of the current run in a variable of its own, and copy it to the r
 </details>
 
 <details>
-<summary>Of several best runs the one that starts earliest shall win. Where does this rule stand in the code?</summary>
+<summary>Of several best runs the one that starts earliest should win. Where does this rule stand in the code?</summary>
 
 In `current < 0`: a sum of 0 is carried on. With `<=` the list `[1, -1, 5]` gives the run from 2 to 2 instead of 0 to 2. Rules for ties live in the difference between `<` and `<=`.
 
@@ -15,6 +15,6 @@ In `current < 0`: a sum of 0 is carried on. With `<=` the list `[1, -1, 5]` give
 <details>
 <summary>The list is a circle. How do you find the largest sum of a run that may go over the end?</summary>
 
-What such a run leaves out is a run in the middle, so take the total less the smallest sum of a run. The answer is the larger of the two results. When all values are negative, only the ordinary one counts.
+What such a run leaves out is a run in the middle, so its sum is the total less the smallest sum of a run. Compare that with the ordinary result. When all values are negative, only the ordinary one counts.
 
 </details>

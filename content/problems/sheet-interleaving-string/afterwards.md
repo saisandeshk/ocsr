@@ -1,5 +1,5 @@
 <details>
-<summary>`c` shall be woven from `a` and `b`. Why does it fail to take a letter from `a` whenever it fits?</summary>
+<summary>`c` should be woven from `a` and `b`. Why does it fail to take a letter from `a` whenever it fits?</summary>
 
 Both may fit, and only one leads on. For `a = "a"`, `b = "ab"`, `c = "aba"` the first letter has to come from `b`.
 

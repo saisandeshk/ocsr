@@ -8,7 +8,7 @@ Which multiplication comes last? Before it, the left and the right part have eac
 <details>
 <summary>Why not always do the cheapest multiplication first?</summary>
 
-It can leave expensive shapes behind. For the sizes 1, 1, 2, 1 that costs 2 + 2 = 4 when you begin at the left, and 3 when you begin at the right.
+It can leave expensive shapes behind. For the sizes 1, 1, 3, 2 the cheapest first costs 3 + 6 = 9, and the other order 6 + 2 = 8.
 
 </details>
 

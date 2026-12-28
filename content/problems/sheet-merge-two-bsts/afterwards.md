@@ -1,5 +1,5 @@
 <details>
-<summary>Two search trees shall become one balanced tree. Why is it slower to insert one into the other?</summary>
+<summary>Two search trees should become one balanced tree. Why is it slower to insert one into the other?</summary>
 
 That costs a path for each value, and the result may be a chain. Two sorted lists, one merge and a tree built from the middle take about `m + n` steps.
 

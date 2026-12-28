@@ -15,6 +15,6 @@ A longer window can be bad and good again, so no end knows when to move. Fix the
 <details>
 <summary>How deep can the recursion become, and why?</summary>
 
-At most 26 calls: each level removes at least one letter from the alphabet of its parts. That bound comes from the letters and not from the length.
+About 26 levels at most: each one removes at least one letter from the alphabet of its parts. That bound comes from the letters and not from the length.
 
 </details>

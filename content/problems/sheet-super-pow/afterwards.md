@@ -6,7 +6,7 @@ The old exponent becomes ten times as large, plus `d`: take the result to the po
 </details>
 
 <details>
-<summary>How do you get the remainder of a gigantic number that comes as a string of digits?</summary>
+<summary>How do you get the remainder of a huge number that comes as a string of digits?</summary>
 
 `r = (r * 10 + digit) % m` for each digit. The number itself is never built.
 

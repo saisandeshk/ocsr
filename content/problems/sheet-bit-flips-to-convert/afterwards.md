@@ -1,7 +1,7 @@
 <details>
 <summary>In how many bits do two numbers differ? Which two steps answer that?</summary>
 
-XOR marks the places that differ, and then you count ones. "Different" for bits is always a XOR.
+XOR marks the places that differ, and then you count ones. For bits, "different" is what XOR says.
 
 </details>
 

@@ -1,5 +1,5 @@
 <details>
-<summary>A snapshot of an array with 100,000 places shall cost one step. What do you store?</summary>
+<summary>A snapshot of an array with 100,000 places should cost one step. What do you store?</summary>
 
 For each place only its changes, with the number of the snapshot that will contain them. A snapshot then only raises a counter, and a question searches in the changes of one place.
 

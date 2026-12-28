@@ -15,6 +15,6 @@ For every prime `p` that divides `n`, one in `p` numbers falls away: $n \cdot (1
 <details>
 <summary>What do you need this number for?</summary>
 
-Powers repeat: if `a` and `n` have no common factor, $a^{\varphi(n)}$ leaves 1 modulo `n`. That lets you shorten gigantic exponents, and it is how an RSA key is made.
+Powers repeat: if `a` and `n` have no common factor, $a^{\varphi(n)}$ leaves 1 modulo `n`. That lets you shorten huge exponents, and it is how an RSA key is made.
 
 </details>

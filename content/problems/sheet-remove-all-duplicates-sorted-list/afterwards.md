@@ -1,5 +1,5 @@
 <details>
-<summary>Every value that appears more than once shall vanish completely. What do you need that keeping one of each does not need?</summary>
+<summary>Every value that appears more than once should vanish completely. What do you need that keeping one of each does not need?</summary>
 
 The last node that is sure to stay, because the first of a group must go too, and an extra node in front, because the head may belong to such a group.
 

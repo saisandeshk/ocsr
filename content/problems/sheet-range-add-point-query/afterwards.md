@@ -1,5 +1,5 @@
 <details>
-<summary>Adding `v` to a whole range shall take few steps. What do you store instead of the values?</summary>
+<summary>Adding `v` to a whole range should take few steps. What do you store instead of the values?</summary>
 
 The differences between neighbors. A range changes them at two places, `+v` at its start and `-v` behind its end, and the value at `i` is the sum of all differences up to `i`.
 

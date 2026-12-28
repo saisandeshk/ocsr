@@ -8,7 +8,7 @@ For each number of trades `t`, the best result with a share in hand and the best
 <details>
 <summary>When does the limit of `k` trades stop mattering?</summary>
 
-From `k = n // 2` on: every trade needs a day to buy and a later one to sell, so more are never useful. Then all rises are added up, and a gigantic `k` costs nothing.
+From `k = n // 2` on: every trade needs a day to buy and a later one to sell, so more are never useful. Then all rises are added up, and a huge `k` costs nothing.
 
 </details>
 

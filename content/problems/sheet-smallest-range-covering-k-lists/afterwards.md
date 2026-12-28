@@ -1,5 +1,5 @@
 <details>
-<summary>A range shall contain a value of each of `k` sorted lists. You hold one value per list. Which one do you move on, and why?</summary>
+<summary>A range should contain a value of each of `k` sorted lists. You hold one value per list. Which one do you move on, and why?</summary>
 
 The smallest. Moving another one can only raise the upper end and leaves the lower one where it is. So with the smallest in place, this range is the best it can have.
 

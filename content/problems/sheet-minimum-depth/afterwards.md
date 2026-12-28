@@ -1,7 +1,7 @@
 <details>
 <summary>`1 + min(depth(left), depth(right))` looks like the depth of the nearest leaf. For which tree is it wrong?</summary>
 
-For a root with one child: the empty side counts as 0, and the result is 1 instead of 2. An empty side is not a leaf, so only sides that exist may be asked.
+For a root with a single leaf below it: the empty side counts as 0, and the result is 1 instead of 2. An empty side is not a leaf, so only sides that exist may be asked.
 
 </details>
 

@@ -6,7 +6,7 @@ If the value at `hi` is small enough, so is every one between `lo` and `hi`. The
 </details>
 
 <details>
-<summary>The task speaks of positions `i < j < k`. Why may you sort the list nevertheless?</summary>
+<summary>The task speaks of positions `i < j < k`. Why may you sort the list anyway?</summary>
 
 The sum does not depend on the order, so each set of three positions counts once, whatever order they come in. If the task asked for `nums[i] < nums[j] < nums[k]` at rising positions, sorting would destroy it.
 

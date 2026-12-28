@@ -1,7 +1,7 @@
 <details>
-<summary>Digits shall be cut into four parts of one to three digits. How do you see early that a branch cannot work?</summary>
+<summary>Digits should be cut into four parts of one to three digits. How do you see early that a branch cannot work?</summary>
 
-By what is left: with `r` parts to come there must be between `r` and `3r` digits. For a string of 20 digits the search ends before it begins.
+By what is left: with `r` parts to come there must be between `r` and `3r` digits. For a string of 14 digits the search ends before it begins.
 
 </details>
 

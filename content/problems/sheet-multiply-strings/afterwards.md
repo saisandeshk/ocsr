@@ -1,7 +1,7 @@
 <details>
 <summary>You multiply two numbers by hand, digit by digit. At which place of the result does the product of two digits count?</summary>
 
-Counted from the right, at the sum of their two places. All products with the same sum are added in one cell, and the carries are settled once at the end.
+Counted from the right and from 0, at the sum of their two places. All products with the same sum are added in one cell, and the carries are settled once at the end.
 
 </details>
 

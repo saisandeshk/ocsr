@@ -1,7 +1,7 @@
 <details>
 <summary>A grid has blocked cells, and you count paths. Which mistake happens in the first row?</summary>
 
-Filling it with ones. Behind a blocked cell no path arrives any more, so the ones have to stop there. Letting the general rule run from a single 1 at the start gets it right.
+Filling it with ones. Behind a blocked cell no path arrives anymore, so the ones have to stop there. Letting the general rule run from a single 1 at the start gets it right.
 
 </details>
 

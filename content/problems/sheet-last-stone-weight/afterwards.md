@@ -6,7 +6,7 @@ You need the largest again and again, and new values come in between. One sort a
 </details>
 
 <details>
-<summary>You may choose which two stones to smash, and the last one shall be as light as possible. Is it still the two heaviest?</summary>
+<summary>You may choose which two stones to smash, and the last one should be as light as possible. Is it still the two heaviest?</summary>
 
 No. For `[2, 2, 2, 3, 3]` that rule leaves 2, but 3 + 3 against 2 + 2 + 2 leaves nothing. It becomes a split into two groups with sums as equal as possible, which a knapsack table solves.
 

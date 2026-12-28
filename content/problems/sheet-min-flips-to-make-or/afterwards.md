@@ -1,5 +1,5 @@
 <details>
-<summary>`a | b` shall become `c`. What does each bit cost when `c` has a 0 there, and what when it has a 1?</summary>
+<summary>`a | b` should become `c`. What does each bit cost when `c` has a 0 there, and what when it has a 1?</summary>
 
 For a 0 both bits must be 0, so every 1 costs a flip, up to two. For a 1 a single 1 is enough, so it costs one flip only if both are 0.
 

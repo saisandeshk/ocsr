@@ -8,13 +8,13 @@ A table that says for every piece whether it is a palindrome. The search asks fo
 <details>
 <summary>For which string is the result as long as it can be?</summary>
 
-For equal letters: every cut is allowed, so 14 letters have $2^{13} = 8192$ ways. If a task wants a list, look at how long it can be, no method is quicker than writing it.
+For equal letters: every cut is allowed, so 14 letters have $2^{13} = 8192$ ways. If a task wants a list, look at how long it can be: no method is quicker than writing it.
 
 </details>
 
 <details>
 <summary>Only the fewest cuts are asked. Why do you give up the search?</summary>
 
-You need no list any more, only one number for each beginning of the string. What was a tree of all ways becomes a table with `n` entries.
+You need no list anymore, only one number for each beginning of the string. What was a tree of all ways becomes a table with `n` entries.
 
 </details>

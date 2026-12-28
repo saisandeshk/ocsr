@@ -15,6 +15,6 @@ A single house: both rows are empty, and the result is 0. When a trick takes som
 <details>
 <summary>Where else can you cut a circle open like this?</summary>
 
-Fix one decision, solve the row for each way it can go, and compare. The largest sum of a run in a circle and cutting a round cake work in the same way.
+Fix one decision, solve the row for each way it can go, and compare. Painting houses in a ring works like this: fix the color of the first one, and forbid it for the last.
 
 </details>

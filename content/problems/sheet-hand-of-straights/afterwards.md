@@ -1,5 +1,5 @@
 <details>
-<summary>Cards shall be split into groups of consecutive numbers. Which card leaves no choice?</summary>
+<summary>Cards should be split into groups of consecutive numbers. Which card leaves no choice?</summary>
 
 The smallest one. Nothing smaller is there, so it has to begin a group, and that group is known at once. Then the next smallest has no choice either.
 

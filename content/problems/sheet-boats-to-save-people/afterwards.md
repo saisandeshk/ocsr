@@ -1,7 +1,7 @@
 <details>
 <summary>A boat takes at most two people. The lightest and the heaviest do not fit together. What do you know?</summary>
 
-The heaviest fits with nobody, so they go alone. If the two do fit, putting them together costs nothing: whoever else could sit with the heaviest can take the seat of the lightest elsewhere.
+The heaviest fits with nobody and goes alone. If the two do fit, putting them together costs nothing: whoever else could sit with the heaviest can take the seat of the lightest elsewhere.
 
 </details>
 

@@ -1,7 +1,7 @@
 <details>
 <summary>Why does taking the middle value as the root make a balanced tree?</summary>
 
-The two halves differ by at most one value, and the same holds in every part below. So the height is that of $\log n$ halvings.
+The two halves differ by at most one value, and the same holds in every part below. So the height is about $\log_2 n$.
 
 </details>
 

@@ -8,7 +8,7 @@ The colors have no names that matter: every solution stays one when they are exc
 <details>
 <summary>For two colors there is a quick way, for three none is known. What is different?</summary>
 
-With two colors the first node decides all others it is connected with, so nothing has to be tried. With three, a neighbor still has two choices, and they add up along the graph.
+With two colors the first node decides all others it is connected with, so nothing has to be tried. With three, a neighbor still has two choices, and these multiply along the graph.
 
 </details>
 

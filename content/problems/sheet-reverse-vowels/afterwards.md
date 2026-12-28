@@ -1,5 +1,5 @@
 <details>
-<summary>Only some places of a list shall change, and all others stay. Which pattern does this solution show?</summary>
+<summary>Only some places of a list should change, and all others stay. Which pattern does this solution show?</summary>
 
 Take out the values that belong to these places, change that short list, and hand its values back one by one while you walk again. Sorting only the vowels needs the same three steps.
 

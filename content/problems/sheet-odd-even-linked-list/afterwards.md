@@ -8,7 +8,7 @@ The one in front, `even`. If it exists and has a next node, both can take their 
 <details>
 <summary>Why is `even_head` stored before the loop?</summary>
 
-The end of the odd chain has to be joined to the first even node, and by then `even` stands at the end of its chain. No node of the odd chain points there any more.
+The end of the odd chain has to be joined to the first even node, and by then `even` stands at the end of its chain. No node of the odd chain points there anymore.
 
 </details>
 

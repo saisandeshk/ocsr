@@ -1,5 +1,5 @@
 <details>
-<summary>The XOR of a run shall be `k`. Which earlier prefix do you look up, and why not `prefix - k`?</summary>
+<summary>The XOR of a run should be `k`. Which earlier prefix do you look up, and why not `prefix - k`?</summary>
 
 `prefix ^ k`. From `earlier ^ prefix = k` follows `earlier = prefix ^ k`, because XOR undoes itself. The rule is: solve the equation for the earlier prefix, whatever the operation is.
 

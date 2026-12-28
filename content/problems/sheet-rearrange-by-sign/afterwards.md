@@ -1,5 +1,5 @@
 <details>
-<summary>Values of two kinds shall alternate, and there are equally many of each. How do you do it in one pass?</summary>
+<summary>Values of two kinds should alternate, and there are equally many of each. How do you do it in one pass?</summary>
 
 With two writing positions, one for the even places and one for the odd ones. Each value goes to the position of its kind, which then moves on by 2.
 

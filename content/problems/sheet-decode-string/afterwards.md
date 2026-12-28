@@ -13,7 +13,7 @@ A loop that takes one digit as the number repeats twice. Numbers grow by `num * 
 </details>
 
 <details>
-<summary>The decoded text would be gigantic, and only its letter at place `p` is asked. What do you do?</summary>
+<summary>The decoded text would be huge, and only its letter at place `p` is asked. What do you do?</summary>
 
 Compute the lengths only, and then go back from the end. At a repeated block, `p` becomes `p % length` of one copy. Nothing is ever written out.
 

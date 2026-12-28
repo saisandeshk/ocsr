@@ -6,7 +6,7 @@ The largest smaller value and the smallest larger one both lie on it, and one of
 </details>
 
 <details>
-<summary>Two values are equally close, and the smaller one shall win. How do you write that without a second `if`?</summary>
+<summary>Two values are equally close, and the smaller one should win. How do you write that without a second `if`?</summary>
 
 Compare pairs: `(abs(v - target), v)`. The second part decides only when the first ones are equal.
 

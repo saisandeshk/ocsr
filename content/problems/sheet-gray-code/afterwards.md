@@ -8,6 +8,6 @@ The old list, then the old list backward with the new bit set. At the seam the s
 <details>
 <summary>In the Gray code `i ^ (i >> 1)`, which bit changes from step `i` to step `i + 1`?</summary>
 
-The one at the lowest 1 of `i + 1`. The same number tells which disk moves at that step in the tower of Hanoi, and which entries a Fenwick tree visits.
+The one at the lowest 1 of `i + 1`. Its place also tells which disk moves at that step in the tower of Hanoi.
 
 </details>

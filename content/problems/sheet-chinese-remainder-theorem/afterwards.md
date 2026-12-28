@@ -13,7 +13,7 @@ They lie one least common multiple apart. So the two conditions become a single 
 </details>
 
 <details>
-<summary>The moduli are small, and you do not remember the formula. How do you search quickly nevertheless?</summary>
+<summary>The moduli are small, and you do not remember the formula. How do you search quickly anyway?</summary>
 
 Go in steps: from a solution for the first conditions, add their common multiple until the next condition holds. For 3, 5 and 7 that takes at most 15 steps and not 105.
 

@@ -8,7 +8,7 @@ One that flies right, with one behind it in the list that flies left. So only a 
 <details>
 <summary>What does the stack look like after every step, and why is that enough?</summary>
 
-First those to the left, then those to the right. Among them nobody meets any more, so the state is settled until the next one comes.
+First those to the left, then those to the right. Among them nobody meets anymore, so the state is settled until the next one comes.
 
 </details>
 

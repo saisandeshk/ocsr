@@ -15,6 +15,6 @@ It is a part of its own. It gets lost when you build the list of nodes from the 
 <details>
 <summary>The edges get a direction. What does "can reach each other" mean then?</summary>
 
-There has to be a way in both directions. Then one search from each node is not enough, and you look for strongly connected components with two searches.
+There has to be a way in both directions, and what a search finds from a node need not lead back to it. You then look for strongly connected components, with two searches.
 
 </details>

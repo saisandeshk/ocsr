@@ -1,5 +1,5 @@
 <details>
-<summary>Equal values shall not give the same ordering twice. What does the rule "skip a value whose equal left neighbor is not in use" say?</summary>
+<summary>Equal values should not give the same ordering twice. What does the rule "skip a value whose equal left neighbor is not in use" say?</summary>
 
 Equal values are used from left to right. Of all ways to spread them over the same places, only this one is built.
 

@@ -1,5 +1,5 @@
 <details>
-<summary>"The smallest distance shall be as large as possible." What do you search for, and in which direction do the answers go?</summary>
+<summary>"The smallest distance should be as large as possible." What do you search for, and in which direction do the answers go?</summary>
 
 For the distance `d` itself. If a distance is possible, every smaller one is too, so the answers read yes, yes, no, no, and you look for the last yes.
 

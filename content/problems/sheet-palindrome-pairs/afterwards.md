@@ -1,5 +1,5 @@
 <details>
-<summary>`words[i] + words[j]` shall be a palindrome. How do you find `j` without trying all words?</summary>
+<summary>`words[i] + words[j]` should be a palindrome. How do you find `j` without trying all words?</summary>
 
 Cut the word `i` in two. If the back part is a palindrome by itself, the reverse of the front part completes it, and a dictionary knows whether that word exists. The mirror case puts the other word in front.
 

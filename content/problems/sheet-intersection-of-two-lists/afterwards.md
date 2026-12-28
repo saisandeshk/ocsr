@@ -6,7 +6,7 @@ Before that node, one walks `a + c + b` steps and the other `b + c + a`, where `
 </details>
 
 <details>
-<summary>The lists do not meet. Why does the walk end nevertheless?</summary>
+<summary>The lists do not meet. Why does the walk end anyway?</summary>
 
 Both pointers step onto `None` after `m + n` nodes at the same moment, and `None is None`. If a pointer jumped from the last node right to the other list, without stopping at `None`, it would go around forever.
 

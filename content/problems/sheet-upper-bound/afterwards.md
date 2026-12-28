@@ -15,6 +15,6 @@ The upper bound of `t`, less 1. The first entry after `t` stands at the upper bo
 <details>
 <summary>How do you draw a random index so that index `i` comes up in proportion to `weights[i]`?</summary>
 
-Take the prefix sums and a random whole number `x` from 0 up to, but not including, the total. The first prefix sum above `x` gives the index. With `>=` in place of `>` the shares would be shifted by one.
+Take the prefix sums and a random whole number `x` from 0 up to, but not including, the total. The first prefix sum above `x` gives the index. With `>=` in place of `>` the first index would get one number too many and the last one too few.
 
 </details>

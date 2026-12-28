@@ -1,5 +1,5 @@
 <details>
-<summary>Each value shall become the sum of itself and all larger ones. In which order do you visit the nodes?</summary>
+<summary>Each value should become the sum of itself and all larger ones. In which order do you visit the nodes?</summary>
 
 From the largest to the smallest: right side, node, left side. A running total then holds exactly what each node needs.
 

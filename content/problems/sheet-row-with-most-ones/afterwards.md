@@ -13,7 +13,7 @@ With few rows and many columns: about $r \log c$ reads against $r + c$. One row 
 </details>
 
 <details>
-<summary>Two rows have the same number of ones, and the first shall win. Where does the solution take care of it?</summary>
+<summary>Two rows have the same number of ones, and the first should win. Where does the solution take care of it?</summary>
 
 The best row changes only when the pointer has moved, which takes strictly more ones. To let the last one win, you would have to accept an equal count too.
 

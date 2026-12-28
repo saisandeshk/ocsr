@@ -13,7 +13,7 @@ For short ones and for nearly sorted ones: it takes about `n` steps plus the num
 </details>
 
 <details>
-<summary>The place for the next value can be found by binary search. Why does insertion sort stay slow nevertheless?</summary>
+<summary>The place for the next value can be found by binary search. Why does insertion sort stay slow anyway?</summary>
 
 Finding the place takes $\log n$ comparisons then, but all values behind it still have to move by one. Ask which part of the work a trick makes smaller.
 

@@ -15,6 +15,6 @@ When only an exact hit counts: then you can return at once, and an empty range m
 <details>
 <summary>Why is it worth looking for a small upper end before you search for the `m`-th root?</summary>
 
-The test raises the middle to the power `m`, and a middle near `n` gives a gigantic number. With `b` bits in `n`, the root has at most about `b / m` bits.
+The test raises the middle to the power `m`, and a middle near `n` gives a huge number. With `b` bits in `n`, the root has at most about `b / m` bits.
 
 </details>

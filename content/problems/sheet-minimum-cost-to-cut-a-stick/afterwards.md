@@ -1,7 +1,7 @@
 <details>
 <summary>Each cut costs the length of the piece it is made in. Why do you ask here for the first cut, and for the last one when balloons burst?</summary>
 
-After the first cut the two pieces have nothing to do with each other any more. When a balloon bursts, its sides become neighbors, so there only the last one separates them. Ask which step makes two independent parts.
+After the first cut the two pieces have nothing to do with each other anymore. When a balloon bursts, its sides become neighbors, so there only the last one separates them. Ask which step makes two independent parts.
 
 </details>
 

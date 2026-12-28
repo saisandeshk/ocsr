@@ -6,7 +6,7 @@
 </details>
 
 <details>
-<summary>The result shall be given modulo 7. Why may you not take the remainder after each step?</summary>
+<summary>The result should be given modulo 7. Why may you not take the remainder after each step?</summary>
 
 The next step needs the common divisors of the true number, and the remainder has others. For 4, 6, 10 that gives 3, and 60 leaves 4. Collect the highest power of each prime instead and multiply those.
 

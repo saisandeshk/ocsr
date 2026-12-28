@@ -1,5 +1,5 @@
 <details>
-<summary>A word shall be replaced by its shortest root. Why may the walk through the trie stop at the first mark?</summary>
+<summary>A word should be replaced by its shortest root. Why may the walk through the trie stop at the first mark?</summary>
 
 The walk meets shorter prefixes first. For the longest root you would go on to the end and remember the last mark you passed.
 

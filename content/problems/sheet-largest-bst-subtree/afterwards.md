@@ -8,7 +8,7 @@ Whether they are search trees, how many nodes they have, and their smallest and 
 <details>
 <summary>Why does an empty side report plus infinity as its smallest value and minus infinity as its largest?</summary>
 
-Then `left_high < node.val < right_low` holds by itself, and `min` and `max` ignore it. The right value for "nothing" saves a case.
+Then `left_high < node.val < right_low` holds by itself, and `min` and `max` ignore the two. The right value for "nothing" saves a case.
 
 </details>
 

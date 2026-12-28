@@ -6,7 +6,7 @@ Of the shorter one, to save memory, and then you walk through the longer one. A 
 </details>
 
 <details>
-<summary>A value that is there twice in both lists shall come out twice. What replaces the set?</summary>
+<summary>A value that is there twice in both lists should come out twice. What replaces the set?</summary>
 
 A count for each value: take one from the count at each hit. `Counter(a) & Counter(b)` does it and keeps the smaller count of each.
 

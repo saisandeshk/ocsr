@@ -6,7 +6,7 @@ Without an argument it splits at runs of spaces and leaves out empty pieces. Wit
 </details>
 
 <details>
-<summary>The words of a text shall change their order in place, in one array of characters. How?</summary>
+<summary>The words of a text should change their order in place, in one array of characters. How?</summary>
 
 Reverse the whole array, then each word by itself. The first step puts the words in the right order, and the second turns their letters back. Rotating a list in place works in the same way.
 

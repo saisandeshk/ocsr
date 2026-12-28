@@ -13,7 +13,7 @@ The walk ends at a node, but no word ends there. The mark at the end decides, an
 </details>
 
 <details>
-<summary>All patterns have the length of the word. How would you do it with dictionaries only?</summary>
+<summary>A pattern and the word it matches have the same length. How would you do it with dictionaries only?</summary>
 
 Group the words by their length and compare the pattern with each of the right length. Fine for few words, but every search reads the whole group, while the trie drops wrong beginnings at once.
 

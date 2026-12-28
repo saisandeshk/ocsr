@@ -8,6 +8,6 @@ Group the values with their counts. At each value decide how many copies you tak
 <details>
 <summary>In `[1, 1, 6, 7]` with the target 8 the answer has `[1, 1, 6]` and one `[1, 7]`. What does the skip rule forbid, and what not?</summary>
 
-It forbids to begin a level with the second 1 after the first was tried there. It allows the second 1 right below the first, where it makes a pair.
+It forbids beginning a level with the second 1 after the first was tried there. It allows the second 1 right below the first, where it makes a pair.
 
 </details>

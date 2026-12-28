@@ -1,7 +1,7 @@
 <details>
 <summary>For a prime `n`, $a^{n-1}$ leaves the remainder 1. Why is that alone no test for primes?</summary>
 
-Some composite numbers do the same for every `a` without a common factor, the smallest is 561 = 3 · 11 · 17. The test has to look at one thing more.
+Some composite numbers do the same for every `a` that has no common factor with them. The smallest is 561 = 3 · 11 · 17, so the test has to look at one thing more.
 
 </details>
 

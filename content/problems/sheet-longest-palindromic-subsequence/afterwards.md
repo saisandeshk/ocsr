@@ -1,7 +1,7 @@
 <details>
 <summary>How does the longest palindrome within a string, with letters left out, follow from a task on two strings?</summary>
 
-It is the longest common subsequence of the string and its reverse. If you know one table, you have the other.
+It is the longest common subsequence of the string and its reverse. So a program for that task solves this one as well.
 
 </details>
 
