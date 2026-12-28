@@ -2,8 +2,9 @@ import itertools
 from collections.abc import Iterable, Iterator
 
 
-def trace(n: int, order: str) -> Iterator[int]:
-    """The addresses of A[i, k], B[k, j] and C[i, j] for each step of a matrix product with loops in this order."""
+def trace(n: int, order: str, tile: int | None = None) -> Iterator[int]:
+    """The addresses of A[i, k], B[k, j] and C[i, j] for each step of a matrix product with loops in this order,
+    tile after tile if there is a size for them."""
     ...
 
 

@@ -16,7 +16,7 @@ Write a script of two statements.
 1. Let the database collect statistics about its tables. There is one word for this.
 2. Select `id` and `subject` of the tickets of `ana@example.com` that are not done, sorted by `id`.
 
-Put `EXPLAIN QUERY PLAN` in front of the `SELECT`, and run the script with and without the first statement.
+To see which index is taken, put `EXPLAIN QUERY PLAN` in front of the `SELECT`, and run the script with and without the first statement. Take it away again when you are done.
 
 ### Example
 

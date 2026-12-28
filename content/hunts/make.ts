@@ -66,7 +66,7 @@ async function problems(): Promise<Problem[]> {
   const out: Problem[] = [];
   const solutions = solutionsOf(Object.values(t.problems), tree, lib.own);
   for (const p of Object.values(t.problems)) {
-    if (p.kind === "sql") continue; // one line each, most of them
+    if (p.kind === "sql" || p.better) continue; // one line each, most of them, and what is asked for elsewhere
     const text = solutions.get(p.ref);
     if (!text || !readable(text)) continue;
     const d = await problemDoc(t, p, tree, lib.own, []);

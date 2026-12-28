@@ -37,7 +37,7 @@ earliest_free [0, 1, 1, 1, 1] [10, 1, 2, 3, 4] 2.8
 ### Rules
 
 - A server that has nothing to do starts at the moment of the arrival. A busy one starts when it is done with the requests before.
-- With equal choices, the server with the lowest number gets the request.
+- With equal choices, the server with the lowest number gets the request. Servers that have nothing to do are equal, no matter which of them became free first.
 - A request that is finished exactly at the arrival of the next one is finished.
 - Any other policy is a `ValueError`. Without requests, the mean latency is 0.
 

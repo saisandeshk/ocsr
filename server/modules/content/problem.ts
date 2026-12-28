@@ -13,7 +13,17 @@ import { ready } from "./paint.ts";
 import { fold, Show } from "./show.ts";
 import { Mended, type Tree } from "./sources.ts";
 
-export type ProblemAt = { ref: string; title: string; level: string; dir: string; kind: "python" | "sql" | "cases" };
+export type ProblemAt = {
+  ref: string;
+  title: string;
+  level: string;
+  dir: string;
+  kind: "python" | "sql" | "cases";
+  /** The one that asks for the same and does it better. Only that one is offered; this one can still be opened by its address. */
+  better?: string;
+  /** Written for this desk, and nowhere in TrenTorch. */
+  ours?: true;
+};
 export type Section = { ref: string; title: string; under: string[]; problems: string[] };
 export type TrenTorch = { problems: Record<string, ProblemAt>; sections: Record<string, Section> };
 const base = "TrenTorch_Web/data/app_data/";
@@ -53,12 +63,23 @@ export const mended = (tree: Tree, own: Tree) =>
     tree,
     JSON.parse(own.read("content/problems/mended.json")).map((w: any) => ({ ...w, in: base + w.in })),
   );
+/** Problems that ask for the same as another one, each with the one that stands for it. */
+const doubles = (own: Tree): [string, string][] =>
+  own.has("content/problems/doubles.yaml")
+    ? Object.entries(yaml(own.read("content/problems/doubles.yaml")) as Record<string, string[]>).flatMap(([by, l]) =>
+        l.map((x): [string, string] => ["trentorch/" + x, "trentorch/" + by]),
+      )
+    : [];
 const LEVELS = ["Beginner", "Intermediate", "Advanced", "Mastery"];
 const unquote = (s = "") =>
   s
     .trim()
     .replace(/^'(.*)'$/, (_, x) => x.replaceAll("''", "'"))
     .replace(/^"(.*)"$/, "$1");
+/** What stands above a page, between two lines of dashes. */
+const headOf = (text = "") => /^---\n([\s\S]*?)\n---/.exec(text)?.[1] ?? "";
+const valueOf = (head: string, key: string) => unquote(new RegExp(`^${key}:(.*)$`, "m").exec(head)?.[1]);
+const levelOf = (head: string) => LEVELS.find((l) => l === valueOf(head, "difficulty")) ?? "Intermediate";
 
 export function readTrenTorch(tree: Tree, own: Tree): TrenTorch {
   const files = new Set(tree.list(base));
@@ -82,19 +103,17 @@ export function readTrenTorch(tree: Tree, own: Tree): TrenTorch {
           .replace(/^./, (c) => c.toUpperCase());
   };
   for (const d of dirs) {
-    const headOf = (text = "") => /^---\n([\s\S]*?)\n---/.exec(text)?.[1] ?? "";
     let head = headOf(texts.get(`${base}${d}/README.md`));
-    const get = (k: string) => unquote(new RegExp(`^${k}:(.*)$`, "m").exec(head)?.[1]);
     const stem = d.split("/").pop()!.replace(/^\d+-/, "");
-    let ref = `trentorch/${get("name") || stem}`;
+    let ref = `trentorch/${valueOf(head, "name") || stem}`;
     if (out.problems[ref]) ref = `trentorch/${stem}`;
     for (let n = 2; out.problems[ref]; n++) ref = `trentorch/${stem}-${n}`;
     if (own.has(ours(ref) + "README.md")) head = headOf(own.read(ours(ref) + "README.md"));
     out.problems[ref] = {
       ref,
       dir: d,
-      title: get("title") || title(d),
-      level: LEVELS.find((l) => l === get("difficulty")) ?? "Intermediate",
+      title: valueOf(head, "title") || title(d),
+      level: levelOf(head),
       kind: files.has(`${base}${d}/problem.json`) ? "cases" : /^03-data-science\/04-sql\//.test(d) ? "sql" : "python",
     };
     const s = posix.dirname(d);
@@ -106,6 +125,27 @@ export function readTrenTorch(tree: Tree, own: Tree): TrenTorch {
       problems: [],
     }).problems.push(ref);
   }
+  // A page of ours without a problem of TrenTorch's says beside which one it stands.
+  for (const f of own.list("content/problems/").filter((f) => f.endsWith("/README.md"))) {
+    const ref = `trentorch/${f.split("/").at(-2)}`;
+    const head = headOf(own.read(f));
+    const beside = out.problems[`trentorch/${valueOf(head, "beside")}`];
+    if (out.problems[ref] || !beside) continue;
+    const s = posix.dirname(beside.dir);
+    const dir = `${s}/${ref.slice("trentorch/".length)}`;
+    out.problems[ref] = {
+      ref,
+      dir,
+      title: valueOf(head, "title"),
+      level: levelOf(head),
+      kind: beside.kind,
+      ours: true,
+    };
+    const list = out.sections[s].problems;
+    list.splice(list.indexOf(beside.ref) + 1, 0, ref);
+  }
+  for (const [x, by] of doubles(own)) if (out.problems[x] && out.problems[by]) out.problems[x].better = by;
+  for (const s of Object.values(out.sections)) s.problems = s.problems.filter((r) => !out.problems[r].better);
   return out;
 }
 
@@ -339,6 +379,59 @@ export const section = (show: Show, sec: string, title: string, make: () => stri
 };
 const headIds = (nodes: Node[]) => new Set(nodes.flatMap((n) => (n.t === "head" ? [slug(n.raw)] : [])));
 
+/** A function or class of a program, with how it is called and what it says of itself, and without what is in it. */
+function outline(text: string, name: string): string {
+  const lines = text.split("\n");
+  const out: string[] = [];
+  const deep = (l = "") => l.length - l.trimStart().length;
+  let i = lines.findIndex((l) => new RegExp(`^(?:def|class) ${name}\\b`).test(l));
+  if (i < 0) return "";
+  const end = lines.findIndex((l, k) => k > i && /^[^\s)\]#]/.test(l));
+  for (const last = end < 0 ? lines.length : end; i < last;) {
+    const head = /^\s*(def|class) /.exec(lines[i]);
+    if (!head) {
+      i++;
+      continue;
+    }
+    if (out.length && head[1] === "def") out.push("");
+    const at = deep(lines[i]);
+    // How it is called may take several lines, until its last bracket closes.
+    for (let open = 0; ;) {
+      open += lines[i].split(/[([]/).length - lines[i].split(/[)\]]/).length;
+      out.push(lines[i++]);
+      if (open <= 0 || i >= last) break;
+    }
+    const quote = /^\s*r?("""|''')/.exec(lines[i] ?? "")?.[1];
+    for (let n = 0; quote && n < 2 && i < last; i++) {
+      out.push(lines[i]);
+      n += lines[i].split(quote).length - 1;
+    }
+    if (head[1] === "def") while (i < last && (!lines[i].trim() || deep(lines[i]) > at)) i++;
+  }
+  return out.join("\n").trimEnd();
+}
+/** What the starter takes from the solutions of other problems, each as the starter over there has it. */
+export function brought(t: TrenTorch, p: ProblemAt, tree: Tree, own: Tree): string {
+  const text = filesAt(p, tree, own).read("starter.py");
+  const from = (name: string, f: string) => {
+    const q = t.problems[`trentorch/${name}`];
+    const at = q && filesAt(q, tree, own);
+    return (
+      (at && (outline(at.read("starter.py"), f) || (at.has("solution.py") && outline(at.read("solution.py"), f)))) || ""
+    );
+  };
+  return [...text.matchAll(/^(\w+) = load_solution\(\s*["']([\w-]+)["']\s*\)(?:\.(\w+))?/gm)]
+    .flatMap(([, as, name, f]) =>
+      f
+        ? [from(name, f)]
+        : [...new Set([...text.matchAll(new RegExp(`\\b${as}\\.(\\w+)`, "g"))].map((m) => m[1]))].map((x) =>
+            from(name, x),
+          ),
+    )
+    .filter(Boolean)
+    .join("\n\n");
+}
+
 export async function problemDoc(t: TrenTorch, p: ProblemAt, tree: Tree, own: Tree, topics: string[]): Promise<Doc> {
   const { has, read, reworked } = filesAt(p, tree, own);
   const text = read("README.md");
@@ -376,21 +469,21 @@ export async function problemDoc(t: TrenTorch, p: ProblemAt, tree: Tree, own: Tr
     );
   const files = filesOf(t, p, tree, own);
   const schema = files.find((f) => f.path === "schema.sql");
-  await ready([
-    ...fences([...statement, ...theory, ...hints, ...later]).map((f) => parseInfo(f.info).lang),
-    ...(schema ? ["sql"] : []),
-  ]);
+  const there = p.kind === "sql" ? "" : brought(t, p, tree, own);
+  if (schema)
+    statement.push(
+      ...parse(
+        `### The tables\n\nRun shows what your query gives on them.\n\n\`\`\`sql file=schema.sql\n${schema.text}\`\`\``,
+      ),
+    );
+  if (there) statement.push(...parse(`### What the starter brings along\n\n\`\`\`python\n${there}\n\`\`\``));
+  await ready(fences([...statement, ...theory, ...hints, ...later]).map((f) => parseInfo(f.info).lang));
   const show = new Show({ link: link(t, p, headIds([...statement, ...theory])) });
-  let html = section(
-    show,
-    "task",
-    "What to build",
-    () =>
-      blocks(show, statement, pictures) +
-      (schema
-        ? `<h3 id="tables">The tables</h3>\n${show.code({ t: "fence", info: "sql file=schema.sql", text: schema.text.trimEnd() })}`
-        : ""),
-  );
+  const better = p.better && t.problems[p.better];
+  let html = better
+    ? show.blocks(parse(`> **There is a better one for this.** [${better.title}](${better.ref.slice(10)})`))
+    : "";
+  html += section(show, "task", "What to build", () => blocks(show, statement, pictures));
   if (hints.length)
     html += section(show, "hints", "Hints", () =>
       hints
@@ -415,15 +508,18 @@ export async function problemDoc(t: TrenTorch, p: ProblemAt, tree: Tree, own: Tr
     );
   const s = t.sections[posix.dirname(p.dir)];
   const k = s.problems.indexOf(p.ref);
-  const near = (r?: string): LessonRef | undefined =>
-    r ? { ref: r, no: String(s.problems.indexOf(r) + 1), title: t.problems[r].title } : undefined;
+  const near = (r?: string): LessonRef | undefined => {
+    const at = r && t.problems[r];
+    if (!at) return;
+    return { ref: r, no: String(t.sections[posix.dirname(at.dir)].problems.indexOf(r) + 1), title: at.title };
+  };
   const first = statement.find((n) => n.t === "text");
   return {
     ref: p.ref,
     kind: "problem",
     title: p.title,
-    no: String(k + 1),
-    by: reworked ? "TrenTorch, reworked for this desk" : "TrenTorch",
+    no: better ? undefined : String(k + 1),
+    by: p.ours ? "written for this desk" : reworked ? "TrenTorch, reworked for this desk" : "TrenTorch",
     course: "trentorch",
     courseTitle: s.under[0],
     part: s.ref,
@@ -434,8 +530,8 @@ export async function problemDoc(t: TrenTorch, p: ProblemAt, tree: Tree, own: Tr
     cells: show.cells,
     questions: show.questions,
     needs: [],
-    prev: near(s.problems[k - 1]),
-    next: near(s.problems[k + 1]),
+    prev: better ? undefined : near(s.problems[k - 1]),
+    next: near(p.better ?? s.problems[k + 1]),
     topics,
     level: p.level,
     files,

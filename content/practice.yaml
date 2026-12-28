@@ -689,5 +689,6 @@ system-design:
   tries-and-autocomplete: [sheet-implement-trie, sheet-search-suggestions-system]
   timeouts-retries-exponential-backoff-with-jitter: [agentic-retry-with-backoff]
   circuit-breakers-and-bulkheads: [agentic-circuit-breaker]
+  consistent-hashing-step-by-step-ring-virtual-nodes-keys-moved: [dsa-consistent-hashing]
   rate-limiting-algorithms-in-depth: [agentic-token-bucket-rate-limit, dsa-rate-limiter]
   safe-deployments-blue-green-canary-feature-flags-schema-migrations: [production-ml-canary-deployment]

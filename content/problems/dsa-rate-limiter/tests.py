@@ -63,8 +63,10 @@ def test_no_stretch_of_time_has_more_than_the_limit():
 
 def test_a_large_limit_does_not_make_it_slow():
     clock = Clock()
-    limiter = Limiter(8000, 1000, clock)
+    limiter = Limiter(8000, 100_000, clock)
     began = time.perf_counter()
-    for clock.now in range(16_000):
-        limiter.allow("ana")
+    answers = []
+    for clock.now in range(16_000):  # the second half is refused, with 8000 times to remember
+        answers.append(limiter.allow("ana"))
+    assert answers == [True] * 8000 + [False] * 8000
     assert time.perf_counter() - began < 0.5, "does every call go through all remembered requests?"

@@ -75,10 +75,10 @@ async function open(path: string, on: Desk = d) {
 }
 const write = (path: string, text: string) => d.api("PUT", `/workspaces/${w}/file/${path}`, { text });
 let r: Awaited<ReturnType<typeof open>>;
-async function run(path: string, text?: string, o: Record<string, any> = {}) {
+async function run(path: string, text?: string, o: Record<string, any> = {}, only?: [number, number]) {
   if (text !== undefined) await write(path, text);
   r.clear();
-  r.send({ do: "run", request: { path, ...o }, cols: 100, rows: 30 });
+  r.send({ do: "run", request: { path, ...o }, cols: 100, rows: 30, only });
   const s = await r.until(() => r.states().find((s) => s.phase === "done" && s.path === path), 40000);
   await new Promise((f) => setTimeout(f, 30));
   return {
@@ -313,6 +313,35 @@ test("SQL runs in the workspace's own PostgreSQL, and mistakes are marked", asyn
   assert.equal(s.problems![0].line, 4);
   const again = await run("u.sql", "select count(*) from t;\n");
   assert.match(again.text, /\b2\b/, "the data is still there");
+});
+test("the query of a problem runs on the tables of that problem, and a mistake is marked where it is", async (t) => {
+  const doc = (await d.api("GET", "/doc/trentorch/db-sql-perf-indexing-basics")).data;
+  if (!doc.files) return t.skip("TrenTorch is not on this machine");
+  const dir = "practice/db-sql-perf-indexing-basics";
+  for (const f of doc.files) await write(`${dir}/${f.path}`, f.text);
+  const ask = (text: string, only?: [number, number]) => run(`${dir}/solution.sql`, text, {}, only);
+  const query = "select id, author from messages\nwhere room = 'garden'\norder by sent desc limit 2;\n";
+  const rows = await ask(query);
+  assert.match(rows.text, /\| id \| author \|\n\S+\n\| +\d+ \| Ben    \|\n/);
+  assert.match(rows.text, /2 rows/);
+  assert.deepEqual([rows.ok, rows.message], [true, "Finished"]);
+  assert.match((await ask("explain query plan " + query)).text, /QUERY PLAN\n\|--SCAN messages\n`--USE TEMP B-TREE/);
+  const index = "create index by_room on messages (room, sent);\nexplain query plan ";
+  assert.match((await ask(index + query)).text, /`--SEARCH messages USING INDEX by_room \(room=\?\)/);
+  const typo = await ask("select id\nfrom mesages;\n");
+  assert.equal(typo.message, "Finished, with 1 error");
+  assert.deepEqual(
+    typo.problems!.map((p) => [p.path, p.line, p.column, p.endColumn, p.message]),
+    [[`${dir}/solution.sql`, 2, 6, 13, "no such table: mesages"]],
+  );
+  const part = "select count(*) as n from messages;";
+  const two = `delete from messages;\n${part}\n`;
+  assert.match((await ask(two)).text, /\| 0 \|/);
+  assert.match(
+    (await ask(two, [22, 22 + part.length])).text,
+    /\| [1-9]\d* \|/,
+    "only what is selected, on fresh tables",
+  );
 });
 test("a lesson's program runs as it was recorded: the same output, the same addresses, a fresh database", async (t) => {
   if (!(await d.api("GET", "/content")).data.sources.find((s: any) => s.id === "courses")?.here || !has("gcc"))

@@ -14,7 +14,7 @@ Write a script of two statements.
 1. Create one index on `messages`.
 2. Select `sent`, `author` and `text` of the three newest messages in the room `garden`, the newest first.
 
-You can ask the database how it is going to work. Write `EXPLAIN QUERY PLAN` in front of the `SELECT` and run it. `SCAN` means that it goes through everything. `SEARCH … USING INDEX` means that it goes to the right place at once.
+You can ask the database how it is going to work: write `EXPLAIN QUERY PLAN` in front of the `SELECT` for a moment, and press Run. `SCAN` means that it goes through everything. `SEARCH … USING INDEX` means that it goes to the right place at once.
 
 ### Example
 

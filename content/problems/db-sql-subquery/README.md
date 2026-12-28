@@ -28,7 +28,7 @@ Write a query that lists all players who are in a team in which somebody called 
 ### Rules
 
 - The club may have several players called Kim, in different teams or in the same one.
-- Kim stands in the list as well. Every other player appears once.
+- Kim stands in the list as well. Every player has one row: two people of the same name in the same team are two rows, and nobody else appears twice.
 - The rows are sorted by `team`, and then by `player`.
 
 ### Hints

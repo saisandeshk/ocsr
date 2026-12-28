@@ -182,7 +182,8 @@ export function compile(
       }
       const names = Array.isArray(rule) ? rule : rule ? rule.not : [];
       const all = new Set(here.flatMap((s) => s.problems));
-      for (const x of names) if (!all.has(`trentorch/${x}`)) missing.push(`${n.id}: trentorch/${x}`);
+      for (const r of names.map((x) => `trentorch/${x}`))
+        if (!all.has(r) && !lib.trentorch.problems[r]?.better) missing.push(`${n.id}: ${r}`);
       for (const s of here) {
         const list = s.problems
           .filter((r) => wanted(rule, r.slice(10)))

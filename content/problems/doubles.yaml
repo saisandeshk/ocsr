@@ -1,0 +1,340 @@
+# Problems of TrenTorch that ask for the same as another one. Only the better one of them is offered: on the map, in the practice, in the
+# search. The others can still be opened by their address and say where the better one is.
+#
+# The one that stays: [those it stands for]. server/modules/content/problem.ts reads this; test/problems.test.ts holds it to its rules.
+
+# Numbers and matrices
+problem-1-compute-a-stable-l2-norm: [problem-2-normalize-a-vector]
+linear-algebra-cosine-similarity: [problem-3-cosine-similarity, research-simclr-cosine, research-simclr-l2-normalize]
+math-transpose: [problem-5-matrix-transpose, numpy-transpose-in-linear-algebra]
+numpy-vector-norms: [problem-6-frobenius-norm]
+math-dot-product-norms: [problem-7-gram-matrix, numpy-np-dot, distance-normalized-features-company-202, pairwise-distance-matrix-company-225]
+math-hessian: [problem-14-hessian-diagonal]
+math-directional-derivatives: [problem-15-directional-derivative]
+problem-10-low-rank-reconstruction: [manifold-truncated-svd]
+research-shampoo-inverse-root: [manifold-zca-whitening]
+math-householder-reflections: [math-householder-qr]
+math-definiteness-classification: [math-positive-semidefinite-matrices, math-negative-definite-matrices]
+math-gaussian-elimination: [regularized-linear-models-ridge-regression-gaussian-elimination]
+math-correlation-matrix: [problem-30-correlation-matrix, weighted-covariance-company-226]
+
+# Probability and statistics
+math-random-variables-distributions: [problem-17-bernoulli-mean-and-variance]
+math-joint-distributions-independence: [problem-18-conditional-probability-table]
+math-hypothesis-testing-t-test: [problem-33-two-sample-difference-in-means, problem-34-welch-t-statistic]
+math-confidence-interval: [problem-35-confidence-interval-for-mean]
+problem-36-a-b-conversion-rate: [problem-37-pooled-proportion-test-statistic]
+math-bootstrap-confidence-intervals: [problem-32-bootstrap-mean]
+problem-22-entropy-of-a-distribution: [entropy-of-clicks-company-203]
+
+# Preparing data
+math-missing-values:
+  [problem-23-mean-imputation, problem-24-median-imputation, missing-value-mean-imputation-company-204]
+math-one-hot-encoding: [problem-25-one-hot-encode-categories]
+math-feature-scaling:
+  [
+    problem-26-min-max-scaling,
+    problem-27-z-score-scaling,
+    problem-28-robust-scaling,
+    min-max-feature-scaling-company-205,
+    standardize-column-company-224,
+  ]
+math-outlier-detection: [problem-29-iqr-outlier-flagging, problem-41-winsorize-values, problem-107-anomaly-z-score]
+data-science-pandas-groupby-aggregate: [problem-40-group-aggregation]
+data-science-data-splits:
+  [
+    problem-31-stratified-split,
+    stratified-split-company-227,
+    evaluation-stratified-train-test-split,
+    problem-63-k-fold-indices,
+    problem-64-stratified-k-fold,
+    research-sklearn-kfold,
+    research-sklearn-cv-mean,
+    evaluation-splitting-and-resampling,
+  ]
+math-data-leakage: [problem-39-leakage-detector]
+evaluation-standard-scaler-no-leakage:
+  [problem-67-standardize-then-train, leakage-safe-standardization-company-228, research-sklearn-standard-scale]
+
+# Lines, and what they cost
+linear-regression-hypothesis-function: [problem-45-linear-regression-prediction]
+linear-regression-mse-loss: [problem-47-mean-squared-error]
+linear-regression-l1-loss-mae: [problem-48-mean-absolute-error]
+linear-regression-gd-step: [linear-regression-training-loop]
+regularized-linear-models-ridge-regression:
+  [problem-52-ridge-objective, ridge-solve-company-230, linear-regression-ridge-gradient, research-double-descent-ridge]
+problem-66-polynomial-features: [regularized-linear-models-polynomial-features]
+problem-53-lasso-soft-threshold: [regularized-linear-models-lasso-regression]
+problem-54-elastic-net-penalty: [regularized-linear-models-elastic-net]
+classification-sigmoid: [problem-49-logistic-sigmoid]
+classification-bce-loss: [problem-50-binary-cross-entropy, binary-cross-entropy-company-236]
+classification-bce-gradient: [problem-51-logistic-gradient]
+problem-55-linear-svm-hinge-loss: [support-vector-machines-hinge-loss]
+problem-56-svm-subgradient-step: [support-vector-machines-linear-svm-gradient-descent]
+problem-57-knn-classification: [instance-based-probabilistic-knn, cosine-knn-vote-company-207]
+
+# Judging a model
+evaluation-classification-metrics:
+  [
+    problem-59-precision-recall,
+    problem-60-f1-score,
+    problem-61-confusion-matrix,
+    precision-recall-metrics-company-206,
+    confusion-matrix-counts-company-223,
+    evaluation-classification-specificity,
+  ]
+eval-auc-rank-statistic: [problem-62-roc-curve-points]
+evaluation-threshold-optimization: [roc-best-threshold-company-229, classification-decision-boundary]
+evaluation-bias-variance-tradeoff: [problem-65-bias-variance-decomposition]
+evaluation-calibration: [problem-68-calibration-bins]
+evaluation-learning-curves: [problem-147-train-validation-gap, research-generalization-gap]
+evaluation-grid-search: [problem-148-grid-search-selection]
+evaluation-random-search: [problem-149-random-search-sampler]
+problem-200-benchmark-accuracy: [rl-alignment-benchmark-harness]
+
+# Trees and many of them
+decision-trees-gini-impurity: [problem-69-gini-impurity, gini-impurity-company-208]
+decision-trees-information-gain: [problem-70-entropy-impurity]
+decision-trees-best-split-minimal-tree:
+  [
+    problem-71-best-binary-split,
+    problem-72-decision-stump,
+    problem-73-tree-leaf-majority,
+    best-stump-threshold-company-209,
+    best-tree-split-company-231,
+    decision-trees-best-threshold-continuous-feature,
+  ]
+ensembles-bagging: [problem-74-bootstrap-sample, problem-77-bagging-regression-mean]
+ensembles-random-forest-majority-vote:
+  [
+    problem-75-random-feature-subset,
+    problem-76-random-forest-vote,
+    majority-bag-vote-company-210,
+    random-forest-vote-company-232,
+  ]
+ensembles-random-forest-regression-oob: [problem-85-out-of-bag-mask, problem-86-oob-accuracy]
+ensembles-adaboost: [problem-78-adaboost-weight-update, problem-79-adaboost-alpha]
+ensembles-gradient-boosting-negative-gradient: [problem-80-gradient-boosting-residual, problem-81-gradient-boosting-update]
+ensembles-newton-leaf-weights:
+  [problem-82-xgboost-style-leaf-weight, research-xgboost-leaf-weight, research-xgboost-logistic-grads]
+ensembles-regularized-boosting: [problem-83-xgboost-split-gain, research-xgboost-split-gain]
+decision-trees-feature-importance: [problem-84-feature-importance-from-splits]
+ensembles-stacking-oof: [problem-87-stacked-predictions, problem-88-blended-prediction]
+
+# Groups and directions
+unsupervised-kmeans-assignment: [problem-89-k-means-assignment, kmeans-assignment-company-211]
+unsupervised-kmeans-centroid-update:
+  [problem-90-k-means-centroid-update, problem-91-k-means-one-iteration, problem-92-k-means-inertia]
+unsupervised-hierarchical-clustering: [problem-93-hierarchical-single-link-distance, problem-94-complete-link-distance]
+unsupervised-dbscan: [problem-95-dbscan-core-point, problem-96-dbscan-region-query, dbscan-core-point-company-234]
+unsupervised-gaussian-mixture:
+  [problem-97-gaussian-log-likelihood, problem-98-gmm-responsibility, gmm-responsibility-company-235]
+problem-99-pca-centering: [center-features-for-pca-company-212]
+unsupervised-pca-projection: [problem-101-101-pca-projection, problem-102-pca-reconstruction, pca-top-component-company-233]
+manifold-pca-explained-variance-ratio: [problem-103-explained-variance-ratio]
+unsupervised-silhouette-score: [problem-104-silhouette-score-one-point]
+unsupervised-isolation-forest: [problem-108-isolation-path-length]
+
+# Layers, forward and backward
+dl-activation-relu: [problem-109-relu-activation, problem-110-relu-backward, relu-layer-company-213]
+dl-activation-sigmoid: [problem-111-sigmoid-activation, sigmoid-logits-company-222]
+dl-activation-tanh: [problem-112-tanh-activation]
+dl-activation-softmax: [problem-113-softmax-vector, stable-softmax-logits-company-201]
+dl-activation-gelu: [research-gelu-exact, research-gelu-tanh, research-gelu-derivative]
+dl-activation-swish: [research-swish-forward, research-swish-derivative, research-swish-vs-relu-gap]
+dl-activation-prelu: [research-prelu-forward]
+dl-core-cross-entropy-loss: [problem-114-cross-entropy-from-logits, classification-logsoftmax-nllloss]
+dl-core-mse-loss: [problem-115-mse-loss]
+dl-core-binary-cross-entropy-loss: [classification-production-bce-with-logits]
+dl-training-linear-forward: [problem-116-linear-layer-forward, dense-forward-pass-company-214]
+dl-training-linear-backward: [problem-117-linear-layer-backward]
+dl-core-numerical-gradient-checking: [gradient-check-one-parameter-company-250]
+dl-training-weight-initialization: [problem-120-xavier-initialization, problem-121-he-initialization, research-he-init-sample]
+dl-training-batchnorm:
+  [
+    problem-122-batch-normalization-forward,
+    batchnorm-inference-company-215,
+    research-batchnorm-train,
+    research-batchnorm-inference,
+    research-batchnorm-running-stats,
+  ]
+txf-block-layer-norm-forward:
+  [
+    problem-123-layer-normalization,
+    layernorm-row-company-241,
+    research-layernorm-normalize,
+    research-layernorm-affine,
+    research-layernorm-per-example-stats,
+  ]
+dl-training-dropout:
+  [
+    problem-141-dropout-mask,
+    dropout-training-company-238,
+    research-dropout-forward,
+    research-dropout-backward,
+    vision-history-alexnet-dropout,
+  ]
+
+# Training
+dl-training-sgd: [sgd-update-company-216]
+dl-training-sgd-momentum: [problem-135-momentum-update]
+dl-training-adam-full-update:
+  [
+    problem-136-adam-first-step,
+    adam-one-step-company-239,
+    research-adam-moment-updates,
+    research-adam-single-step,
+    research-adam-minimize,
+  ]
+dl-training-adamw-decoupled-weight-decay:
+  [
+    problem-137-adamw-decoupled-decay,
+    problem-142-weight-decay-penalty,
+    research-adamw-decoupled-update,
+    research-adamw-bias-correction,
+    research-adamw-effective-decay,
+  ]
+dl-training-lr-warmup-cosine-decay:
+  [problem-138-exponential-lr-schedule, problem-139-cosine-lr-schedule, problem-140-warmup-schedule, cosine-learning-rate-company-240]
+dl-training-early-stopping: [problem-143-early-stopping, early-stopping-patience-company-249, evaluation-early-stopping]
+dl-training-gradient-clipping:
+  [
+    problem-144-gradient-clipping-by-norm,
+    clip-gradient-norm-company-217,
+    research-clip-by-norm,
+    research-clip-scale,
+    research-clip-exploding-steps,
+  ]
+dl-training-dataset-dataloader: [problem-150-mini-batch-iterator]
+txf-llmeng-gradient-accumulation:
+  [
+    problem-151-gradient-accumulation,
+    gradient-accumulation-company-248,
+    dist-gradient-accumulation,
+    dist-gradient-accumulation-mechanics,
+  ]
+vision-freeze-by-depth: [problem-152-transfer-learning-freeze]
+vision-layerwise-lr-decay: [problem-153-fine-tuning-lr-groups]
+systems-perf-loss-scaling: [problem-154-mixed-precision-loss-scale, dist-mixed-precision-dist, dist-mixed-precision-training]
+txf-llmeng-resume-from-checkpoint: [systems-perf-checkpointing]
+
+# Pictures
+vision-conv-single-filter: [problem-125-naive-2d-convolution, research-nin-conv2d-valid]
+vision-cnn-one-block: [problem-124-convolution-output-shape, research-resnet-conv-output-size]
+vision-pool-max: [problem-126-max-pooling-2d]
+vision-pool-average: [problem-127-average-pooling-2d]
+vision-modern-pointwise-conv: [research-nin-conv1x1]
+vision-network-in-network: [research-nin-global-average-pool]
+vision-modern-residual-block: [research-residual-forward, research-resnet-projection-shortcut]
+vision-mixup: [research-mixup-inputs, research-mixup-targets, research-mixup-loss]
+vision-vit-patchify: [research-vit-patchify, research-vit-num-patches, research-vit-seq-length]
+research-clip-logits: [research-clip-zero-shot]
+vision-box-iou: [research-frcnn-iou]
+vision-non-maximum-suppression: [research-frcnn-nms]
+vision-box-encode-decode: [research-frcnn-box-targets]
+vision-noise-schedules: [research-ddpm-linear-schedule]
+vision-forward-diffusion: [research-ddpm-forward-noise]
+vision-noise-prediction-loss: [research-ddpm-noise-loss]
+vision-classifier-free-guidance: [research-ldm-cfg-combine]
+
+# One word after the other
+seq-rnn-cell-forward: [problem-128-rnn-step, problem-129-rnn-sequence-forward, problem-156-vanilla-rnn-sequence]
+seq-rnn-lstm-cell-forward: [problem-157-lstm-cell]
+seq-rnn-gru-cell-forward: [problem-158-gru-cell, research-gru-update-gate, research-gru-candidate, research-gru-step]
+seq-rnn-bidirectional: [problem-159-bidirectional-rnn-merge]
+seq-rnn-seq2seq-bottleneck: [problem-160-seq2seq-encoder-state]
+research-seq2seq-teacher-forcing: [problem-161-teacher-forcing-step]
+txf-lm-beam-search-decoding: [problem-162-beam-search-top-k, beam-search-step-company-244, research-las-top-k-beams]
+seq-tokenization-bpe-single-merge: [problem-185-bpe-merge, bpe-single-merge-company-246]
+seq-tokenization-vocabulary-building: [problem-176-vocabulary-frequency-count, token-frequency-company-221]
+seq-embeddings-learned-positional-embedding: [problem-173-learned-positional-embeddings]
+research-sinusoidal-positional-encoding:
+  [problem-172-positional-encoding, sinusoidal-position-encoding-company-245, seq-embeddings-sinusoidal-positional-encoding]
+lm-masked-sentence-pooling: [problem-175-masked-mean-pooling, masked-sequence-mean-company-218]
+problem-170-sequence-padding: [problem-171-sequence-mask]
+
+# Attention and transformers
+seq-attention-scaled-dot-product: [problem-164-scaled-dot-product-attention, scaled-dot-attention-company-242]
+seq-attention-causal-mask: [problem-165-masked-attention, problem-166-causal-mask, causal-mask-company-220]
+problem-167-attention-weighted-sum: [attention-weighted-sum-company-219]
+lm-additive-attention: [problem-168-additive-attention-score]
+seq-attention-mha-split-heads: [problem-178-multi-head-attention-split]
+seq-attention-mha-concat-output-projection: [problem-179-multi-head-attention-merge]
+txf-block-residual-connection: [problem-180-transformer-residual-block]
+txf-block-feedforward-sublayer: [problem-181-transformer-feed-forward]
+txf-modern-pre-norm-vs-post-norm: [problem-182-pre-norm-transformer-block, problem-183-post-norm-transformer-block]
+txf-block-assemble-full-block: [vision-vit-encoder-block]
+lm-masked-token-corruption: [problem-188-masked-lm-labels, research-bert-masking-action, research-bert-masked-lm-loss]
+problem-189-perplexity-from-nll: [perplexity-from-loss-company-247, research-zaremba-perplexity]
+txf-lm-temperature-topk-sampling: [problem-190-top-k-sampling]
+lm-top-p-nucleus-sampling: [problem-191-top-p-sampling]
+txf-lm-greedy-decoding: [problem-193-greedy-decoding]
+research-gqa-group-index: [research-gqa-groups-valid]
+research-mqa-kv-elems: [research-mqa-saving-ratio]
+txf-modern-attention-quadratic-complexity: [research-fa2-attention-flops]
+research-s4-ssm-kernel: [research-s4-causal-conv]
+
+# Large models
+rl-alignment-lora-low-rank-adapters: [problem-195-lora-update]
+research-lora-param-count: [problem-196-lora-parameter-count]
+research-cot-prompt: [problem-197-prompt-token-budget]
+research-cot-extract-answer: [research-cot-answers-match, research-sc-normalize-answer]
+research-sc-majority-vote: [problem-198-in-context-majority-vote, research-sc-agreement-rate]
+rl-alignment-grpo-group-relative-advantage: [problem-199-rlhf-reward-normalization]
+research-chinchilla-optimal-tokens: [research-chinchilla-flops, research-chinchilla-optimal-params]
+research-scaling-power-law-loss: [research-scaling-ratio]
+lm-reward-model-loss: [research-reward-pairwise-loss]
+lm-kl-penalized-rewards: [research-kl-penalized-reward, research-summarize-per-token-kl]
+rl-alignment-best-of-n-sampling: [research-summarize-best-of-n, rl-alignment-rejection-sampling-finetuning]
+rl-alignment-ppo-clipped-surrogate-objective:
+  [research-ppo-clipped-surrogate, research-ppo-probability-ratio, research-ppo-objective-batch, rl-ppo-clipped-loss]
+research-distill-soft-target-ce:
+  [research-distill-softmax-temperature, research-distill-combined-loss, systems-perf-knowledge-distillation]
+research-tot-select-top-b: [research-tot-prune, research-tot-total-thoughts]
+research-shampoo-accumulate: [research-shampoo-diagonal-precondition]
+
+# Rewards over time
+rl-compute-discounted-return: [research-gae-discounted-returns]
+rl-alignment-generalized-advantage-estimation: [rl-gae]
+rl-expected-value-mdp: [rl-first-visit-mc-prediction, monte-carlo-and-td-first-visit-monte-carlo-evaluation]
+research-gae-td-residuals: [rl-td-prediction, monte-carlo-and-td-td0-update, rl-td-convergence-analysis]
+rl-alignment-tabular-q-learning: [rl-q-learning]
+k-armed-bandits-epsilon-greedy-action: [rl-epsilon-greedy-exploration]
+rl-incremental-mean-estimation: [k-armed-bandits-incremental-value-update]
+rl-policy-gradient: [research-a3c-policy-gradient-loss]
+research-ppo-total-loss: [research-a3c-entropy]
+research-trpo-gaussian-kl: [research-trpo-surrogate, research-trpo-step-size]
+
+# Machines
+inference-model-serving: [inference-batching]
+inf-batch-latency-percentiles: [inference-latency-slo]
+systems-perf-roofline-model: [perf-roofline-model]
+inf-prefill-decode-bottleneck: [inf-quant-roofline]
+systems-perf-kernel-fusion: [compiler-kernel-fusion, compiler-nvfuser]
+systems-distributed-gradient-checkpointing: [compiler-checkpointing]
+systems-perf-autocast-concept: [compiler-mixed-precision]
+systems-perf-quantize-float32-to-int8:
+  [compiler-int8-quantization, compiler-post-training-quantization, systems-perf-dequantize-int8-to-float32]
+inf-quant-per-channel: [systems-perf-quantize-weight-matrix-tradeoff]
+systems-perf-vectorize-naive-loop: [perf-vectorization, perf-vectorization-detection]
+systems-distributed-data-parallelism-gradient-averaging: [dist-data-parallelism, dist-data-parallelism-gradient-avg]
+dist-pipeline-parallelism: [dist-model-parallelism, dist-model-parallelism-layer-split]
+numpy-vectorized-vs-loop-speed: [numpy-measuring-vectorized-vs-loop-performance]
+
+# Algorithms that the sheet has as well
+sheet-implement-trie: [dsa-trie]
+sheet-add-two-numbers-lists: [dsa-linked-list-sum]
+data-storage-lru-cache: [dsa-lru-cache]
+sheet-running-median: [dsa-running-median]
+sheet-binary-search-index: [dsa-binary-search]
+sheet-merge-intervals: [dsa-merge-intervals]
+sheet-kth-largest: [dsa-kth-largest]
+sheet-two-sum-first-pair: [dsa-two-sum]
+sheet-longest-palindromic-substring: [dsa-palindrome]
+sheet-inorder-traversal: [dsa-binary-tree]
+sheet-detect-cycle-undirected: [dsa-graph-cycles]
+sheet-course-schedule-order: [dsa-topological-sort]
+sheet-longest-common-subsequence: [dsa-lcs]
+sheet-zero-one-knapsack: [dsa-knapsack]
+sheet-dijkstra-shortest-paths: [dsa-graph-shortest-path]
+data-storage-hash-tables: [dsa-hashtable]

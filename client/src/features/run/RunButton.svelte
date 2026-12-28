@@ -7,12 +7,13 @@
   import Choice from "../../ui/Choice.svelte";
   import { tip } from "../../ui/tip";
   import { ide } from "../../ide/ide.svelte";
-  import { runner, ways } from "./run.svelte";
+  import { onTables, runner, ways } from "./run.svelte";
   let sheet: HTMLElement;
   let chev: HTMLElement;
   let open = $state(false);
   const path = $derived(runner.path);
   const lang = $derived(path ? langOf(path) : "");
+  const tables = $derived(!!path && onTables(path));
   const k = $derived(runner.kept());
   const o = $derived(k.options || {});
   const native = $derived(lang === "c" || lang === "cpp");
@@ -137,7 +138,11 @@
           Back to usual
         </button>{/if}
     </header>
-    {#if lang === "sql"}
+    {#if tables}
+      <p class="note">
+        Runs on the tables of this problem, in SQLite, and always on fresh ones. With text selected, only that runs.
+      </p>
+    {:else if lang === "sql"}
       <p class="note">Runs in a PostgreSQL that belongs to this workspace. With text selected, only that runs.</p>
       <div class="acts">
         <Button

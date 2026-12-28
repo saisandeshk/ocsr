@@ -757,6 +757,11 @@ export class Builder {
       const what = p.package ? ["-m", p.package + "." + f.replace(/\.py$/, "")] : [f];
       return go(p.python, [...flags, ...what], { ...CALM, ...p.env, PYTHONPYCACHEPREFIX: join(j.out, "python") });
     }
+    // The query of a problem goes to the tables of that problem. Any other goes to PostgreSQL, and never comes here.
+    if (j.lang === "sql") {
+      const p = await this.python(undefined, undefined, j.dir);
+      return go(p.python, [join(import.meta.dirname, "query.py"), f, ...flags], { ...CALM, ...p.env });
+    }
     // A package.json that only lists packages does not say how its files are to be read. Node finds out, and need not tell.
     const quiet = "--disable-warning=MODULE_TYPELESS_PACKAGE_JSON";
     if (j.lang === "javascript") {

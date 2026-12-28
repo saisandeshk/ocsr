@@ -120,8 +120,9 @@ stages:
       - ref: trentorch/txf-block-assemble-full-block
         topic: transformers
         do: >-
-          The other parts are loaded for you, so only the wiring is yours. Add to the numbers as they came in, and not to
-          the normed copy: that mistake runs without an error, and learns badly. The third hint has a good test for it.
+          The other parts are loaded for you, so only the wiring is yours. Add to the numbers as they came in, and not to the
+          normed copy: that mistake runs without an error, and learns badly. The example is a good test: with zeros in the
+          last layers, a block gives back what it got.
   - title: Let it learn
     text: >-
       Two things are missing: where each piece stands, and a book cut into questions. Then you put the floors on top of each
@@ -176,11 +177,12 @@ stages:
           One number between dull and mad. Greedy means always to take the likeliest. Afterwards ask your own GPT, in
           its folder: `python3 gpt.py write "The Queen " 0.3`, then with 0.7 and with 1.2. Which of them would you read to
           somebody?
-      - ref: trentorch/problem-190-top-k-sampling
+      - ref: trentorch/txf-lm-temperature-topk-sampling
         topic: language-modeling
         do: >-
-          The first cure for nonsense: only the k likeliest may take part in the draw. The others get a score so low that
-          the softmax leaves them nothing. What would you have to repair if you took them out after the softmax?
+          The first cure for nonsense: only the k likeliest may take part in the draw. The others get minus infinity, so the
+          softmax leaves them nothing. Then you draw, with one number between 0 and 1. What would you have to repair if you
+          took them out after the softmax?
       - ref: llms-from-scratch/top-k-and-top-p-sampling
         from: the-question-that-starts-it-all
         until: step-6-whole-sentences

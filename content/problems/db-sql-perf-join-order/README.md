@@ -14,7 +14,7 @@ Write a script of three statements.
 1. and 2. Create two indexes that open the second way.
 3. Select `name` (of the customer), `order_id` and `cents` of all orders from customers in `Malta`, sorted by `order_id`.
 
-`EXPLAIN QUERY PLAN` in front of the `SELECT` shows the way that is taken, one step per line, the first step at the top.
+With `EXPLAIN QUERY PLAN` in front of the `SELECT`, Run shows the way that is taken, one step per line, the first step at the top. Take it away again when you are done, so that the script gives the orders.
 
 ### Example
 

@@ -2,14 +2,18 @@ import itertools
 from collections.abc import Iterable, Iterator
 
 
-def trace(n: int, order: str) -> Iterator[int]:
-    """The addresses of A[i, k], B[k, j] and C[i, j] for each step of a matrix product with loops in this order."""
-    for values in itertools.product(range(n), repeat=3):
-        at = dict(zip(order, values))
-        i, j, k = at["i"], at["j"], at["k"]
-        yield i * n + k
-        yield n * n + k * n + j
-        yield 2 * n * n + i * n + j
+def trace(n: int, order: str, tile: int | None = None) -> Iterator[int]:
+    """The addresses of A[i, k], B[k, j] and C[i, j] for each step of a matrix product with loops in this order,
+    tile after tile if there is a size for them."""
+    tile = tile or n
+    for starts in itertools.product(range(0, n, tile), repeat=3):
+        inside = [range(start, min(start + tile, n)) for start in starts]
+        for values in itertools.product(*inside):
+            at = dict(zip(order, values))
+            i, j, k = at["i"], at["j"], at["k"]
+            yield i * n + k
+            yield n * n + k * n + j
+            yield 2 * n * n + i * n + j
 
 
 def misses(addresses: Iterable[int], lines: int, width: int) -> int:

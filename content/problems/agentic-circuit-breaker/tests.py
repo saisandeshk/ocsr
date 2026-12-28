@@ -35,11 +35,11 @@ class Service:
         return result
 
 
-def broken(**settings):
+def broken(limit=3, pause=30):
     """A service that has gone down at second 100, with an open breaker."""
-    service = Service(**settings)
+    service = Service(limit, pause)
     service.up = False
-    for _ in range(service.breaker_limit if hasattr(service, "breaker_limit") else settings.get("limit", 3)):
+    for _ in range(limit):
         assert service.ask() == "failed"
     return service
 

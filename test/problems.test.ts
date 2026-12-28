@@ -1,11 +1,12 @@
-// The problems that were worked over for this desk (content/problems): each stands in the place of one of TrenTorch's, its page is
-// made without faults, and nothing is missing on it. Whether their programs are right is what content/problems/check.py tries.
+// The problems that were worked over for this desk (content/problems): each stands in the place of one of TrenTorch's, or beside
+// one, its page is made without faults, and nothing is missing on it. Whether their programs are right is what content/problems/check.py tries.
 import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
+import { parse as yaml } from "yaml";
 import { Library } from "../server/modules/content/library.ts";
-import { problemDoc, solutionOf } from "../server/modules/content/problem.ts";
+import { brought, problemDoc, solutionOf } from "../server/modules/content/problem.ts";
 import { Folder } from "../server/modules/content/sources.ts";
 import { root } from "./lib/desk.ts";
 import { scratch } from "./lib/scratch.ts";
@@ -125,7 +126,7 @@ test("every page is made without faults and has all its parts", async (t) => {
       for (const x of f.dead) faults.push(`${n}: a link to nowhere, ${x}`);
       for (const x of f.broken) faults.push(`${n}: a formula that cannot be set, ${x}`);
     }
-    wrong(!doc.by?.includes("reworked"), "the page is still TrenTorch's");
+    wrong(!/reworked|written/.test(doc.by ?? ""), "the page is still TrenTorch's");
     for (const id of ["task", "hints", "check"])
       wrong(!doc.toc.some((x) => x.id === id), `nothing stands under "${id}"`);
     for (const h of ["Example", "Rules"]) wrong(!new RegExp(`<h3[^>]*>${h}s?<`).test(doc.html), `no ${h}`);
@@ -133,6 +134,82 @@ test("every page is made without faults and has all its parts", async (t) => {
     wrong(!hints.length || hints.some((h, i) => !h.startsWith(`Hint ${i + 1}: `)), `hints: ${hints.join(", ")}`);
     wrong(doc.questions.length < 2, "fewer than two questions for later");
     wrong(!why.html, "no explanation");
+  }
+  none(faults);
+});
+
+test("a problem that only this desk has stands behind the one that its page names", (t) => {
+  const { trentorch } = lib.index;
+  if (!trentorch) return t.skip("TrenTorch is not on this machine");
+  const beside = names.flatMap((n) => {
+    const m = /^beside: ([\w-]+)$/m.exec(read(n, "README.md"));
+    return m ? [[n, m[1]]] : [];
+  });
+  assert.ok(beside.length);
+  for (const [n, other] of beside) {
+    const p = trentorch.problems[`trentorch/${n}`];
+    assert.ok(p?.ours, `${n}: TrenTorch has one of this name, or none that is called ${other}`);
+    const s = Object.values(trentorch.sections).find((s) => s.problems.includes(p.ref))!;
+    assert.equal(s.problems[s.problems.indexOf(p.ref) - 1], `trentorch/${other}`);
+    none(
+      FILES.slice(0, 4).flatMap((f) =>
+        read(n, f) ? [] : [`${n} has no ${f}, and there is nobody it could be taken from`],
+      ),
+    );
+  }
+});
+
+test("of several that ask for the same, one is offered, and the others lead to it", async (t) => {
+  const { trentorch } = lib.index;
+  const tree = lib.trees.trentorch;
+  if (!trentorch || !tree) return t.skip("TrenTorch is not on this machine");
+  const map = yaml(readFileSync(join(dir, "doubles.yaml"), "utf8")) as Record<string, string[]>;
+  const doubles = Object.values(map).flat();
+  const is = new Set(doubles);
+  none(doubles.filter((x, i) => doubles.indexOf(x) !== i).map((x) => `${x} stands there twice`));
+  none([...Object.keys(map), ...doubles].filter((x) => !trentorch.problems["trentorch/" + x]));
+  none(Object.keys(map).flatMap((x) => (is.has(x) ? [`${x} stands for others, and is hidden itself`] : [])));
+  none(doubles.flatMap((x) => (names.includes(x) ? [`${x} was written anew, and nobody would see it`] : [])));
+  const listed = new Set(Object.values(trentorch.sections).flatMap((s) => s.problems));
+  none(doubles.filter((x) => listed.has("trentorch/" + x)));
+  // The routes name what they lead to, and a lesson what can be practiced after it.
+  const routes = readdirSync(join(root, "content/routes")).map((f) =>
+    readFileSync(join(root, "content/routes", f), "utf8"),
+  );
+  const lessons = Object.values(
+    yaml(readFileSync(join(root, "content/practice.yaml"), "utf8")) as Record<string, object>,
+  );
+  const named = new Set([
+    ...routes.flatMap((r) => [...r.matchAll(/trentorch\/([\w-]+)/g)].map((m) => m[1])),
+    ...lessons.flatMap((c) => Object.values(c).flat()),
+  ]);
+  none(doubles.filter((x) => named.has(x)).map((x) => `${x} is offered by a route or after a lesson`));
+  const [by, [first]] = Object.entries(map)[0];
+  const doc = await problemDoc(trentorch, trentorch.problems["trentorch/" + first], tree, own, []);
+  assert.match(doc.html, /There is a better one for this/);
+  assert.ok(doc.html.includes(by));
+  assert.deepEqual([doc.no, doc.prev, doc.next?.ref], [undefined, undefined, "trentorch/" + by]);
+});
+
+test("what a starter takes from other problems is on its page: how each is called, and what it gives", async (t) => {
+  const { trentorch } = lib.index;
+  const tree = lib.trees.trentorch;
+  if (!trentorch || !tree) return t.skip("TrenTorch is not on this machine");
+  const faults: string[] = [];
+  for (const n of names) {
+    const starter = read(n, "starter.py");
+    const taken = [...starter.matchAll(/^(\w+) = load_solution\(["'][\w-]+["']\)(\.\w+)?/gm)];
+    const p = trentorch.problems[`trentorch/${n}`];
+    if (!taken.length || !p) continue;
+    const there = brought(trentorch, p, tree, own);
+    // A module that is loaded whole gives several, and the line below it says which.
+    const wanted = taken.flatMap(([, as, one]) =>
+      one ? [one.slice(1)] : [...starter.matchAll(new RegExp(`\\b${as}\\.(\\w+)`, "g"))].map((m) => m[1]),
+    );
+    for (const f of wanted) if (!new RegExp(`^(?:def|class) ${f}\\b`, "m").test(there)) faults.push(`${n}: ${f}`);
+    if (/^\s*(?:\.\.\.|pass|return\b.*)$/m.test(there)) faults.push(`${n}: more than how it is called`);
+    const doc = await problemDoc(trentorch, p, tree, own, []);
+    if (!doc.toc.some((x) => x.title === "What the starter brings along")) faults.push(`${n}: it stands nowhere`);
   }
   none(faults);
 });

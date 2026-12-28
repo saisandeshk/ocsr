@@ -70,6 +70,13 @@ def problems() -> dict[str, str]:
     return out
 
 
+def beside(name: str) -> str | None:
+    """Next to which problem one stands that TrenTorch does not have, as the head of its page says."""
+    page = HERE / name / "README.md"
+    m = re.search(r"^beside: *([\w-]+)$", page.read_text(), re.M) if name not in problems() and page.is_file() else None
+    return m[1] if m and m[1] in problems() else None
+
+
 @functools.cache
 def theirs(name: str, file: str) -> str | None:
     try:
@@ -210,8 +217,8 @@ def defs(program: str) -> set[str]:
 
 
 def check(name: str) -> list[str]:
-    if name not in problems():
-        return ["TrenTorch has no problem of this name"]
+    if name not in problems() and not beside(name):
+        return ["TrenTorch has no problem of this name, and the page does not say `beside:` which one it stands"]
     page, solution, starter, tests = (text(name, f) for f in ("README.md", "solution.py", "starter.py", "tests.py"))
     if not (HERE / name / "README.md").is_file():
         return ["there is no page for it here"]
@@ -234,7 +241,9 @@ def check(name: str) -> list[str]:
     if not f or p > (p + f) * 0.4:
         bad.append(f"the starter passes {p} of {p + f} tests")
     other = not defs(starter) & defs(theirs(name, "starter.py") or "")
-    if other and not tables(name):
+    if beside(name):
+        pass
+    elif other and not tables(name):
         bad.append("note: another task than TrenTorch's, with functions of its own")
         if users(name):
             bad.append(f"{', '.join(users(name))} build on the functions that it had")

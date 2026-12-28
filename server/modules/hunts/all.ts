@@ -96,7 +96,7 @@ function made(lib: Library): HuntAt[] {
     .split("\n")
     .filter(Boolean)
     .map((l) => JSON.parse(l) as Made)
-    .filter((m) => t.problems[m.ref]);
+    .filter((m) => t.problems[m.ref] && !t.problems[m.ref].better);
   const refs = [...new Set(all.map((m) => m.ref))];
   const solutions = solutionsOf(refs.map((ref) => t.problems[ref]), tree, lib.own); // prettier-ignore
   return all.flatMap((m) => {
