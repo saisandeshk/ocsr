@@ -635,7 +635,7 @@ export class Show {
     if (out) this.fence++;
     const { lang, attrs } = parseInfo(n.info);
     const text = n.text;
-    if (lang === "text" && "output" in attrs) return this.output(text, attrs) + "\n";
+    if (lang === "text" && "output" in attrs) return this.output(text, attrs, wide(text)) + "\n";
     if (label(lang) === "Text" && !("file" in attrs)) return `<pre class="diagram">${esc(text)}</pre>\n`;
     const plan = this.o.cells?.[at];
     const cell: Cell = plan ?? {
@@ -669,9 +669,9 @@ export class Show {
     ]
       .filter(Boolean)
       .join(" ");
-    return `<div class="code" id="${this.id(cell.id)}" data-cell="${cell.id}" data-mode="${cell.mode}" data-lang="${esc(cell.lang)}"${lines > 40 ? ` data-lines="${lines}"` : ""}><div class="code-bar">${bar}</div><pre class="code-text"><code>${paint(text, lang)}</code></pre>${out ? this.output(out.text, { ...attrs, ...parseInfo(out.info).attrs }) : ""}</div>\n`;
+    return `<div class="code" id="${this.id(cell.id)}" data-cell="${cell.id}" data-mode="${cell.mode}" data-lang="${esc(cell.lang)}"${lines > 40 ? ` data-lines="${lines}"` : ""}${wide(text + "\n" + (out?.text ?? ""))}><div class="code-bar">${bar}</div><pre class="code-text"><code>${paint(text, lang)}</code></pre>${out ? this.output(out.text, { ...attrs, ...parseInfo(out.info).attrs }) : ""}</div>\n`;
   }
-  private output(text: string, attrs: Record<string, string>): string {
+  private output(text: string, attrs: Record<string, string>, more = ""): string {
     const lines = text
       .split("\n")
       .map((l) =>
@@ -681,10 +681,16 @@ export class Show {
             ? `<span class="ended">${esc(l.trim().slice(1, -1))}</span>`
             : esc(l),
       );
-    return `<div class="out"${attrs.check === "skip" ? " data-varies" : ""}${lines.length > 40 ? ` data-lines="${lines.length}"` : ""}><div class="out-bar">Output</div><pre>${lines.join("\n")}</pre></div>`;
+    return `<div class="out"${attrs.check === "skip" ? " data-varies" : ""}${lines.length > 40 ? ` data-lines="${lines.length}"` : ""}${more}><div class="out-bar">Output</div><pre>${lines.join("\n")}</pre></div>`;
   }
 }
 
+/** Lines that are a little too long for a page beside the editor: how long, so that their letters can be as much smaller there as it takes
+ *  (lesson.css). */
+const wide = (text: string) => {
+  const most = Math.max(...text.split("\n").map((l) => l.length));
+  return most > 70 && most <= 92 ? ` style="--wide: ${most}"` : "";
+};
 const HIDE =
   /^<\/?(?:div|section|center|p|details|summary|button|canvas|label|input|select|option|textarea|iframe|script|style|svg|form|a|img|font|span|table|tr|td|th|tbody|thead|ul|ol|li|h\d|hr|video|audio|source)\b/i;
 const slugOf = (s: string) =>

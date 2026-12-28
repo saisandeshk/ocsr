@@ -608,6 +608,19 @@
   font: 400 0.815em/1.63 var(--mono);
   font-variant-ligatures: none;
 }
+/* Beside the editor a line may be a little too long for the page. Its letters get as much smaller as it takes, as long as they can be
+   read: a letter is 0.6 em wide, and what is taken off is the room at both sides of the text and the scrollbar. */
+.lesson [style*="--wide"] .code-text,
+.lesson [style*="--wide"] .out pre,
+.lesson .out[style*="--wide"] pre {
+  --beside: 84px;
+  font-size: clamp(0.74em, calc((min(100cqw, 43em + 108px) - var(--beside)) / (var(--wide) * 0.602)), 0.815em);
+}
+.gutter .lesson [style*="--wide"] .code-text,
+.gutter .lesson [style*="--wide"] .out pre,
+.gutter .lesson .out[style*="--wide"] pre {
+  --beside: 126px;
+}
 .lesson .code :is(.code-text code, .out pre code) {
   padding: 0;
   font: inherit;

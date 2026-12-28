@@ -71,3 +71,26 @@ test("a lesson ends with its problems, each says where it is taught, and one lea
   await shown(page, list.getByText(`You have solved 1 of ${all.length}.`));
   assert.deepEqual(a.errors, []);
 });
+
+test("beside the editor an example with long lines is set smaller, and ends where the page ends", async (t) => {
+  if (!here) return t.skip("the material is not on this machine");
+  const { page } = a;
+  const ref = "trentorch/agentic-tool-selection"; // it has a line of 84 letters
+  const { title } = (await d.api("GET", "/doc/" + ref)).data as Doc;
+  const { id } = (await d.api("POST", "/workspaces", { name: "Long lines" })).data;
+  const source = { id: "s1", kind: "problem", ref, title };
+  await d.api("PATCH", "/workspaces/" + id, { active: "s1", sources: [source], view: "both" });
+  await a.go("/w/" + id);
+  await shown(page, page.getByRole("heading", { level: 1, name: title }));
+  const code = page.locator(".lesson .code-text").first();
+  const is = () => code.evaluate((e) => [e.scrollWidth - e.clientWidth, parseFloat(getComputedStyle(e).fontSize)]);
+  const [over, size] = await is();
+  assert.equal(over, 0);
+  assert.ok(size > 11 && size < 12.3, `${size} px`);
+  // With the page alone there is room enough for letters of the usual size.
+  await page.keyboard.press("Alt+1");
+  await page.locator(".view.wide").waitFor();
+  const [none, full] = await is();
+  assert.equal(none, 0);
+  assert.ok(full > 12.5, `${full} px`);
+});
