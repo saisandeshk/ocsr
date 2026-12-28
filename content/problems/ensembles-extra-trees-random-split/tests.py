@@ -51,6 +51,14 @@ def test_a_constant_column_is_no_question():
     assert random_split(X[:, :1], y, 1, Fixed([0], 0.5)) is None
 
 
+def test_no_side_is_ever_empty():
+    X, y = np.array([[1.0], [np.nextafter(1.0, 2.0)]]), np.array([0, 1])
+    assert random_split(X, y, 1, Fixed([0], 1.0)) == (0, 1.0, 0.5)
+    for seed in range(20):
+        tree = extra_tree(X, y, 1, np.random.default_rng(seed))
+        assert (tree["left"]["prediction"], tree["right"]["prediction"]) == (0, 1)
+
+
 def test_the_draws_come_in_the_order_that_was_agreed():
     rng = np.random.default_rng(0)
     X, y = rng.normal(size=(20, 4)), rng.integers(0, 2, size=20)

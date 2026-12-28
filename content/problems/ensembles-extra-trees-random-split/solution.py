@@ -14,6 +14,8 @@ def random_split(X: np.ndarray, y: np.ndarray, k: int, rng: np.random.Generator)
         if low == high:
             continue
         threshold = rng.uniform(low, high)
+        if threshold >= high:  # by rounding, if the two are neighbors among the floats
+            threshold = low
         left = column <= threshold
         gain = information_gain(y, y[left], y[~left])
         if best is None or gain > best[2]:

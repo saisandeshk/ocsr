@@ -45,6 +45,7 @@ extra 100 0.8775
 ### Rules
 
 - A question that gains nothing is still a question: if the best gain is 0, it is returned with the gain 0. Of equal gains, the one drawn first wins.
+- If two values are neighbors among the floats, rounding can make the threshold equal to `high`, and nobody would go right. Take `low` as the threshold then.
 - Among equally frequent labels, a leaf predicts the smallest.
 - All randomness comes from `rng`. Nothing that is passed in gets changed.
 
@@ -53,7 +54,7 @@ extra 100 0.8775
 <details>
 <summary>Hint 1: no empty side</summary>
 
-`rng.uniform(low, high)` can return `low`, but not `high`. With "at most the threshold goes left", who is certainly on the left, and who on the right?
+With "at most the threshold goes left", who is certainly on the left if the threshold is at least `low`? And who is certainly on the right if it is below `high`?
 
 </details>
 
