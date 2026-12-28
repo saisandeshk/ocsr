@@ -57,7 +57,7 @@ plain 4.4e-03   LARS 3.1e-06
 plain nan   LARS 2.8e-04
 ```
 
-A plain step that changes the first layer by one percent would change the second one more than ten thousand times over.
+A plain step that changes the first layer by one percent would change the second one more than ten thousand times over. With the largest rate, plain descent has exploded.
 
 ### Rules
 

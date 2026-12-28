@@ -77,7 +77,7 @@ For longer sentences, the first goes to 0 and the second does not. Some words li
 
 ### Why a few words are enough
 
-At the beginning of the training, the network learns that the words of both sentences have something to do with each other. The first words teach it. And when the first words of a translation are right, the next ones get easier, because the network sees what it has written.
+At the beginning of the training, the network learns that the words of both sentences have something to do with each other. The first words teach it. And when the first words of a translation are right, the next ones are more likely to be right too, because the network sees what it has written.
 
 ## Explanation
 

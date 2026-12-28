@@ -7,7 +7,7 @@ difficulty: Intermediate
 
 ## Statement
 
-The first neural translators read a sentence to its end and kept a single vector, the last [memory](seq-rnn-cell-forward) of the network. From this vector alone, a second network wrote the translation. For short sentences this worked amazingly well. For long ones it fell apart, and the search for the reason led to attention.
+The first neural translators read a sentence to its end and kept a single vector, the last [memory](seq-rnn-cell-forward) of the network. From this vector alone, a second network wrote the translation. For short sentences this worked well. For long ones it fell apart, and the search for the reason led to attention.
 
 How much can such a vector hold? Take the best case: a network that forgets nothing. Its memory $h$ has $D$ numbers and starts at 0. At each word $w$ it is turned by a fixed rotation $R$, and the vector of the word, row $w$ of a table $E$, is added:
 
@@ -94,7 +94,7 @@ A trained network does better than this one, because it knows that sentences are
 
 One way out is a larger vector. The better one: do not throw the other memories away. Each word leaves one behind when it is read. If the writer may look at all of them, there is as much room as the sentence has words. For this, it has to choose where to look. That is [attention](research-bahdanau-attention-weights).
 
-A cheaper trick makes the first words easier to reach: [read the sentence backwards](research-seq2seq-reverse-source).
+A cheaper trick brings the first words closer: [read the sentence backwards](research-seq2seq-reverse-source).
 
 The bottleneck has not left us. A vector for a whole paragraph, as in a search engine, is one too. It is good at saying what a text is about, and bad at saying what exactly stands in it.
 

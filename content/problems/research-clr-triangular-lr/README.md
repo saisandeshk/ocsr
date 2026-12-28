@@ -12,11 +12,12 @@ A large learning rate gets far, and then trembles around the goal. A small one h
 `step` is the length of half a cycle: so many iterations up, and as many down. Iteration 0 has the low rate.
 
 ```text
-max_lr      /\        /\
-           /  \      /  \        /\
-          /    \    /    \      /  \     with shrink = 0.5, the peak
-base     /      \  /      \  ..    ..    comes down by half each time
-         0      2 step    4 step
+max_lr            o                              shrink = 0.5
+                o   o
+              o       o           o
+            o           o     o       o
+base      o               o               o   ...
+          0      step   2 step          4 step
 ```
 
 Write `triangular_lr(it, base, max_lr, step, shrink=1.0)`. `it` is the number of an iteration, or an array of them of any shape, and the result is the rate for each. In cycle number $c$, counted from 0, the peak lies at

@@ -7,7 +7,7 @@ difficulty: Intermediate
 
 ## Statement
 
-"He sat down by the bank ..." What kind of bank? The words that decide it come later. A [recurrent network](seq-rnn-cell-forward) has not read them yet when it comes to "bank". A *bidirectional* network reads the sentence twice: once from left to right, and once from right to left, with other weights. Then it puts both memories of each word side by side. So every word knows what came before and what comes after.
+"They sat down by the bank ..." What kind of bank? The words that decide it come later. A [recurrent network](seq-rnn-cell-forward) has not read them yet when it comes to "bank". A *bidirectional* network reads the sentence twice: once from left to right, and once from right to left, with other weights. Then it puts both memories of each word side by side. So every word knows what came before and what comes after.
 
 There is a trap in batches. Shorter sentences are filled up at the end with zeros to the length of the longest. The network that comes from the right meets this filler *first*. If it reads it, the last word of a short sentence gets a memory of nothing but filler.
 
