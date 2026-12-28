@@ -449,3 +449,7 @@ data-science-ordinal-target-encoding: [research-catboost-target-statistic]
 research-lottery-remaining-fraction: [research-lottery-magnitude-mask, research-lottery-apply-mask]
 research-smote-oversample: [research-smote-point, research-smote-nearest]
 feature-selection-forward-selection: [data-science-feature-selection]
+
+# learning by reward
+research-a3c-n-step-return: [rl-advantage-actor-critic]
+research-alphazero-puct: [research-alphazero-visit-distribution, research-alphazero-dirichlet-mix]
