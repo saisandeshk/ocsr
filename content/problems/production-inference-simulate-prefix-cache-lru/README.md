@@ -20,7 +20,7 @@ Write two functions that return the number of hits.
 
 ### Example
 
-First a few popular prompts among rare ones, and LRU does quite well. Then four prompts in turn with room for three: LRU always throws out exactly the one that comes next.
+First a few popular prompts among rare ones, and LRU does as well as anybody could. Then four prompts in turn with room for three: LRU always throws out exactly the one that comes next.
 
 ```python
 popular = list("abacabdabeabcab")
@@ -31,7 +31,7 @@ for requests in (popular, in_turn):
 ```
 
 ```text output
-15 (8, 9)
+15 (9, 9)
 16 (0, 8)
 ```
 
