@@ -1014,6 +1014,11 @@
     font-weight: 550;
     white-space: nowrap;
   }
+  /* What is short stays in one line; what can be cut gives way. */
+  .eyebrow > span:not(.cut) {
+    flex: none;
+    white-space: nowrap;
+  }
   .eyebrow button:hover {
     color: var(--ink);
     text-decoration: underline;

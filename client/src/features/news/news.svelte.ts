@@ -36,7 +36,7 @@ export const editions: { day: string; line: string; note?: string; things: Thing
       {
         title: "The labs of your courses, and 48 new ones",
         keys: "Alt+Y",
-        text: "They open, run and are judged here. Computer Systems has one or more for every part now, from your first wc to a shell, an allocator, locks and a web server. A lesson that ends in a lab has a door to it: the task on the left, its files on the right. Check runs the open tests, Submit the hidden ones as well, and the page says where you stand. They are on the practice page too, and under the parts of a course. In the terminal beside it, lab does the same.",
+        text: "They open, run and are judged here. Computer Systems has one or more for every part now, from your first wc to a shell, an allocator, locks and a web server. A lesson that ends in a lab has a door to it: the task on the left, its files on the right. Check runs the open tests, Submit the hidden ones as well, and the page says where you stand. They are on the practice page too, and in the outline of a course, each below the lesson that opens it. In the terminal beside it, lab does the same.",
         try: { label: "See all of them", run: () => go("/practice?kind=lab") },
       },
       {

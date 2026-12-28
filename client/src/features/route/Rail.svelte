@@ -1,18 +1,36 @@
 <script lang="ts">
   // The route you are on, stage by stage, with the steps of the stage you are in. The dot on the line marks what is in front of you.
+  // In a course the labs stand below the lesson that opens them.
   import { tick } from "svelte";
   import { Check, ChevronRight, Milestone } from "@lucide/svelte";
+  import { nameOf } from "../../../../shared/labs";
   import type { State } from "../../../../shared/progress";
+  import type { LabInfo } from "../../../../shared/types";
   import { loadProgress, roadmap } from "../../core/atlas.svelte";
   import { desk } from "../../core/desk.svelte";
   import { tip } from "../../ui/tip";
+  import { labs } from "../labs/labs.svelte";
   import Station from "../topic/Station.svelte";
-  import { current, here, isDone, isThrough, openRoute, openStep, placesOf, verb, type Place } from "./route.svelte";
+  import {
+    current,
+    here,
+    isDone,
+    isThrough,
+    openRoute,
+    openStep,
+    placeOf,
+    placesOf,
+    verb,
+    type Place,
+  } from "./route.svelte";
   void roadmap.load();
   void loadProgress();
   const r = $derived(here.route);
   const front = $derived(here.place);
-  const now = $derived(front ?? (r && current(r)));
+  /** The lab in front, and where it stands: at its lesson. */
+  const lab = $derived(desk.source?.kind === "lab" ? labs.of(desk.source.ref) : undefined);
+  const spot = $derived(front ?? (r && lab?.lesson ? placeOf(r, { kind: "lesson", ref: lab.lesson }) : undefined));
+  const now = $derived(spot ?? (r && current(r)));
   const isOpen = (i: number) => desk.ws?.folds?.["stage " + i] ?? i === now?.stage;
   const fold = (i: number) => desk.set({ folds: { ...desk.ws?.folds, ["stage " + i]: !isOpen(i) } });
   const stateOf = (i: number): State =>
@@ -21,7 +39,7 @@
   // Whoever goes on into the next stage finds it open, and the one before closed again.
   let last = -1;
   $effect(() => {
-    const i = front?.stage;
+    const i = spot?.stage;
     if (i === undefined || i === last) return;
     const from = last;
     last = i;
@@ -56,6 +74,23 @@
   }
 </script>
 
+{#snippet task(x: LabInfo)}{const at = $derived(x === lab),
+    did = $derived(labs.passed(x.ref))}<button
+    class={["row", { did }]}
+    data-row
+    role="treeitem"
+    aria-level={2}
+    aria-selected={at}
+    aria-current={at ? "true" : undefined}
+    tabindex="-1"
+    onclick={() => void labs.open(x.ref)}
+  >
+    <span class="two"><b>{nameOf(x.id)}</b> {x.title}</span>{#if did}<Check
+        size={12}
+        strokeWidth={2.25}
+        aria-label="Done"
+      />{/if}
+  </button>{/snippet}
 {#if r}<div class="rail" bind:this={nav} data-path={r.path}>
     <button
       class="line"
@@ -104,7 +139,9 @@
                       strokeWidth={2.25}
                       aria-label="Done"
                     />{/if}
-                </button>{/each}
+                </button>{#if r.course && p.at.ref}{#each labs.forLesson(p.at.ref) as x (x.ref)}{@render task(
+                      x,
+                    )}{/each}{/if}{/each}
             </div>{/if}
         </li>{/each}
     </ol>
@@ -238,6 +275,10 @@
   i {
     color: var(--ink-4);
     font-style: normal;
+  }
+  b {
+    color: var(--path-strong);
+    font-weight: 500;
   }
   .did {
     color: var(--ink-4);
