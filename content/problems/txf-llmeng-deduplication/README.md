@@ -92,7 +92,7 @@ The pairs are *candidates*. For each, one can compute the real similarity and dr
 
 Python's own `hash` gives other numbers for texts in every run of the program. For a signature that is stored and compared later, that would be a disaster. So the function given here uses a real hash with the seed in it.
 
-Doubles hurt twice. The model learns them by heart and repeats them word for word, and pages that stand in the training *and* in the test make the results look better than they are. Without doubles, a model learns the same from a tenth less text.
+Doubles hurt twice. The model learns them by heart and repeats them word for word, and pages that stand in the training *and* in the test make the results look better than they are. Without doubles, a model reaches the same quality with less text.
 
 ## Afterwards
 

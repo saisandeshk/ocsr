@@ -70,7 +70,7 @@ The method has a blind spot. A mistake that the model makes *every* time looks l
 
 ### Why other numbers do not make a new exercise
 
-The likeness ignores numbers on purpose. "Tom has 5 apples" and "Tom has 9 apples" teach the same. The limit decides how much variety is asked for. The project that made this kind of filter known used a limit of 0.7 for a similar measure, and threw out more than half of what its model wrote.
+The likeness ignores numbers on purpose. "Tom has 5 apples" and "Tom has 9 apples" teach the same. The limit decides how much variety is asked for. The project that made this kind of filter known used a limit of 0.7 for a similar measure.
 
 ## Explanation
 
