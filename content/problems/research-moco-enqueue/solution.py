@@ -1,8 +1,10 @@
 import numpy as np
 
 
-def momentum_update(slow: list[np.ndarray], fast: list[np.ndarray], m: float) -> list[np.ndarray]:
-    """The new weights of the slow network, which go a small way towards those of the fast one."""
+def momentum_update(
+    slow: list[np.ndarray], fast: list[np.ndarray], m: float
+) -> list[np.ndarray]:
+    """The new weights of the slow network, a small way towards the fast one."""
     return [m * s + (1 - m) * f for s, f in zip(slow, fast)]
 
 

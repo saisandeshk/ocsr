@@ -2,7 +2,7 @@ import numpy as np
 
 
 def normalize(A: np.ndarray) -> np.ndarray:
-    """The matrix that a GCN multiplies with, (N, N), for the matrix A of a graph, (N, N)."""
+    """The matrix that a GCN multiplies with, (N, N). A: the graph, (N, N)."""
     A = A + np.eye(len(A))
     d = A.sum(axis=1)
     return A / np.sqrt(np.outer(d, d))

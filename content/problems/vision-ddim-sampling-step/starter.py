@@ -13,7 +13,10 @@ def ddim_step(x_t: np.ndarray, eps_pred: np.ndarray, t: int, t_prev: int, alpha_
 
 
 def ddim_sample(
-    predict: Callable[[np.ndarray, int], np.ndarray], x: np.ndarray, steps: int, alpha_bars: np.ndarray
+    predict: Callable[[np.ndarray, int], np.ndarray],
+    x: np.ndarray,
+    steps: int,
+    alpha_bars: np.ndarray,
 ) -> np.ndarray:
-    """The clean pictures that the noise x leads to, with so many calls of the network predict(x, t)."""
+    """The clean pictures that the noise x leads to, in steps calls of predict."""
     ...

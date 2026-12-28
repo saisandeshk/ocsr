@@ -15,9 +15,12 @@ def ddim_step(x_t: np.ndarray, eps_pred: np.ndarray, t: int, t_prev: int, alpha_
 
 
 def ddim_sample(
-    predict: Callable[[np.ndarray, int], np.ndarray], x: np.ndarray, steps: int, alpha_bars: np.ndarray
+    predict: Callable[[np.ndarray, int], np.ndarray],
+    x: np.ndarray,
+    steps: int,
+    alpha_bars: np.ndarray,
 ) -> np.ndarray:
-    """The clean pictures that the noise x leads to, with so many calls of the network predict(x, t)."""
+    """The clean pictures that the noise x leads to, in steps calls of predict."""
     levels = np.rint(np.linspace(len(alpha_bars) - 1, 0, steps)).astype(int).tolist()
     for t, t_prev in zip(levels, [*levels[1:], -1]):
         x = ddim_step(x, predict(x, t), t, t_prev, alpha_bars)

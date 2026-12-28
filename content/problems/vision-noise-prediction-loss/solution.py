@@ -11,8 +11,13 @@ def noise_loss(
     return float(np.mean((predict(x_t, t) - noise) ** 2))
 
 
-def best_predictor(data: np.ndarray, alpha_bars: np.ndarray) -> Callable[[np.ndarray, int], np.ndarray]:
-    """The function predict(x_t, t) with the lowest loss for the training set data, (K, D). It maps (N, D) to (N, D)."""
+def best_predictor(
+    data: np.ndarray, alpha_bars: np.ndarray
+) -> Callable[[np.ndarray, int], np.ndarray]:
+    """The function predict(x_t, t) with the lowest loss for the data, (K, D).
+
+    It maps (N, D) to (N, D).
+    """
 
     def predict(x_t: np.ndarray, t: int) -> np.ndarray:
         signal, noise = np.sqrt(alpha_bars[t]), np.sqrt(1 - alpha_bars[t])

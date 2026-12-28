@@ -22,7 +22,7 @@ Write two functions:
 
 ### Example
 
-Two of six features are nearly the same in both views, the other four are noise that is new in each view. Full BYOL, then without the predictor ($Q$ stays the identity), and then without the target network and its constant values ($T = W$, and gradients flow through both sides).
+Two of six features are nearly the same in both views, the other four are noise that is new in each view. First comes full BYOL. Then the predictor is left out: $Q$ stays the identity. Then the target network is left out: $T = W$, and gradients flow through both sides.
 
 ```python
 for name, choice in [("BYOL", (True, True)), ("no predictor", (False, True)),

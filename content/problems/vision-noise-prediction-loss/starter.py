@@ -10,6 +10,11 @@ def noise_loss(
     ...
 
 
-def best_predictor(data: np.ndarray, alpha_bars: np.ndarray) -> Callable[[np.ndarray, int], np.ndarray]:
-    """The function predict(x_t, t) with the lowest loss for the training set data, (K, D). It maps (N, D) to (N, D)."""
+def best_predictor(
+    data: np.ndarray, alpha_bars: np.ndarray
+) -> Callable[[np.ndarray, int], np.ndarray]:
+    """The function predict(x_t, t) with the lowest loss for the data, (K, D).
+
+    It maps (N, D) to (N, D).
+    """
     ...
