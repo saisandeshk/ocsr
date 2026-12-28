@@ -1,0 +1,11 @@
+import numpy as np
+
+
+def conv1d(x: np.ndarray, w: np.ndarray, stride: int = 1) -> np.ndarray:
+    """Each filter at every place where it fits, (F, L). x: (C, T), channels and steps. w: (F, C, K)."""
+    ...
+
+
+def find(x: np.ndarray, shape: np.ndarray) -> int:
+    """The step at which a shape (K,) fits best into all channels of x (C, T)."""
+    ...

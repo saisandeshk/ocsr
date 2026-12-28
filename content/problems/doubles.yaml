@@ -351,3 +351,8 @@ research-sophia-clipped-step: [research-sophia-hutchinson, research-sophia-clip-
 research-clr-triangular-lr: [research-clr-cycle-index]
 research-sgdr-cosine-lr: [research-sgdr-cycles-total]
 dl-training-universal-approximation: [problem-132-universal-approximation-toy-basis]
+problem-130-autoencoder-reconstruction: [problem-131-encoder-bottleneck]
+research-gpt3-continuation-logprob: [research-seq2seq-sequence-nll, research-las-sequence-nll]
+research-luong-local-window: [research-luong-dot-score, research-luong-general-score]
+research-ptr-pointer-sequence: [research-ptr-pointer-distribution, research-ptr-select-input]
+research-bahdanau-context-vector: [research-sat-soft-context]
