@@ -208,6 +208,7 @@ test("what a starter takes from other problems is on its page: how each is calle
     );
     for (const f of wanted) if (!new RegExp(`^(?:def|class) ${f}\\b`, "m").test(there)) faults.push(`${n}: ${f}`);
     if (/^\s*(?:\.\.\.|pass|return\b.*)$/m.test(there)) faults.push(`${n}: more than how it is called`);
+    for (const l of there.split("\n")) if (l.length > 84) faults.push(`${n}: this line is cut off on the page: ${l}`);
     const doc = await problemDoc(trentorch, p, tree, own, []);
     if (!doc.toc.some((x) => x.title === "What the starter brings along")) faults.push(`${n}: it stands nowhere`);
   }

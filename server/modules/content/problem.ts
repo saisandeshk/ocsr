@@ -379,6 +379,36 @@ export const section = (show: Show, sec: string, title: string, make: () => stri
 };
 const headIds = (nodes: Node[]) => new Set(nodes.flatMap((n) => (n.t === "head" ? [slug(n.raw)] : [])));
 
+/** How many letters of code stand next to each other on the page of a problem. */
+const WIDE = 84;
+/** A line that is too long for the page as several: the arguments of a function one below the other, a sentence cut between two words. */
+function narrow(line: string, head: boolean): string[] {
+  if (line.length <= WIDE) return [line];
+  const pad = /^\s*/.exec(line)![0];
+  if (!head) {
+    const cut = line.lastIndexOf(" ", WIDE);
+    return cut > pad.length ? [line.slice(0, cut), ...narrow(pad + line.slice(cut + 1), false)] : [line];
+  }
+  const [, open = "", inside = line.trim(), close = ""] =
+    /^(\s*(?:def|class) \w+\()(.*)(\)(?: ->.*)?:)$/.exec(line) ?? [];
+  const deeper = open ? pad + "    " : pad;
+  const args: string[] = [""];
+  let depth = 0;
+  let quote = "";
+  for (const c of inside) {
+    if (quote || c === '"' || c === "'") quote = !quote ? c : quote === c ? "" : quote;
+    else if ("([{".includes(c)) depth++;
+    else if (")]}".includes(c)) depth--;
+    else if (c === "," && !depth) {
+      args.push("");
+      continue;
+    }
+    args[args.length - 1] += c;
+  }
+  const one = deeper + inside;
+  const each = args.filter((x) => x.trim()).map((x) => `${deeper}${x.trim()},`);
+  return [...(open ? [open] : []), ...(open && one.length <= WIDE ? [one] : each), ...(open ? [pad + close] : [])];
+}
 /** A function or class of a program, with how it is called and what it says of itself, and without what is in it. */
 function outline(text: string, name: string): string {
   const lines = text.split("\n");
@@ -398,12 +428,12 @@ function outline(text: string, name: string): string {
     // How it is called may take several lines, until its last bracket closes.
     for (let open = 0; ;) {
       open += lines[i].split(/[([]/).length - lines[i].split(/[)\]]/).length;
-      out.push(lines[i++]);
+      out.push(...narrow(lines[i++], true));
       if (open <= 0 || i >= last) break;
     }
     const quote = /^\s*r?("""|''')/.exec(lines[i] ?? "")?.[1];
     for (let n = 0; quote && n < 2 && i < last; i++) {
-      out.push(lines[i]);
+      out.push(...narrow(lines[i], false));
       n += lines[i].split(quote).length - 1;
     }
     if (head[1] === "def") while (i < last && (!lines[i].trim() || deep(lines[i]) > at)) i++;
