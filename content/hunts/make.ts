@@ -11,7 +11,8 @@
 // one stays for each problem, or two in a longer program. The solutions belong to TrenTorch, so the file only holds what it takes to
 // make a mistake again: the hash of the solution it belongs to, the place, and the old and the new piece.
 //
-// It takes an hour or so with four processes. What was tried is kept in <cache>/hunts.jsonl, so it can be stopped and goes on later.
+// It takes an hour or so with four processes, and less with more of them (PROCESSES=12). What was tried is kept in <cache>/hunts.jsonl,
+// so it can be stopped and goes on later.
 import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -23,7 +24,7 @@ import { Library } from "../../server/modules/content/library.ts";
 import { problemDoc, solutionsOf } from "../../server/modules/content/problem.ts";
 
 const cache = process.argv.slice(2).find((a) => !a.startsWith("--")) ?? usual;
-const PROCESSES = 4;
+const PROCESSES = Number(process.env.PROCESSES) || 4;
 /** Seconds that all tests of a problem may take, megabytes they may hold, and how many changes of one program are tried. */
 const LIMIT = 10;
 const MOST = 1500;
