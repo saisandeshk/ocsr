@@ -176,7 +176,7 @@ test("a course that goes on brings what is new, and nothing that was left out", 
   await h.page.keyboard.press("Control+k");
   await p.getByRole("combobox").last().fill("look again");
   await p
-    .getByRole("option", { name: /Look again/ })
+    .getByRole("option", { name: /Look again for new lectures/ })
     .first()
     .click();
   // The machine sees nothing there, for a script fills the page. The window does.
