@@ -1,4 +1,5 @@
-// Makes made.jsonl: programs with one mistake, out of the solutions of TrenTorch, which are right.
+// Makes made.jsonl: programs with one mistake, out of the solutions of TrenTorch's problems, which are right. Where a problem was worked
+// over for this desk (content/problems), our solution is taken, and its tests.
 //
 //   node content/hunts/make.ts [CACHE]              tries what has not been tried yet, and writes the file
 //   node content/hunts/make.ts [CACHE] --choose     only chooses again, from what was tried before
@@ -19,7 +20,7 @@ import { dirname, join } from "node:path";
 import { createInterface } from "node:readline";
 import { cache as usual, root } from "../../server/config.ts";
 import { Library } from "../../server/modules/content/library.ts";
-import { problemDoc, solutionOf } from "../../server/modules/content/problem.ts";
+import { problemDoc, solutionsOf } from "../../server/modules/content/problem.ts";
 
 const cache = process.argv.slice(2).find((a) => !a.startsWith("--")) ?? usual;
 const PROCESSES = 4;
@@ -63,11 +64,12 @@ async function problems(): Promise<Problem[]> {
   const tree = lib.trees.trentorch;
   if (!t || !tree) throw new Error("TrenTorch is not on this machine.");
   const out: Problem[] = [];
+  const solutions = solutionsOf(Object.values(t.problems), tree, lib.own);
   for (const p of Object.values(t.problems)) {
     if (p.kind === "sql") continue; // one line each, most of them
-    const text = (await solutionOf(t, p, tree)).files.find((f) => f.path === "solution.py")?.text;
+    const text = solutions.get(p.ref);
     if (!text || !readable(text)) continue;
-    const d = await problemDoc(t, p, tree, []);
+    const d = await problemDoc(t, p, tree, lib.own, []);
     out.push({ ref: p.ref, text, files: (d.files ?? []).filter((f) => f.role === "tests") });
   }
   return out;

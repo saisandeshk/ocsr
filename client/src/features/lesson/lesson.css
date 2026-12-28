@@ -150,6 +150,10 @@
 .lesson .math {
   white-space: nowrap;
 }
+/* What is too wide for its line: room.ts */
+.lesson .math.long {
+  white-space: normal;
+}
 .lesson .math-block {
   position: relative;
   margin: 1.35em 0;
@@ -162,6 +166,26 @@
 }
 .lesson .math-block .katex-display > .katex {
   max-width: none;
+  font-size: calc(1.13em * var(--fit, 1));
+}
+.lesson .math-block.wide {
+  width: max-content;
+  max-width: 100%;
+}
+.lesson .math-block.broken .katex {
+  text-align: left;
+  white-space: normal;
+}
+.lesson .math-block.broken .katex-html {
+  padding-left: 1.7em;
+  text-indent: -1.7em;
+}
+.lesson .math-block.broken .katex-base {
+  margin: 0.3em 0;
+  text-indent: 0;
+}
+.lesson .math-block.fades {
+  scrollbar-width: auto;
 }
 
 /* lists */
@@ -579,7 +603,8 @@
   overflow-x: auto;
   overscroll-behavior-x: contain;
 }
-.lesson .code :is(.code-text, .out pre) {
+.lesson .code .code-text,
+.lesson .out pre {
   font: 400 0.815em/1.63 var(--mono);
   font-variant-ligatures: none;
 }

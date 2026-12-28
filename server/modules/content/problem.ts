@@ -20,7 +20,7 @@ const base = "TrenTorch_Web/data/app_data/";
 /** Where the files of a problem lie. */
 export const folderOf = (p: ProblemAt) => `${base}${p.dir}/`;
 /** Some were worked over for this desk: what lies in this folder of ours, under the name of the problem, stands in place of
- *  TrenTorch's own file. The programs with a mistake (modules/hunts) are still made from TrenTorch's. */
+ *  TrenTorch's own file. */
 const ours = (ref: string) => `content/problems/${ref.slice("trentorch/".length)}/`;
 const filesAt = (p: ProblemAt, tree: Tree, own: Tree) => {
   const at = (f: string): [Tree, string] =>
@@ -31,6 +31,18 @@ const filesAt = (p: ProblemAt, tree: Tree, own: Tree) => {
     reworked: own.has(ours(p.ref) + "README.md"),
   };
 };
+/** The solutions of many problems, each as the desk shows it: ours, or TrenTorch's. */
+export function solutionsOf(problems: ProblemAt[], tree: Tree, own: Tree): Map<string, string> {
+  const [mine, rest] = [true, false].map((is) => problems.filter((p) => own.has(ours(p.ref) + "solution.py") === is));
+  const theirs = tree.many(rest.map((p) => folderOf(p) + "solution.py"));
+  return new Map([
+    ...mine.map((p): [string, string] => [p.ref, own.read(ours(p.ref) + "solution.py")]),
+    ...rest.flatMap((p): [string, string][] => {
+      const text = theirs.get(folderOf(p) + "solution.py");
+      return text === undefined ? [] : [[p.ref, text]];
+    }),
+  ]);
+}
 const web = "TrenTorch_Web/processes/";
 /** Which programs in the theory of a chapter are the answer to one of its problems, found by running them (content/problems/sheet.py). */
 export const answersIn = (own: Tree): Record<string, string[]> =>
@@ -327,14 +339,7 @@ export const section = (show: Show, sec: string, title: string, make: () => stri
 };
 const headIds = (nodes: Node[]) => new Set(nodes.flatMap((n) => (n.t === "head" ? [slug(n.raw)] : [])));
 
-export async function problemDoc(
-  t: TrenTorch,
-  p: ProblemAt,
-  tree: Tree,
-  own: Tree,
-  topics: string[],
-  answers = answersIn(own),
-): Promise<Doc> {
+export async function problemDoc(t: TrenTorch, p: ProblemAt, tree: Tree, own: Tree, topics: string[]): Promise<Doc> {
   const { has, read, reworked } = filesAt(p, tree, own);
   const text = read("README.md");
   const head = /^---\n([\s\S]*?)\n---\n?/.exec(text);
@@ -359,7 +364,7 @@ export async function problemDoc(
   // The theory of a chapter shows the answers to its own problems. They are there, but nobody sees one without wanting to.
   const given = [
     ...[...read("starter.py").matchAll(/^(?:def|class) (\w+)/gm)].map((m) => m[1]),
-    ...(answers[p.ref.slice("trentorch/".length)] ?? []),
+    ...(answersIn(own)[p.ref.slice("trentorch/".length)] ?? []),
   ].filter((n) => !/^(Tree|List)Node$/.test(n));
   // What is to stay stands at the end of a page of ours, or, where the page is still theirs, in a file beside it.
   const later = page.afterwards ?? (has("afterwards.md") ? parse(read("afterwards.md")) : []);
@@ -493,6 +498,15 @@ const EXT: [string, string][] = [
   ["java", "java"],
   ["js", "javascript"],
 ];
+/** The table of a worked example without what says nothing: where a function or an iterator lies in the memory of another machine. */
+export const quiet = (text: string) =>
+  text.replace(/^\|.* at 0.*\n/gm, (row) => {
+    const left = row
+      .replace(/\w+ = <[\w ]+ .*? at 0(?:\w*\.\.\.|\w+>)(?:, )?/g, "")
+      .replace(/, `/g, "`")
+      .replace(/(\| *)`` *(?=\|)/g, "$1");
+    return /\| *\|\n$/.test(left) ? "" : left;
+  });
 export async function solutionOf(
   t: TrenTorch,
   p: ProblemAt,
@@ -500,7 +514,7 @@ export async function solutionOf(
   own: Tree,
 ): Promise<{ files: { path: string; text: string }[]; html: string; faults?: unknown }> {
   const { has, read } = filesAt(p, tree, own);
-  const text = read("README.md");
+  const text = quiet(read("README.md"));
   const why = parts(text.replace(/^---\n[\s\S]*?\n---\n?/, "")).explanation ?? [];
   await ready([...fences(why).map((f) => parseInfo(f.info).lang), ...EXT.map(([, l]) => l)]);
   const show = new Show({ link: link(t, p, headIds(why)) });

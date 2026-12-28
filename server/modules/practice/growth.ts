@@ -45,7 +45,7 @@ function called(by: number, m: Measured): string {
   return p > 0.4 && p < 0.6 ? "sqrt(n)" : p > 1.8 && p < 2.35 ? "n^2" : p > 2.8 && p < 3.3 ? "n^3" : "";
 }
 
-const sorts = (code: string) => /\bsorted\(|\.sort\(|\bheapq?\b/.test(code.replace(/#.*$/gm, ""));
+const sorts = (code: string) => /\bsorted\(|\.sort\(/.test(code.replace(/#.*$/gm, ""));
 
 /** Where the time goes, for an answer that is slower than it has to be. */
 function where({ line, calls, by }: Measured, path: string): Partial<Growth> {
@@ -96,8 +96,8 @@ export function grown(
           say: [
             what === "n"
               ? `For n = ${count(cut)} it was not done after 350 ms.`
-              : `With only ${count(cut)} in the input it was not done after 350 ms.` +
-                (m.numbers
+              : `With ${cut <= 64 ? "only " : ""}${count(cut)} in the input it was not done after 350 ms.` +
+                (m.numbers && cut <= 64
                   ? " So few are quickly gone through: what takes the time is how large the numbers are."
                   : ""),
             ...(goal ? [`The problem can be done in \`${goal}\`.`] : []),

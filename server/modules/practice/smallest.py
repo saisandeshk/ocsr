@@ -299,6 +299,8 @@ class Search:
         j = self.j
         self.began, self.budget = time.monotonic(), q.get("budget", 2.0)
         self.tried, self.best, self.went, self.earlier = 0, None, None, None
+        # The right number as an int where a float is asked for hides what else is wrong, so it only counts where nothing else is.
+        self.strict, self.mild = True, None
         self.now = None
         j.stuck = self.stuck
         self.spec = (j.problem.get("stress") or {}).get("inputs") or {}
@@ -319,6 +321,9 @@ class Search:
         self.tried += 1
         self.now = args
         w = self.j.call(args, want[0], limit, fn)
+        if self.strict and w.how == "wrong" and {type(w.got), type(want[0])} == {int, float} and w.got == want[0]:
+            self.mild = self.mild or (args, w)
+            return None
         return w if w.how != "right" else None
 
     # Inputs from tiny ones upwards.
@@ -376,6 +381,11 @@ class Search:
                 self.best, self.went = args, w
                 self.shrink()
                 return True
+        if self.mild:
+            self.strict = False
+            self.best, self.went = self.mild
+            self.shrink()
+            return True
         return self.remembered() or self.drawn() or self.large()
 
     def shrink(self):

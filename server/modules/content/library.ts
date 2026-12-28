@@ -19,7 +19,7 @@ import { darken, measure, type Figure } from "./figure.ts";
 import { fences, lessonDoc, linesOf, nodesOf, pageDoc, type Faults } from "./lesson.ts";
 import { nameOf } from "../../../shared/labs.ts";
 import { labDoc, readLabs, type LabAt } from "./labs.ts";
-import { answersIn, judgingOf, mended, problemDoc, readTrenTorch, solutionOf, type TrenTorch } from "./problem.ts";
+import { judgingOf, mended, problemDoc, readTrenTorch, solutionOf, type TrenTorch } from "./problem.ts";
 import { find, Folder, specs, type Spec, type Tree } from "./sources.ts";
 
 /** Raise when what is saved between runs changes shape. */
@@ -78,7 +78,7 @@ export class Library {
   private figures = new Map<string, Figure | null>();
   private saidOf = new Map<string, Record<string, string>>();
   private cases: Record<string, Case[]>;
-  private own = new Folder(root, ["content/exercises", "content/problems"], true);
+  readonly own = new Folder(root, ["content/exercises", "content/problems"], true);
   /** How to work out a course's plans. The desk hands this to a worker thread; elsewhere it is done in place. */
   planner: (course: string) => Promise<Plans> = (id) => this.plan(id);
 
@@ -464,16 +464,6 @@ export class Library {
       (s) => !this.trees[s.id] && (s.id === id || (s.id === "courses" && !["oser", "desk", "trentorch"].includes(id))),
     );
     throw new Fail(404, lost ? `${lost.title} is not on this machine yet.` : "This page does not exist.");
-  }
-  /** A problem as TrenTorch has it, also when it was worked over for this desk. The programs with a mistake were made from its own
-   *  solution, and only its own tests fit them. */
-  async theirs(ref: string): Promise<Doc> {
-    const t = this.index.trentorch;
-    const q = t?.problems[ref];
-    const at = `content/problems/${ref.slice("trentorch/".length)}/`;
-    if (!q || !["README.md", "tests.py", "solution.py"].some((f) => this.own.has(at + f))) return this.doc(ref);
-    const none = new Folder(join(root, "content"), []);
-    return problemDoc(t!, q, this.trees.trentorch!, none, this.topics(ref), answersIn(this.own));
   }
   async solution(ref: string): Promise<{ files: { path: string; text: string }[]; html: string }> {
     if (ref.startsWith("made/") && this.made) return this.made().solution(ref);

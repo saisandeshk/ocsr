@@ -36,6 +36,21 @@ def load_solution(ref):
     return module
 '''
 
+# The same for a query, as server/modules/content/problem.ts gives it.
+SQL = '''from pathlib import Path
+import pytest, sql_runtime
+@pytest.fixture
+def sql():
+    here = Path(__file__).resolve().parent
+    context = sql_runtime.SqlContext((here / "schema.sql").read_text(), (here / "solution.sql").read_text())
+    yield context
+    context.close()
+'''
+SHOW = """import re, sys, sql_runtime
+c = sql_runtime.SqlContext(open("schema.sql").read(), open("solution.sql").read())
+print(c.error or re.sub(r"\\n[^\\n]*sec\\)$", "", sql_runtime.render_table(c.columns, c.rows, 0)))
+"""
+
 
 def git(*args: str) -> str:
     return subprocess.run(["git", "-C", str(REPO), *args], capture_output=True, text=True, check=True).stdout
@@ -75,11 +90,25 @@ def users(name: str) -> list[str]:
     except subprocess.CalledProcessError:
         return []
     dirs = {h.split(":", 1)[1].rsplit("/", 1)[0] for h in hits.splitlines()}
-    return sorted(n for n, d in problems().items() if d in dirs and n != name)
+    # One that was written anew may stand on its own feet now.
+    still = lambda n: any(re.search(rf"load_solution\(\s*[\"']{re.escape(name)}[\"']", text(n, f) or "") for f in ("solution.py", "tests.py"))
+    return sorted(n for n, d in problems().items() if d in dirs and n != name and still(n))
+
+
+def tables(name: str) -> str | None:
+    """The tables of a problem that asks for a query, or None for one in Python."""
+    m = re.match(r"-- @schema\s*\n(.*?)-- @query", text(name, "starter.py") or "", re.S)
+    return m[1] if m else None
 
 
 def lay(at: Path, name: str, solution: str, tests: str) -> None:
     """A folder in which these tests run against this solution, with the finished solutions that they build on."""
+    if schema := tables(name):
+        files = {"schema.sql": schema, "solution.sql": solution.split("-- @query")[-1], "tests.py": tests, "conftest.py": SQL}
+        files["sql_runtime.py"] = git("show", f"{REF}:TrenTorch_Web/processes/code-execution/sql-runtime.py")
+        for file, content in files.items():
+            (at / file).write_text(content)
+        return
     (at / "solution.py").write_text(solution)
     (at / "tests.py").write_text(tests)
     (at / "_load.py").write_text(LOAD % name)
@@ -113,7 +142,18 @@ def run(name: str, solution: str, tests: str) -> tuple[int, int, str]:
 def examples(name: str, page: str, solution: str) -> list[str]:
     """Each ```python block that is followed by a ```text output block: its last expression, printed, is that output."""
     bad = []
-    for code, want in re.findall(r"```python[^\n]*\n(.*?)```\s*```text output\n(.*?)```", page, re.S):
+    if tables(name):
+        want = re.search(r"^### Example$.*?```text output\n(.*?)```", page, re.S | re.M)
+        with tempfile.TemporaryDirectory() as d:
+            lay(Path(d), name, solution, "")
+            got = subprocess.run([sys.executable, "-c", SHOW], cwd=d, capture_output=True, text=True, timeout=60)
+        if not want or want[1].rstrip() != got.stdout.rstrip():
+            bad.append(f"the query gives\n{got.stdout or got.stderr[-300:]}")
+        return bad
+    found = re.findall(r"```python[^\n]*\n((?:(?!```).)*)```\s*```text output\n(.*?)```", page, re.S)
+    if not found and text(name, "tests.py"):
+        bad.append("no example with its output that can be run")
+    for code, want in found:
         # The example gets a namespace of its own: it may use any name, also those of this little program.
         body = "import ast\nsrc = " + repr(code) + """
 own = {}
@@ -135,7 +175,7 @@ if last is not None:
     return bad
 
 
-SHOUTED = {"AND", "OR", "NOT", "XOR", "SQL", "CUDA", "JSON", "ASCII", "HTML", "HTTP", "UTF", "NaN", "ReLU", "GELU", "LSTM", "ReLU", "ROUGE", "BLEU", "SELECT", "FROM", "WHERE", "NULL", "RLHF", "NDCG", "LIFO", "FIFO", "SIMD", "BERT", "CNN", "RNN", "GRU", "GPU", "CPU", "TPU", "RAG", "MLP", "SGD", "MSE", "KL", "PCA", "SVD", "BPE", "LRU", "BST", "DFS", "BFS", "ADAM", "MRR", "BLEU", "RMSE", "ELBO", "DDPM", "DDIM", "RMS", "ROPE", "ALIBI", "MOE", "LORA", "QLORA", "DPO", "PPO", "GRPO"}
+SHOUTED = {"AVX", "LSUV", "XLA", "SHA", "PSI", "CUSUM", "JPEG", "AUC", "ROC", "LEGB", "MAD", "VGG", "AND", "OR", "NOT", "XOR", "SQL", "JOIN", "LEFT", "GROUP", "ORDER", "BY", "HAVING", "WITH", "COUNT", "SUM", "AVG", "MIN", "MAX", "OVER", "PARTITION", "LAG", "UNION", "CTE", "CUDA", "JSON", "ASCII", "HTML", "HTTP", "UTF", "NaN", "ReLU", "GELU", "LSTM", "ReLU", "ROUGE", "BLEU", "SELECT", "FROM", "WHERE", "NULL", "RLHF", "NDCG", "LIFO", "FIFO", "SIMD", "BERT", "CNN", "RNN", "GRU", "GPU", "CPU", "TPU", "RAG", "MLP", "SGD", "MSE", "KL", "PCA", "SVD", "BPE", "LRU", "BST", "DFS", "BFS", "ADAM", "MRR", "BLEU", "RMSE", "ELBO", "DDPM", "DDIM", "RMS", "ROPE", "ALIBI", "MOE", "LORA", "QLORA", "DPO", "PPO", "GRPO"}
 
 
 def page_faults(name: str, page: str) -> list[str]:
@@ -155,7 +195,14 @@ def page_faults(name: str, page: str) -> list[str]:
         bad.append(f"note: the word {w!r}")
     if re.search(r"\[\d\d-[\w/-]+\]", page):
         bad.append("a path of TrenTorch's folders stands in the text")
+    for line in re.findall(r"^.{85,}$", "\n".join(re.findall(r"```(?:python|text)[^\n]*\n(.*?)```", page, re.S)), re.M):
+        bad.append(f"a line of {len(line)} characters in an example is cut off on the page: {line[:60]}…")
     return bad
+
+
+def defs(program: str) -> set[str]:
+    """The functions and classes that a program offers."""
+    return set(re.findall(r"^(?:def|class) ([A-Za-z]\w*)", program, re.M))
 
 
 def check(name: str) -> list[str]:
@@ -167,6 +214,9 @@ def check(name: str) -> list[str]:
     bad = page_faults(name, page)
     if tests is None:  # its cases are in problem.json, and the desk makes the tests of them
         return bad
+    for case in re.findall(r"^def test_(\w+)\(", tests, re.M):
+        if len(case.strip("_").split("_")) < 3:
+            bad.append(f"the name of a test says too little: test_{case}")
     good, wrong, said = run(name, solution, tests)
     if wrong or not good:
         bad.append(f"the solution fails {wrong} of its tests: {said}")
@@ -177,7 +227,12 @@ def check(name: str) -> list[str]:
     p, f, _ = run(name, starter, tests)
     if not f or p > (p + f) * 0.4:
         bad.append(f"the starter passes {p} of {p + f} tests")
-    if (HERE / name / "tests.py").is_file() or (HERE / name / "solution.py").is_file():
+    other = not defs(starter) & defs(theirs(name, "starter.py") or "")
+    if other and not tables(name):
+        bad.append("note: another task than TrenTorch's, with functions of its own")
+        if users(name):
+            bad.append(f"{', '.join(users(name))} build on the functions that it had")
+    elif (HERE / name / "tests.py").is_file() or (HERE / name / "solution.py").is_file():
         if theirs(name, "tests.py"):
             p, f, said = run(name, solution, theirs(name, "tests.py"))
             if f:

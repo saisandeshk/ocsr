@@ -5,10 +5,14 @@ The question comes as JSON on standard input: the reader's file, and from TrenTo
 solution that is surely right. Nothing of that is put into the reader's folder.
 """
 
+import collections
 import copy
 import io
+import itertools
 import json
+import math
 import os
+import re
 import signal
 import sys
 import time
@@ -39,6 +43,7 @@ class Went:
 
     def __init__(self, how, got=None, **more):
         self.how, self.got, self.error, self.message, self.line, self.out, self.changed, self.shared, self.ms, self.state = how, got, None, None, None, "", {}, False, 0.0, None
+        self.still, self.grows = False, []
         self.__dict__.update(more)
 
 
@@ -76,15 +81,16 @@ class Judge:
         if not frame:
             return
         self.lates += 1
-        if self.lates > 20:
+        if self.lates > 30:
             # It catches everything and goes on. There is no other way out of it.
             self.stuck()
             os._exit(0)
+        # Its variables, three times: what stays the same will stay so. A round may take a while, so the last look is a later one.
         if self.looks is not None and len(self.looks) < 3:
-            # Its variables, three times: what stays the same will stay so.
-            some = frame.f_locals.items() if frame.f_code.co_name != "<module>" else ()
-            self.looks.append({k: short(v) for k, v in some if not callable(v)})
-            if len(self.looks) < 3:
+            if self.lates in (1, 2, self.last):
+                some = frame.f_locals.items() if frame.f_code.co_name != "<module>" else ()
+                self.looks.append({k: (short(v), len(v) if isinstance(v, SIZED) else 0) for k, v in some if not callable(v)})
+            if self.lates < self.last:
                 return
         raise Endless
 
@@ -135,6 +141,7 @@ class Judge:
     def call(self, args, want, limit, fn=None):
         """Calls the reader's function once. `limit`: seconds of the processor."""
         old, sys.stdout, self.lates, self.looks = sys.stdout, Said(), 0, []
+        self.last = 10 if limit >= self.limit else 3
         sys.setrecursionlimit(self.depth)
         # The clock of the thread: while a timer runs, that of the process only moves with every tick of the kernel.
         t = time.thread_time()
@@ -146,13 +153,15 @@ class Judge:
             got = fn(*a)
             ms = (time.thread_time() - t) * 1000
             signal.setitimer(signal.ITIMER_VIRTUAL, 0)
-            shared = isinstance(got, list) and len({id(r) for r in got if isinstance(r, list) and r}) < sum(isinstance(r, list) and bool(r) for r in got)
+            shared = isinstance(got, list) and one_list(got)
             got = self.run._finish(self.problem, got, built)
             changed = {n: x for (n, kind), x in zip(self.params, a) if kind not in ("ListNode", "TreeNode", "list[ListNode]") and x != args[n]}
             w = Went("right" if self.same(got, want) else "wrong", got, changed=changed, shared=shared, ms=ms)
         except Endless as e:
-            w = Went("endless", line=self.line(e), state=self.looks[-1] if self.looks else {})
-            w.still = len(self.looks) == 3 and self.looks[0] == self.looks[1] == self.looks[2]
+            looks = self.looks if len(self.looks) == 3 else [{}] * 3
+            w = Went("endless", line=self.line(e), state={k: v[0] for k, v in looks[2].items()})
+            w.still = looks[0] == looks[1] == looks[2] and looks[0] != {}
+            w.grows = [k for k, v in looks[2].items() if looks[0].get(k, v)[1] < looks[1].get(k, v)[1] < v[1]]
         except RecursionError as e:
             w = Went("error", error="RecursionError", message=str(e), line=self.line(e, deep=True))
         except BaseException as e:  # sys.exit() in a solution is a mistake like any other
@@ -172,17 +181,38 @@ class Judge:
         return (max(set(lines), key=lines.count) if deep else lines[-1]) if lines else None
 
 
+SIZED = (str, bytes, bytearray, list, tuple, dict, set, frozenset, collections.deque)
+
+
 def short(v):
+    """A variable in a few letters. It may be very large, and is not written out to find that out."""
     try:
+        if isinstance(v, SIZED) and len(v) > 12:
+            some = v[:12] if isinstance(v, (str, bytes, bytearray)) else type(v)(itertools.islice(v.items() if isinstance(v, dict) else v, 4))
+            return f"{repr(some)[:40]} … {len(v):,} long"
         s = repr(v)
     except Exception:
         return "?"
-    return s if len(s) <= 40 else f"{s[:24]} … ({len(s)} letters)"
+    return s if len(s) <= 60 else f"{s[:40]} …"
 
 
 def python(v, most=1500):
-    s = repr(v)
+    s = re.sub(r" at 0x\w+", "", repr(v))  # where it lies says nothing
     return s if len(s) <= most else s[:most] + " …"
+
+
+def one_list(rows):
+    """Whether a list holds one and the same list more than once. Of empty ones only where there is nothing else."""
+    rows = [r for r in rows if isinstance(r, list)]
+    full = [id(r) for r in rows if r]
+    return len({*full}) < len(full) or len(rows) > 1 and len({*map(id, rows)}) == 1
+
+
+def sound(v):
+    """The same without infinity, for which JSON has no word."""
+    if isinstance(v, float) and not math.isfinite(v):
+        return str(v)
+    return [sound(x) for x in v] if isinstance(v, list) else {k: sound(x) for k, x in v.items()} if isinstance(v, dict) else v
 
 
 def begin():
@@ -192,4 +222,4 @@ def begin():
     for fd in (0, 1, 2):
         os.dup2(null, fd)
     sys.stdin = open(os.devnull)
-    return q, lambda answer: print(json.dumps(answer), file=out, flush=True)
+    return q, lambda answer: print(json.dumps(sound(answer)), file=out, flush=True)
