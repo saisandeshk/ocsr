@@ -98,6 +98,8 @@ data-structures-and-algorithms:
     sheet-bst-to-greater-tree, sheet-merge-two-bsts, sheet-recover-binary-search-tree, sheet-largest-bst-subtree]
   why-binary-search-trees-become-unbalanced: [sheet-convert-sorted-array-to-bst, sheet-balance-a-bst]
   the-priority-queue-idea: [sheet-last-stone-weight]
+  building-a-heap-in-linear-time: [data-storage-heaps-top-k]
+  indexed-priority-queues-and-decrease-key: [dsa-order-book]
   heap-patterns-top-k-k-way-merge-running-median-and-scheduling:
     [sheet-kth-largest-in-a-stream, sheet-k-closest-points, sheet-merge-sorted-lists, sheet-running-median, sheet-meeting-rooms-ii,
     sheet-merge-k-sorted-lists, sheet-merge-k-sorted-arrays, sheet-sort-k-sorted-array, sheet-kth-smallest-in-sorted-matrix,
@@ -310,7 +312,7 @@ llms-from-scratch:
   perplexity-and-likelihood-evaluation: [problem-189-perplexity-from-nll, research-gpt3-continuation-logprob, lm-multiple-choice-scoring]
   benchmarks-and-their-pitfalls: [lm-exact-match-normalization, lm-pass-at-k, lm-bleu-score, lm-rouge-scores]
   contamination: [production-synthetic-data-eval-failures-to-training-set]
-  models-as-judges-and-human-evaluation: [agentic-guardrails-llm-judge-harness]
+  models-as-judges-and-human-evaluation: [agentic-guardrails-llm-judge-harness, evaluation-classification-cohens-kappa]
   calibration: [lm-calibration-error]
   probing-representations: [lm-linear-probe]
   the-logit-lens-and-attribution: [lm-logit-lens, lm-direct-logit-attribution]
@@ -342,7 +344,7 @@ mathematics-for-llms:
   rank-column-space-and-null-space: [math-rank-and-nullity]
   inverses-transposes-and-adjoints: [math-matrix-inverse]
   orthogonal-matrices-and-rotations: [math-gram-schmidt, math-householder-reflections]
-  eigenvectors-and-eigenvalues: [problem-9-power-iteration, math-eigenvalues-eigenvectors]
+  eigenvectors-and-eigenvalues: [problem-9-power-iteration, math-eigenvalues-eigenvectors, math-trace-of-a-matrix]
   the-singular-value-decomposition: [math-svd]
   low-rank-approximation: [problem-10-low-rank-reconstruction]
   least-squares-and-projections: [regularized-linear-models-normal-equation, math-qr-decomposition]
@@ -380,6 +382,7 @@ mathematics-for-llms:
   gradients-through-depth: [seq-rnn-bptt-vanishing-exploding, dl-training-vanishing-exploding-gradients]
   residual-connections-as-identity-paths: [research-residual-gradient, research-residual-stack, research-highway-layer]
   normalisation-and-signal-scale: [txf-block-layer-norm-forward, txf-block-rmsnorm]
+  the-kernel-recursion: [instance-based-probabilistic-gaussian-processes]
   the-neural-tangent-kernel: [research-ntk-linear-kernel, research-ntk-arc-cosine, research-ntk-kernel-ridge]
   gradient-descent-as-repeated-local-steps: [math-gradient-descent, problem-134-sgd-update]
   stochastic-gradients-and-noise: [math-stochastic-gradient-descent, math-mini-batch-gradient-descent]
@@ -483,6 +486,7 @@ scaling-llms:
 databases:
   the-math-and-computer-science-toolkit-part-2-hashing-searching-trees-and-sorting:
     [data-storage-binary-search, data-storage-hash-tables]
+  integrity-constraints: [db-sql-perf-execution-context]
   null-and-three-valued-logic: [db-sql-is-null]
   sql-as-a-language:
     [db-sql-select-all, db-sql-select-columns, db-sql-where-filter, db-sql-and-filter, db-sql-or-filter, db-sql-not, db-sql-between,
@@ -542,7 +546,8 @@ building-ml-software:
   vectorization-moving-loops-out-of-python:
     [numpy-elementwise-operations, numpy-vectorized-vs-loop-speed, numpy-boolean-comparisons, systems-perf-vectorize-naive-loop]
   columnar-data-pandas-arrow-and-polars:
-    [data-science-pandas-series-alignment, data-science-pandas-groupby-aggregate, data-science-pandas-merge-join]
+    [data-science-pandas-series-alignment, data-science-pandas-groupby-aggregate, data-science-pandas-merge-join,
+    data-science-pandas-label-vs-position]
   using-less-memory: [perf-zero-copy-batch-loading]
   shapes-strides-and-the-offset-formula: [numpy-strides-contiguity, mlc-view-shape-strides]
   views-reshape-transpose-and-slicing-without-copying:
@@ -579,16 +584,21 @@ building-ml-software:
   saving-loading-and-reproducing-a-model: [production-ml-reproducibility-seeding, production-ml-model-registry-versioning]
   where-data-comes-from-and-what-it-is-not:
     [python-content-hash-and-cache-path, python-directory-manifest, python-diff-manifests, production-ml-dataset-versioning-hashing]
-  looking-at-data-before-fitting-anything: [math-summarizing-distribution, data-science-categorical-association]
+  looking-at-data-before-fitting-anything:
+    [math-summarizing-distribution, data-science-categorical-association, data-science-histogram-bins,
+    data-science-pandas-assemble-first-look]
   asking-questions-in-sql-joins-aggregates-and-windows:
     [db-sql-join, db-sql-group-by, db-sql-having, db-sql-row-number, db-sql-lag, db-sql-cte]
-  cleaning-missing-values-outliers-and-units: [data-science-missingness-patterns, math-outlier-detection, math-missing-values]
+  cleaning-missing-values-outliers-and-units:
+    [data-science-missingness-patterns, math-outlier-detection, math-missing-values, data-science-pandas-boolean-filtering]
   splits-that-match-the-question:
     [data-science-data-splits, math-stratified-sampling, evaluation-splitting-and-resampling,
     evaluation-model-selection-class-imbalance]
-  leakage-when-the-test-set-knows-too-much: [evaluation-standard-scaler-no-leakage, math-data-leakage]
+  leakage-when-the-test-set-knows-too-much:
+    [evaluation-standard-scaler-no-leakage, math-data-leakage, research-catboost-ordered-encoding]
   imbalanced-classes-and-costly-errors:
-    [evaluation-threshold-optimization, evaluation-cost-sensitive-error, classification-weighted-bce, data-science-class-imbalance]
+    [evaluation-threshold-optimization, evaluation-cost-sensitive-error, classification-weighted-bce,
+    data-science-class-imbalance, research-smote-oversample]
   features-and-pipelines-that-run-the-same-everywhere:
     [math-one-hot-encoding, math-feature-scaling, evaluation-transformer-pipeline, data-science-ordinal-target-encoding]
   baselines-first: [evaluation-majority-class-baseline, evaluation-mean-regressor-baseline]
@@ -601,7 +611,9 @@ building-ml-software:
   decision-trees:
     [decision-trees-gini-impurity, decision-trees-information-gain, decision-trees-best-split-minimal-tree,
     decision-trees-regression-trees, decision-trees-pruning]
-  bagging-and-random-forests: [ensembles-bagging, ensembles-random-forest-majority-vote, ensembles-random-forest-regression-oob]
+  bagging-and-random-forests:
+    [ensembles-bagging, ensembles-random-forest-majority-vote, ensembles-random-forest-regression-oob,
+    decision-trees-feature-importance, ensembles-error-ambiguity-decomposition]
   gradient-boosting-from-first-principles:
     [ensembles-gradient-boosting-negative-gradient, ensembles-full-boosting-loop, ensembles-adaboost]
   histogram-boosting-making-it-fast: [ensembles-newton-leaf-weights, ensembles-regularized-boosting, ensembles-histogram-boosting]
@@ -613,11 +625,12 @@ building-ml-software:
     [problem-84-feature-importance-from-splits, research-shap-exact-shapley, research-shap-additivity, research-shap-linear]
   choosing-a-metric-for-the-decision:
     [evaluation-classification-metrics, eval-auc-rank-statistic, evaluation-classification-average-precision,
-    evaluation-regression-r2-score]
+    evaluation-regression-r2-score, evaluation-classification-balanced-accuracy, evaluation-classification-fbeta-score]
   scoring-probabilities-proper-scoring-rules: [evaluation-classification-log-loss, evaluation-classification-brier-score]
   calibration: [evaluation-calibration]
   how-sure-is-a-score-intervals-and-the-bootstrap: [math-confidence-interval, math-bootstrap-confidence-intervals]
   comparing-two-models-honestly: [evaluation-mcnemar-test, eval-paired-t-statistic, eval-corrected-resampled-t]
+  variance-from-seeds-data-order-and-hardware: [data-science-seaborn-relational-plots]
   hyperparameter-search-without-fooling-yourself:
     [evaluation-grid-search, evaluation-random-search, evaluation-nested-cross-validation, evaluation-bayesian-optimization]
   ablations-which-part-made-it-work: [production-ml-experiment-tracking]
@@ -640,13 +653,16 @@ building-ml-software:
   sequence-models-for-sensor-data:
     [conv1d-valid-company-237, seq-rnn-cell-forward, seq-rnn-gru-cell-forward, seq-rnn-lstm-cell-forward,
     research-tcn-causal-conv1d]
+  what-makes-time-series-different: [data-science-pandas-datetime-resample]
   baselines-and-rolling-origin-backtesting: [problem-42-time-series-lag-feature, problem-43-rolling-mean]
+  global-models-gradient-boosting-across-many-series: [math-feature-engineering, data-science-skew-transforms]
   change-points-and-cusum: [production-ml-concept-drift-sliding-window]
   multivariate-anomalies-with-isolation-forests: [unsupervised-isolation-forest]
   the-anatomy-of-an-ab-test: [problem-36-a-b-conversion-rate, math-ab-testing]
   analyzing-a-test-effects-intervals-and-ratio-metrics: [math-hypothesis-testing-t-test]
   power-sample-size-and-minimum-detectable-effects: [problem-38-sample-size-for-proportion]
   peeking-sequential-testing-and-many-metrics: [production-ml-ab-testing-rollback, math-statistical-significance-p-values]
+  causal-graphs-confounders-colliders-and-mediators: [data-science-pandas-pivot-crosstab]
   the-shape-of-a-search-or-recommendation-system: [production-ml-online-vs-batch-inference]
   ranking-metrics-and-relevance-judgments: [evaluation-precision-recall-at-k]
   dense-retrieval-and-hybrid-search: [agentic-reciprocal-rank-fusion, agentic-diverse-retrieval-mmr]
@@ -655,7 +671,7 @@ building-ml-software:
   prompting-as-specification: [agentic-repair-malformed-json]
   building-an-evaluation-set-for-a-generative-system:
     [lm-exact-match-normalization, production-synthetic-data-adversarial-variants,
-    production-synthetic-data-eval-failures-to-training-set]
+    production-synthetic-data-eval-failures-to-training-set, evaluation-classification-cohens-kappa]
   model-judges-measuring-the-measurer: [agentic-guardrails-llm-judge-harness]
   fine-tuning-a-small-model-for-a-narrow-task: [rl-alignment-lora-low-rank-adapters]
   retrieval-augmented-generation-in-practice: [agentic-overlapping-chunking, agentic-guardrails-detect-hallucination]
@@ -698,7 +714,7 @@ mathematics-from-scratch:
   inverse-matrices: [math-matrix-inverse, numpy-inverse-and-determinant]
   rank-column-space-and-null-space: [math-rank-and-nullity]
   orthogonality-and-orthonormal-bases: [math-gram-schmidt, math-qr-decomposition, math-householder-reflections]
-  eigenvectors-and-eigenvalues: [math-eigenvalues-eigenvectors, problem-9-power-iteration]
+  eigenvectors-and-eigenvalues: [math-eigenvalues-eigenvectors, problem-9-power-iteration, math-trace-of-a-matrix]
   symmetric-matrices-and-the-spectral-theorem: [math-positive-definite-matrices, math-definiteness-classification]
   the-singular-value-decomposition: [math-svd, problem-10-low-rank-reconstruction]
   least-squares-the-best-wrong-answer: [problem-46-linear-regression-normal-equation, regularized-linear-models-normal-equation]
@@ -714,30 +730,37 @@ mathematics-from-scratch:
   change-of-variables-and-the-jacobian-determinant: [research-glow-affine-coupling]
   counting-permutations-and-combinations: [math-factorial-and-binomial-coefficient, math-combinatorics]
   bayes-theorem: [math-conditional-probability-bayes, problem-19-bayes-posterior]
+  independence: [bayes-network-joint-probability]
   random-variables: [math-random-variables-distributions]
+  continuous-random-variables-and-densities: [data-science-kernel-density]
   expectation-the-long-run-average: [math-expectation-variance-covariance]
-  the-normal-distribution: [math-probability-gaussian-distribution]
+  the-normal-distribution: [math-probability-gaussian-distribution, data-science-quantile-plots]
   joint-distributions-covariance-and-correlation: [math-joint-distributions-independence, math-correlation-matrix]
   the-law-of-large-numbers: [math-sampling-estimating-distribution]
-  populations-samples-and-summaries: [math-summarizing-distribution]
+  markov-chains: [hmm-forward-likelihood]
+  populations-samples-and-summaries: [math-summarizing-distribution, data-science-box-plot-statistics]
   maximum-likelihood: [math-likelihood-estimation, problem-20-mle-of-gaussian-mean]
   confidence-intervals: [math-confidence-interval, math-bootstrap-confidence-intervals]
   hypothesis-tests-and-p-values: [math-hypothesis-testing-t-test, math-statistical-significance-p-values]
   bayesian-inference: [problem-21-map-bernoulli-estimate]
-  regression: [linear-regression-hypothesis-function, linear-regression-mse-loss]
+  regression: [linear-regression-hypothesis-function, linear-regression-mse-loss, problem-44-inferential-regression-slope]
   overfitting-and-the-biasvariance-trade-off: [problem-66-polynomial-features, evaluation-bias-variance-tradeoff]
-  correlation-causation-and-experiments: [math-ab-testing]
+  correlation-causation-and-experiments: [math-ab-testing, data-science-pandas-pivot-crosstab]
   entropy-average-surprise: [problem-22-entropy-of-a-distribution, math-entropy]
   cross-entropy-and-kl-divergence: [math-cross-entropy, math-kl-divergence]
   mutual-information: [math-mutual-information]
   gradient-descent: [math-gradient-descent]
   momentum-and-adaptive-methods: [dl-training-sgd-momentum, dl-training-adam-full-update]
   stochastic-gradient-descent: [math-stochastic-gradient-descent, math-mini-batch-gradient-descent]
+  duality-two-views-of-one-problem: [svm-dual-objective]
+  linear-programming: [support-vector-machines-svr-gradient-descent, linear-regression-l1-loss-mae]
   why-the-fourier-coefficients-work-orthogonality: [math-fourier-series-transforms]
   convolution: [vision-gaussian-blur]
   recurrences-and-generating-functions: [math-generating-functions]
   automatic-differentiation: [dl-core-minimal-autograd-engine]
-  monte-carlo-methods: [problem-16-monte-carlo-expectation, data-science-monte-carlo-estimation, data-science-importance-sampling]
+  monte-carlo-methods:
+    [problem-16-monte-carlo-expectation, data-science-monte-carlo-estimation, data-science-importance-sampling,
+    data-science-mcmc-metropolis-hastings]
   a-neural-network-from-first-principles: [problem-118-two-layer-mlp-forward, problem-119-two-layer-mlp-backward]
   attention-and-transformers: [seq-attention-scaled-dot-product]
   probabilistic-machine-learning-and-generative-models: [research-vae-reparameterize, dl-generative-vae, vision-forward-diffusion]

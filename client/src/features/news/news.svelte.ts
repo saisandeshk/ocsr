@@ -47,7 +47,7 @@ export const editions: { day: string; line: string; note?: string; things: Thing
       },
       {
         title: "A lesson leads to its problems",
-        text: "At its end stand the problems that train what it teaches, the first ones first. A problem says in which lesson its idea is taught, and when it is solved the next one about it follows. Today picks from them as well. Nearly 580 lessons of your courses have some.",
+        text: "At its end stand the problems that train what it teaches, the first ones first. A problem says in which lesson its idea is taught, and when it is solved the next one about it follows. Today picks from them as well. Nearly 600 lessons of your courses have some.",
         try: {
           label: "Read about prefix sums",
           run: () => openDoc("data-structures-and-algorithms/prefix-sums-and-difference-arrays"),
@@ -60,8 +60,8 @@ export const editions: { day: string; line: string; note?: string; things: Thing
         try: { label: "Try one", run: () => openDoc("trentorch/sheet-trapping-rain-water") },
       },
       {
-        title: "Nine hundred problems, written anew",
-        text: "One idea each, a page that fits on a screen, an example that really runs, and tests that catch the mistakes people make. Python, NumPy, data and SQL, statistics and experiments, classical models, deep learning, pictures and graphs, language models, agents, GPUs and serving: outside of the algorithms, every problem beside a lesson is a new one. Each idea is asked for once now, a page says how the functions that it gives you are called, and Run shows what a query gives on the tables of its problem.",
+        title: "A thousand problems, written anew",
+        text: "One idea each, a page that fits on a screen, an example that really runs, and tests that catch the mistakes people make. Python, NumPy, tables and plots, SQL, statistics and experiments, classical models, deep learning, pictures and graphs, language models, agents, GPUs and serving: outside of the algorithms, every problem beside a lesson is a new one. Whoever draws a chart sees the bad one beside the good one. Each idea is asked for once now, a page says how the functions that it gives you are called, and Run shows what a query gives on the tables of its problem.",
         try: {
           label: "A ranking out of duels",
           run: () => openDoc("trentorch/rl-alignment-reward-modeling-bradley-terry"),
