@@ -465,3 +465,12 @@ numpy-silent-copies-from-non-contiguous-layouts: [numpy-assemble-memory-layout-a
 numpy-generators-seeding: [numpy-uniform-and-integer-arrays, numpy-assemble-reproducible-synthetic-dataset]
 numpy-sort-argsort: [numpy-assemble-leaderboard]
 numpy-conditional-selection: [numpy-conditional-replacement]
+
+# acting
+rl-epsilon-soft-mc-control: [rl-monte-carlo-control-sim]
+rl-offpolicy-mc-importance-sampling: [rl-weighted-importance-sampling]
+rl-actor-critic-basics: [rl-actor-critic-networks]
+rl-dueling-networks: [research-dueling-q, research-dueling-centered-advantage, research-dueling-q-argmax]
+research-dqn-td-target: [rl-dqn-basics, research-dqn-epsilon-schedule, research-dqn-clipped-td-error]
+research-double-dqn-target: [research-double-dqn-greedy-action, research-double-dqn-overestimation-gap]
+rl-target-networks: [research-ddpg-soft-update]
