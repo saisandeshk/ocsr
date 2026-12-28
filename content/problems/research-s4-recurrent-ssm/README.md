@@ -27,7 +27,7 @@ $$\sum_{n} x_n\, \sqrt{2n + 1}\; P_n(s)$$
 
 ### Example
 
-A thousand values of a wave with a trend, kept in 4 and in 8 numbers.
+A thousand values of a wave with a trend, kept in 2, 4 and 8 numbers. In the last line, four values of the signal, and what eight numbers remember of them.
 
 ```python
 t = np.linspace(0, 1, 1000)
@@ -47,7 +47,7 @@ print(signal[[0, 250, 500, 999]].round(2), again[[0, 250, 500, 999]].round(2))
 
 ### Rules
 
-- The state is exact up to rounding, so a step in which the old state stands on both sides is not good enough.
+- The state is exact up to rounding, so a step that puts the *old* state into the bracket is not good enough.
 - A signal has at least one value. `remember` works for a signal of any length without being told the length beforehand.
 - `signal` is not changed.
 

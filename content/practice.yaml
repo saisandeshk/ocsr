@@ -206,14 +206,13 @@ llms-from-scratch:
   token-ids-to-vectors: [seq-embeddings-token-embedding-lookup, seq-embeddings-embedding-backward]
   what-embeddings-learn: [lm-glove-weighted-loss, lm-subword-embeddings]
   word2vec-and-negative-sampling:
-    [research-w2v-skipgram-pairs, research-w2v-skipgram-prob, lm-skip-gram-negative-sampling, research-ns-unigram-noise,
-    research-ns-subsample]
+    [lm-skip-gram-negative-sampling, research-ns-subsample, research-w2v-skipgram-prob, research-w2v-skipgram-pairs, research-ns-unigram-noise]
   embedding-arithmetic-and-its-limits: [lm-embedding-analogies]
   batching-text-into-training-examples:
-    [lm-next-token-batches, problem-187-causal-lm-shift, lm-padding-attention-mask, problem-170-sequence-padding]
-  learned-absolute-positions: [seq-embeddings-learned-positional-embedding, seq-embeddings-combine-token-positional]
+    [lm-next-token-batches, problem-170-sequence-padding, problem-187-causal-lm-shift, lm-padding-attention-mask]
+  learned-absolute-positions: [seq-embeddings-combine-token-positional, seq-embeddings-learned-positional-embedding]
   sinusoidal-positions-in-code: [research-sinusoidal-positional-encoding]
-  rotary-embeddings-in-code: [seq-embeddings-rope, research-rope-frequencies, research-rope-rotate, research-rope-relative-dot]
+  rotary-embeddings-in-code: [seq-embeddings-rope, research-rope-relative-dot, research-rope-frequencies, research-rope-rotate]
   weight-tying-between-input-and-output: [txf-lm-weight-tying, txf-modern-untied-embeddings]
   the-problem-attention-solves:
     [research-bahdanau-additive-scores, research-bahdanau-attention-weights, research-bahdanau-context-vector]
@@ -235,7 +234,7 @@ llms-from-scratch:
   stacking-blocks-into-a-gpt: [txf-block-stack-blocks, txf-lm-output-projection, txf-lm-full-forward-pass]
   counting-parameters-and-memory: [systems-perf-parameter-counting, lm-parameter-and-flop-counting, lm-training-memory-accounting]
   initialising-the-model: [dl-training-weight-initialization, research-he-init-std]
-  from-gpt-2-to-modern-models: [research-llama-rmsnorm, research-llama-swiglu, research-llama-hidden-dim, txf-modern-logit-scaling]
+  from-gpt-2-to-modern-models: [research-llama-hidden-dim, txf-modern-logit-scaling, research-llama-swiglu, research-llama-rmsnorm]
   the-key-value-cache: [inf-kv-autoregressive-cache, problem-194-kv-cache-append, inf-kv-memory-footprint]
   multi-query-and-grouped-query-attention:
     [seq-attention-grouped-query-attention, research-gqa-expand-kv, research-gqa-group-index, research-mqa-attention,
@@ -243,7 +242,7 @@ llms-from-scratch:
   multi-head-latent-attention: [inf-attn-multi-head-latent]
   sliding-window-and-sparse-attention: [txf-modern-sliding-window-attention, txf-modern-attention-sinks]
   mixture-of-experts-the-idea: [txf-llmeng-mixture-of-experts]
-  routing-and-load-balancing: [research-switch-routing, research-switch-load-balancing, research-switch-capacity]
+  routing-and-load-balancing: [research-switch-load-balancing, research-switch-capacity, research-switch-routing]
   recurrent-models-revisited:
     [seq-rnn-cell-forward, seq-rnn-lstm-cell-forward, seq-rnn-gru-cell-forward, seq-rnn-bptt-vanishing-exploding]
   state-space-models-and-mamba:
@@ -296,7 +295,7 @@ llms-from-scratch:
   group-relative-policy-optimisation: [lm-group-relative-advantages, rl-alignment-grpo-group-relative-advantage]
   distilling-reasoning: [research-distill-soft-target-ce, rl-alignment-kl-divergence-distillation-rlhf-penalty]
   search-at-inference-trees-and-verifiers: [research-tot-select-top-b]
-  perplexity-and-likelihood-evaluation: [lm-multiple-choice-scoring, research-gpt3-continuation-logprob, problem-189-perplexity-from-nll]
+  perplexity-and-likelihood-evaluation: [problem-189-perplexity-from-nll, research-gpt3-continuation-logprob, lm-multiple-choice-scoring]
   benchmarks-and-their-pitfalls: [lm-exact-match-normalization, lm-pass-at-k, lm-bleu-score, lm-rouge-scores]
   models-as-judges-and-human-evaluation: [agentic-guardrails-llm-judge-harness]
   calibration: [lm-calibration-error]
@@ -331,12 +330,12 @@ mathematics-for-llms:
   least-squares-and-projections: [regularized-linear-models-normal-equation, math-qr-decomposition]
   low-rank-structure-in-llms: [research-lora-delta]
   sinusoidal-position-encodings: [research-sinusoidal-positional-encoding]
-  rotary-position-embedding: [research-rope-rotate, research-rope-frequencies, research-rope-relative-dot]
+  rotary-position-embedding: [research-rope-relative-dot, research-rope-frequencies, research-rope-rotate]
   extending-context-interpolation-and-ntk-scaling: [txf-modern-rope-scaling]
   alibi-and-other-position-biases: [txf-modern-alibi]
   derivatives-as-local-linear-maps: [dl-core-numerical-gradient-checking]
   gradients-of-scalar-functions: [math-partial-derivatives, problem-12-gradient-of-a-quadratic]
-  jacobians-and-the-chain-rule: [math-chain-rule, math-jacobian, problem-13-jacobian-by-finite-differences]
+  jacobians-and-the-chain-rule: [math-chain-rule, problem-13-jacobian-by-finite-differences, math-jacobian]
   gradient-of-a-linear-layer: [dl-training-linear-backward, dl-core-backward-matmul]
   gradient-of-softmax-and-cross-entropy: [dl-core-cross-entropy-loss]
   computational-graphs: [dl-core-graph-node, dl-core-topological-sort]
@@ -349,15 +348,15 @@ mathematics-for-llms:
   cross-entropy-and-perplexity: [math-cross-entropy, problem-189-perplexity-from-nll]
   kl-divergence: [math-kl-divergence]
   mutual-information: [math-mutual-information]
-  contrastive-losses-and-noise: [vision-vit-info-nce, research-simclr-nt-xent, research-ns-loss]
+  contrastive-losses-and-noise: [research-ns-loss, vision-vit-info-nce, research-simclr-nt-xent]
   low-precision-formats: [systems-perf-fp16-bf16-representable-range]
   mixed-precision-and-loss-scaling: [systems-perf-loss-scaling, dist-loss-scaling-underflow]
-  stable-softmax-and-logsumexp: [problem-155-stable-logsumexp, seq-attention-softmax-last-axis]
+  stable-softmax-and-logsumexp: [seq-attention-softmax-last-axis, problem-155-stable-logsumexp]
   online-softmax: [research-flash-online-softmax-merge]
   quantisation-as-rounding-to-a-grid: [inf-quant-int8-symmetric, systems-perf-quantize-float32-to-int8]
   outliers-and-block-scaling: [inf-quant-per-channel, inf-quant-fp8-blockwise]
   xavier-and-he-initialisation: [dl-training-weight-initialization, research-he-init-std]
-  gradients-through-depth: [dl-training-vanishing-exploding-gradients, seq-rnn-bptt-vanishing-exploding]
+  gradients-through-depth: [seq-rnn-bptt-vanishing-exploding, dl-training-vanishing-exploding-gradients]
   residual-connections-as-identity-paths: [research-residual-gradient, research-residual-stack]
   normalisation-and-signal-scale: [txf-block-layer-norm-forward, txf-block-rmsnorm]
   the-neural-tangent-kernel: [research-ntk-linear-kernel, research-ntk-arc-cosine, research-ntk-kernel-ridge]
@@ -368,12 +367,12 @@ mathematics-for-llms:
   adaptive-methods-adagrad-rmsprop-and-adam: [dl-training-adagrad, dl-training-adam-bias-correction, dl-training-adam-full-update]
   weight-decay-and-adamw: [dl-training-adamw-decoupled-weight-decay]
   learning-rate-schedules: [dl-training-lr-warmup-cosine-decay, dl-training-onecyclelr]
-  orthogonalised-updates-shampoo-and-muon: [dl-training-muon, research-shampoo-accumulate, research-shampoo-inverse-root]
+  orthogonalised-updates-shampoo-and-muon: [research-shampoo-inverse-root, research-shampoo-accumulate, dl-training-muon]
   double-descent-and-overparameterisation: [dl-training-overparameterization-double-descent, research-double-descent-min-norm]
   scaling-laws-for-loss: [research-scaling-power-law-loss, research-scaling-fit-exponent]
   compute-optimal-allocation: [research-chinchilla-optimal-tokens, txf-llmeng-chinchilla-scaling-laws, lm-isoflop-scaling-fit]
   returns-values-and-bellman-equations: [rl-compute-discounted-return, rl-expected-value-mdp, rl-alignment-value-iteration-mdp]
-  the-policy-gradient-theorem: [rl-policy-gradient, rl-alignment-policy-gradient-loss]
+  the-policy-gradient-theorem: [rl-alignment-policy-gradient-loss, rl-policy-gradient]
   advantage-estimation: [research-gae-td-residuals, research-gae-advantages, rl-alignment-generalized-advantage-estimation]
   trust-regions-and-clipping: [research-trpo-gaussian-kl, rl-alignment-ppo-clipped-surrogate-objective]
   kl-regularisation-to-a-reference-model: [lm-kl-penalized-rewards]
@@ -392,7 +391,7 @@ mathematics-for-llms:
 scaling-llms:
   counting-the-cost-of-training: [lm-parameter-and-flop-counting, systems-perf-flops-estimation]
   counting-the-cost-of-inference: [inf-cost-per-token-analysis]
-  memory-budgets-for-training: [lm-training-memory-accounting, systems-perf-memory-footprint-estimation]
+  memory-budgets-for-training: [systems-perf-memory-footprint-estimation, lm-training-memory-accounting]
   memory-budgets-for-inference: [inf-kv-memory-footprint]
   arithmetic-intensity-in-one-picture: [inf-arithmetic-intensity-bottleneck]
   the-roofline-for-a-real-chip: [systems-perf-roofline-model, inf-roofline-model-analysis]
@@ -414,11 +413,11 @@ scaling-llms:
   data-parallelism:
     [systems-distributed-data-parallelism-gradient-averaging, systems-distributed-dataparallel-vs-distributeddataparallel]
   overlapping-communication-with-backward: [dist-communication-overlap]
-  zero-stage-1-sharding-optimiser-states: [systems-distributed-zero-optimizer-state-sharding, research-zero-partition-bounds]
+  zero-stage-1-sharding-optimiser-states: [research-zero-partition-bounds, systems-distributed-zero-optimizer-state-sharding]
   zero-stage-2-and-3-sharding-gradients-and-weights:
     [research-zero-shard-size, research-zero-memory-per-gpu, dist-zero-memory-optimization]
-  fully-sharded-data-parallel-in-practice: [research-fsdp-shard-numel, research-fsdp-padded-numel, research-fsdp-memory-per-rank]
-  large-batches-and-their-limits: [lm-critical-batch-size, research-goyal-scaled-lr, research-goyal-warmup]
+  fully-sharded-data-parallel-in-practice: [research-fsdp-padded-numel, research-fsdp-shard-numel, research-fsdp-memory-per-rank]
+  large-batches-and-their-limits: [research-goyal-scaled-lr, research-goyal-warmup, lm-critical-batch-size]
   splitting-a-matrix-multiply: [research-megatron-column-shard, research-megatron-row-allreduce, research-megatron-tp-matmul]
   tensor-parallelism-for-the-feed-forward-network: [systems-distributed-tensor-parallel-matmul]
   ring-attention: [systems-distributed-ring-attention-online-softmax]
@@ -488,7 +487,7 @@ databases:
 
 building-ml-software:
   the-course-environment-uv-and-a-lock-file:
-    [python-find-unpinned-requirements, python-lockfile-staleness, python-lock-sync-plan, python-verify-artifact-hash]
+    [python-lockfile-staleness, python-lock-sync-plan, python-verify-artifact-hash, python-find-unpinned-requirements]
   everything-is-an-object-identity-type-and-value:
     [python-names-objects-names, python-names-identity, python-names-mutation, python-names-mutation-trace]
   names-scopes-and-binding: [python-functions-scope]
@@ -508,12 +507,12 @@ building-ml-software:
   vectorization-moving-loops-out-of-python:
     [numpy-elementwise-operations, numpy-vectorized-vs-loop-speed, numpy-boolean-comparisons, systems-perf-vectorize-naive-loop]
   columnar-data-pandas-arrow-and-polars:
-    [data-science-pandas-groupby-aggregate, data-science-pandas-merge-join, data-science-pandas-series-alignment]
+    [data-science-pandas-series-alignment, data-science-pandas-groupby-aggregate, data-science-pandas-merge-join]
   shapes-strides-and-the-offset-formula: [numpy-strides-contiguity, mlc-view-shape-strides]
   views-reshape-transpose-and-slicing-without-copying:
     [numpy-slicing-and-views, numpy-view-vs-copy-classification, numpy-reshaping, numpy-views-ownership]
   broadcasting: [dl-tensor-broadcasting-rules, numpy-broadcasting-rule, numpy-practical-broadcasting-patterns]
-  reductions-along-axes: [dl-tensor-reduction-ops, numpy-aggregation-axes]
+  reductions-along-axes: [numpy-aggregation-axes, dl-tensor-reduction-ops]
   matrix-multiplication-batched: [dl-tensor-matmul]
   indexing-with-arrays-gathers-masks-and-scatters: [numpy-fancy-indexing, numpy-conditional-selection]
   fast-kernels-in-c-elementwise-reductions-and-a-blocked-matmul: [mlc-loop-tiling-interchange, mlc-register-blocking-intensity]
@@ -543,11 +542,11 @@ building-ml-software:
   looking-at-data-before-fitting-anything: [math-summarizing-distribution, data-science-categorical-association]
   asking-questions-in-sql-joins-aggregates-and-windows:
     [db-sql-join, db-sql-group-by, db-sql-having, db-sql-row-number, db-sql-lag, db-sql-cte]
-  cleaning-missing-values-outliers-and-units: [math-missing-values, data-science-missingness-patterns, math-outlier-detection]
+  cleaning-missing-values-outliers-and-units: [data-science-missingness-patterns, math-outlier-detection, math-missing-values]
   splits-that-match-the-question: [data-science-data-splits, math-stratified-sampling]
-  leakage-when-the-test-set-knows-too-much: [math-data-leakage, evaluation-standard-scaler-no-leakage]
+  leakage-when-the-test-set-knows-too-much: [evaluation-standard-scaler-no-leakage, math-data-leakage]
   imbalanced-classes-and-costly-errors:
-    [data-science-class-imbalance, evaluation-threshold-optimization, evaluation-cost-sensitive-error, classification-weighted-bce]
+    [evaluation-threshold-optimization, evaluation-cost-sensitive-error, classification-weighted-bce, data-science-class-imbalance]
   features-and-pipelines-that-run-the-same-everywhere:
     [math-one-hot-encoding, math-feature-scaling, evaluation-transformer-pipeline, data-science-ordinal-target-encoding]
   baselines-first: [evaluation-majority-class-baseline, evaluation-mean-regressor-baseline]

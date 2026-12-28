@@ -29,8 +29,9 @@ for (const way of ["with the helper", "as a plain tab"])
     let knows = false;
     /** Where the page begins on the screen. Browsers have bars of their own, which move everything down. */
     let top = 0;
-    /** Which pages have begun, what was written into their field, and those that wait for a word. */
+    /** Which pages have begun, whose field has the keyboard, what was written into it, and those that wait for a word. */
     const begun: string[] = [];
+    const ready: string[] = [];
     const heard: Record<string, string> = {};
     let waiting: ServerResponse[] = [];
     const { x, type, click } = hands(() => on);
@@ -49,7 +50,8 @@ for (const way of ["with the helper", "as a plain tab"])
         if (what === "begun") {
           begun.push("/" + at.join("/"));
           knows ||= said === "true";
-        } else if (what === "heard") heard["/" + at.join("/")] = said;
+        } else if (what === "ready") ready.push("/" + at.join("/"));
+        else if (what === "heard") heard["/" + at.join("/")] = said;
         else if (what === "top") top = Number(said);
         else if (!what || what === "next" || what === "search")
           return void r.end(`<!doctype html><title>Page</title>
@@ -58,6 +60,11 @@ for (const way of ["with the helper", "as a plain tab"])
             <script>
               const tell = (what, x) => fetch("/" + what + location.pathname + "?" + encodeURIComponent(x));
               i.oninput = () => tell("heard", i.value);
+              const look = setInterval(() => {
+                if (!document.hasFocus() || document.activeElement !== i) return;
+                clearInterval(look);
+                tell("ready", "");
+              }, 20);
               if (location.pathname === "/next") setTimeout(() => i.focus(), 300);
               tell("begun", document.featurePolicy.features().includes("focus-without-user-activation"));
               const listen = () => fetch("/word").then((r) => r.text()).then((to) => {
@@ -169,13 +176,14 @@ for (const way of ["with the helper", "as a plain tab"])
         click(words);
         assert.ok(await until(() => top));
         for (const path of ["/next", "/search"]) {
-          begun.length = 0;
+          begun.length = ready.length = 0;
           click([300, top - 18]);
           await wait(300);
           type(`http://town.test:${(s.address() as AddressInfo).port}${path}`);
           x("key", "Return");
           assert.ok(await until(() => begun.includes(path)));
-          await wait(700);
+          assert.ok(await until(() => ready.includes(path)), "the field of " + path);
+          await wait(100);
           type("typed");
           assert.ok(await until(() => heard[path] === "typed"), JSON.stringify(heard));
         }
