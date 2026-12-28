@@ -28,12 +28,14 @@ The two phone plans: $y = 10 + 2x$ is $-2x + y = 10$, and the other one is $-5x 
 ```python
 x, y = meet((-2, 1, 10), (-5, 1, 4))
 print(x, y)
-print(count_solutions((1, 2, 3), (2, 4, 6)), count_solutions((1, 2, 3), (2, 4, 7)))
+print(count_solutions((1, 2, 3), (2, 4, 6)))
+print(count_solutions((1, 2, 3), (2, 4, 7)))
 ```
 
 ```text output
 2 14
-inf 0
+inf
+0
 ```
 
 ### Rules
