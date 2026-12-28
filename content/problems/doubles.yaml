@@ -338,3 +338,13 @@ sheet-longest-common-subsequence: [dsa-lcs]
 sheet-zero-one-knapsack: [dsa-knapsack]
 sheet-dijkstra-shortest-paths: [dsa-graph-shortest-path]
 data-storage-hash-tables: [dsa-hashtable]
+
+# networks
+research-highway-layer: [research-highway-gate, research-highway-combine]
+research-weight-norm: [research-weight-norm-row-norms, research-weight-norm-linear]
+research-maxout-forward: [research-maxout-argmax, research-maxout-relu]
+research-lars-update: [research-lars-trust-ratio, research-lars-layer-norms]
+research-lamb-update: [research-lamb-trust-ratio, research-lamb-adam-direction]
+research-lookahead-trajectory: [research-lookahead-slow-sync, research-lookahead-sync-steps]
+research-adafactor-factored-moment: [research-adafactor-factored-memory, research-adafactor-relative-step]
+research-sophia-clipped-step: [research-sophia-hutchinson, research-sophia-clip-fraction]
