@@ -60,9 +60,9 @@ export const editions: { day: string; line: string; note?: string; things: Thing
         try: { label: "Try one", run: () => openDoc("trentorch/sheet-trapping-rain-water") },
       },
       {
-        title: "Six hundred problems, written anew",
-        text: "One idea each, a page that fits on a screen, an example that really runs, and tests that catch the mistakes people make. Python, NumPy, data and SQL, statistics and experiments, classical models, deep learning, language models, GPUs and serving: nearly all that your courses lead to. Formulas are never cut off any more.",
-        try: { label: "Versions that get along", run: () => openDoc("trentorch/python-find-unpinned-requirements") },
+        title: "Seven hundred problems, written anew",
+        text: "One idea each, a page that fits on a screen, an example that really runs, and tests that catch the mistakes people make. Python, NumPy, data and SQL, statistics and experiments, classical models, deep learning, language models, GPUs and serving: outside of the algorithms, every problem beside a lesson is a new one. Formulas are never cut off any more.",
+        try: { label: "A ranking out of duels", run: () => openDoc("trentorch/rl-alignment-reward-modeling-bradley-terry") },
       },
       {
         title: "Nothing jumps while you write",
