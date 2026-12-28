@@ -10,11 +10,10 @@ difficulty: Beginner
 Many lines can separate two classes. Most of them pass close to some example, and the next example of that kind falls on the wrong side. A support vector machine looks for the line with the widest empty street around it.
 
 ```text
-      -   -        ╱    ╱    ╱      +
-         -        ╱    ╱    ╱    +
-     -     (-)   ╱    ╱   (+)       +
-             margin 0 is the middle,
-             ±1 are the edges of the street
+   -     -          /     /     /        +
+      -           (-)    /     /     +
+   -     -        /     /    (+)         +
+                 -1     0     1      the score w · x + b
 ```
 
 The classes are written as $y_i = -1$ and $+1$. The number that everything depends on is the margin of an example:
