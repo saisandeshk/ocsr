@@ -19,7 +19,8 @@
   let at = $state(0);
   let doc = $state.raw<Doc>();
   const narrow = $derived(width > 0 && width < 640);
-  const side = $derived(!narrow && prefs.diffSide !== false);
+  // In half a window each side would show some forty letters of a line. One below the other, all of them can be read.
+  const side = $derived(!narrow && (prefs.diffSide ?? width >= 1200));
   const look_ = () => ({
     fontFamily: '"JetBrains Mono Variable", "JetBrains Mono", monospace',
     fontSize: prefs.fontSize,

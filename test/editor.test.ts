@@ -133,6 +133,8 @@ test("in the file of an exercise one writes where it is empty, and not at the to
   assert.equal(blank("def row(n):\n    raise NotImplementedError\n")!.line, 2);
   assert.equal(over("struct bytes {\n    int todo;\n};\n"), "int todo;");
   assert.deepEqual(over("-- TODO: Return every row.\n\n"), [2, 1]);
+  assert.deepEqual(over("-- Columns: room, guest\n"), [2, 1], "and not in the remark");
+  assert.deepEqual(over("-- Columns: room, guest"), [1, 24]);
   assert.deepEqual(over('def f(x):\n    """Says x."""\n'), [2, 18]);
   // In C the lines that keep the compiler quiet go with it. What the function returns until then stays.
   const c = (body: string) => over(`int *top(int *a, int n)\n{\n${body}    return NULL;\n}\n`);

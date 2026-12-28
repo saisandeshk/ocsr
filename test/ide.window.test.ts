@@ -227,6 +227,39 @@ test("two files are compared, each under its own name; what is typed on the righ
   await keyboard.press("Control+Home");
   await keyboard.type("zero = 0\n");
   await until("the file", async () => (await text(id, "a/sum.py")) === "zero = 0\none = 1\ntwo = 2\n");
+  // Beside a page there is too little room for two halves, unless one wants them.
+  const halves = page.locator(".monaco-diff-editor.side-by-side");
+  await shown(page, halves);
+  await keyboard.press("Alt+2");
+  await halves.waitFor({ state: "detached" });
+  await page.getByRole("button", { name: "Side by side" }).click();
+  await shown(page, halves);
+  await page.getByRole("button", { name: "One column" }).click();
+  await halves.waitFor({ state: "detached" });
+});
+
+test("Check is pressed before the desk knows what there is to check with, and is not lost", async () => {
+  const { page } = a;
+  // The answer to that takes its time, as over a slow line: here until the key was pressed.
+  const asked = /\/api\/check\/[^/]+\?path=/;
+  let answer = () => {};
+  const pressed = new Promise<void>((r) => (answer = r));
+  await page.route(asked, (r) => pressed.then(() => r.continue()));
+  const files = {
+    "half.py": "def half(x):\n    return x // 2\n",
+    "test_half.py": "from half import half\n\ndef test_half_of_four_is_two():\n    assert half(4) == 2\n",
+  };
+  await space("Early", files);
+  await page.keyboard.press("Control+P");
+  await shown(page, page.locator("dialog[open] [role=option]", { hasText: "half.py" }).first());
+  await page.keyboard.type("half.py");
+  await page.keyboard.press("Enter");
+  await page.locator(".monaco-editor .view-line", { hasText: "def half" }).click();
+  await page.keyboard.press("Alt+T");
+  await shown(page, page.locator(".tests [role=status]", { hasText: "Checking" }));
+  answer();
+  await shown(page, page.locator(".tests .test", { hasText: "Half of four is two" }));
+  await page.unroute(asked);
 });
 
 test("in C a loop is suggested once, and names of C++ from the file beside it are not", async (t) => {

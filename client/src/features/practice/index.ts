@@ -33,7 +33,14 @@ command(
     keys: "Alt+T",
     icon: CircleCheck,
     when: () => !!desk.ws && !!checker.path,
-    run: () => (checker.has ? checker.check() : ide.show("tests")),
+    run: async () => {
+      const { path } = checker;
+      if (!checker.has) {
+        ide.show("tests");
+        await checker.find(path);
+      }
+      if (checker.has && checker.path === path) await checker.check();
+    },
   },
   {
     id: "check.watch",

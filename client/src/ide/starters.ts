@@ -41,7 +41,9 @@ export function blank(text: string): { line: number; column: number; endLine?: n
   }
   const last = lines.length - 1;
   if (!/^\s*(?:#|--)|"""$/.test(lines[last])) return null;
-  const free = /^[^\n]*\n[ \t]*\n/.test(text.slice(text.trimEnd().length));
+  // Below a remark at the margin one goes on in the next line. In a function that line has to be set in first: Enter does it.
+  const below = text.slice(text.trimEnd().length);
+  const free = /^[^\n]*\n[ \t]*\n/.test(below) || (/^(?:#|--)/.test(lines[last]) && below.includes("\n"));
   return free ? { line: last + 2, column: 1 } : { line: last + 1, column: end(last) };
 }
 /** Longer beginnings, each a program that runs as it is. `for` says which languages they help. */

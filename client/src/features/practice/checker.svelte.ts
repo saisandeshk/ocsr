@@ -67,11 +67,26 @@ class Checker {
   keep(list: OwnCase[], path = this.path) {
     if (desk.ws && path) desk.set({ ide: { ...desk.ws.ide, cases: { ...desk.ws.ide.cases, [path]: list } } });
   }
-  async look(path: string) {
-    if (!desk.ws || path in this.known) return;
+  private asking = new Map<string, Promise<void>>();
+  /** Asks what there is to check a file with, once. Whoever waits for it waits for the answer that is on its way. */
+  look(path: string) {
+    if (desk.ws && !(path in this.known)) {
+      const p: Promise<void> = this.ask(path, desk.ws.id).finally(() => {
+        if (this.asking.get(path) === p) this.asking.delete(path);
+      });
+      this.asking.set(path, p);
+    }
+    return this.asking.get(path);
+  }
+  /** For whoever asks for a check while that is still on its way, as right after a problem was started. */
+  async find(path: string) {
+    this.busy = true;
+    await this.look(path);
+    this.busy = false;
+  }
+  private async ask(path: string, ws: string) {
     this.known[path] = undefined;
     try {
-      const ws = desk.ws.id;
       const c = await api.get<Checkable>(`/check/${ws}?path=${encodeURIComponent(path)}`);
       if (desk.ws?.id !== ws) return;
       this.known[path] = c;
