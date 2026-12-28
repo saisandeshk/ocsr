@@ -92,6 +92,11 @@ const lib = new Library(scratch("ocsr-problems"), {
 });
 const own = new Folder(root, ["content/problems"], true);
 
+// Every test below is left out where TrenTorch is not there. If it is there and cannot be read, a file of ours is to blame.
+test("what is said of TrenTorch's problems can be read", () => {
+  if (lib.trees.trentorch) assert.ok(lib.index.trentorch, "one of the files in content/problems cannot be read");
+});
+
 test("what was added to a problem of TrenTorch's stands on its page: questions for later, with answers", async (t) => {
   const { trentorch } = lib.index;
   const tree = lib.trees.trentorch;

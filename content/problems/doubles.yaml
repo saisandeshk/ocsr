@@ -29,7 +29,7 @@ problem-22-entropy-of-a-distribution: [entropy-of-clicks-company-203]
 
 # Preparing data
 math-missing-values:
-  [problem-23-mean-imputation, problem-24-median-imputation, missing-value-mean-imputation-company-204]
+  [problem-23-mean-imputation, problem-24-median-imputation, missing-value-mean-imputation-company-204, data-science-pandas-missing-values]
 math-one-hot-encoding: [problem-25-one-hot-encode-categories]
 math-feature-scaling:
   [
@@ -415,10 +415,10 @@ agentic-success-rate-confidence-interval: [problem-200-benchmark-accuracy]
 txf-lm-training-loop: [txf-llmeng-capstone-tiny-llm]
 
 # tables and plots
-math-missing-values: [data-science-pandas-missing-values]
 data-science-kernel-density: [data-science-seaborn-distribution-plots]
 data-science-matplotlib-bar-charts: [data-science-seaborn-categorical-plots]
 data-science-matplotlib-figure-axes-lines: [data-science-plotly-figure-traces-layout, data-science-plotly-express-basics]
 data-science-matplotlib-assemble-dashboard:
   [data-science-seaborn-facet-grids, data-science-plotly-subplots-facets, data-science-plotly-animation-frames]
 data-science-seaborn-heatmaps-correlation: [data-science-plotly-heatmaps-colorscales]
+compiler-sparse-kernels: [dsa-sparse-vector]
