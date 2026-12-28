@@ -39,12 +39,12 @@ stages:
         do: >-
           The slopes for all weights of a line, in a few lines of NumPy. Write the shape of every result beside it: the
           slopes of the weights must have the shape of the weights. N counts all numbers in the table, and not only its rows.
-      - ref: trentorch/linear-regression-training-loop
+      - ref: trentorch/linear-regression-gd-step
         topic: ml-fundamentals
         do: >-
-          Now let it run. The file does not load the two functions that it speaks of: copy your `mse_gradient` into it, and
-          write the step yourself, weight minus `lr` times slope. First the flat list of targets has to become a column.
-          What would happen if it did not?
+          The step itself is one line. First find the largest learning rate in the example that still goes down. Then let it
+          run: copy your `mse_gradient` into the file, make a column of ten points and their answers on a line, and take 500
+          steps from zero. Does it find your line?
   - title: Let it find its own slopes
     text: >-
       Nobody works out the slopes of a large network by hand. Let every number remember what it was made of, and one walk
@@ -77,8 +77,9 @@ stages:
       - ref: trentorch/dl-core-minimal-autograd-engine
         topic: deep-learning-fundamentals
         do: >-
-          Four lines join the parts. When it passes, go back to the first page of this route: `w = Value(0.5)`, then
-          `e = w * 3 + -2`, then `backward(e * e)`. Which number must `w.grad` be? You worked it out with a pencil.
+          A few lines join the parts. What must a second call keep, and what must it clear? When it passes, go back to the
+          first page of this route: `w = Value(0.5)`, then `e = w * 3 + -2`, then `backward(e * e)`. Which number must
+          `w.grad` be? You worked it out with a pencil.
   - title: Put a bend in it
     text: >-
       A line fits only what is straight. Two layers with a bend between them can take almost any shape, and their slopes are
@@ -96,13 +97,15 @@ stages:
       - ref: trentorch/problem-118-two-layer-mlp-forward
         topic: deep-learning-fundamentals
         do: >-
-          The page wrote W times x for one example. Here every row of X is an example, and so it is X times W. Give back
-          `z1` and `h` as well. Say why the way back will need them.
-      - ref: trentorch/problem-114-cross-entropy-from-logits
+          The page wrote W times x for one example. Here every row of X is an example, so one of the two has to be turned.
+          Then build a network by hand that goes through any points. Where does each hidden number begin, and by how much does
+          it change the slope?
+      - ref: trentorch/dl-core-cross-entropy-loss
         topic: deep-learning-fundamentals
         do: >-
           The error when there are more than two answers. A computer cannot hold e to the power of 1000. Take the largest
-          score away from all of them, and add it again after the logarithm. Show on paper that nothing has changed.
+          score away from all of them first, and show on paper that the loss stays the same. The way back you know: what it
+          said, minus what is true.
       - url: https://www.youtube.com/watch?v=Ilg3gGewQ5U
         title: Backpropagation, intuitively
         by: 3Blue1Brown
@@ -113,9 +116,9 @@ stages:
       - ref: trentorch/problem-119-two-layer-mlp-backward
         topic: deep-learning-fundamentals
         do: >-
-          Five slopes, from the end to the beginning, and each line uses the one before. Write down the shapes first. Where
-          the bend was flat on the way there, nothing goes back. If you are stuck, step 8 of the first page of this stage
-          has the rules.
+          The way back, from the end to the beginning, and each line uses the one before. Write down the shapes first: four
+          arrays, four slopes. Where the bend was flat on the way there, nothing goes back. If you are stuck, step 8 of the
+          first page of this stage has the rules.
   - title: Hand it to PyTorch
     text: >-
       You have built the slopes, the network and the step. PyTorch has all three ready, and you know now what each of its
@@ -126,8 +129,8 @@ stages:
         topic: deep-learning-fundamentals
         do: >-
           Your first loop looked at all points before each step. This one takes a step after every handful, as all networks
-          are trained. The two functions for the layer are given. At the end of the page stands the same loop in PyTorch:
-          match its lines with yours.
+          are trained. The two functions for the layer are given. When it passes, open its solution: the same loop in PyTorch
+          is described there. Which line has no partner in yours?
       - url: https://docs.pytorch.org/tutorials/beginner/nn_tutorial.html
         title: What is torch.nn really?
         by: PyTorch
@@ -145,8 +148,9 @@ stages:
       - ref: trentorch/dl-training-train-eval-mode
         topic: dl-engineering
         do: >-
-          Dropout leaves out some numbers at random while a network learns, and none while it is tested. So a network needs
-          a switch, and everything inside it must hear of it. The class `Module` is given. It keeps its parts in `_modules`.
+          Dropout leaves out some numbers at random while a network learns, and none while it is tested. So a network needs a
+          switch, and everything inside it must hear of it. And back again: one part was frozen on purpose. How does it stay
+          frozen? `Module` is given.
       - ref: desk/digits/read
         topic: deep-learning-fundamentals
         do: >-
@@ -170,8 +174,9 @@ stages:
       - ref: trentorch/txf-llmeng-reading-loss-curves
         topic: dl-engineering
         do: >-
-          What your eye did on the last page, as code. A spike is measured against the few steps before it, and not against
-          the beginning. Draw a loss that falls fast, with a spike near its end, and you see why.
+          What your eye did on the last page, as code: one word for a run that is over. Keep ln C in mind, the loss of
+          somebody who guesses. What is it for ten digits? Before you run the example, draw its four curves, and say the word
+          for each.
       - ref: trentorch/dl-training-gradient-clipping
         topic: deep-learning-fundamentals
         do: >-

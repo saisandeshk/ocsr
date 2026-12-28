@@ -30,8 +30,9 @@ stages:
       - ref: trentorch/inf-arithmetic-intensity-bottleneck
         topic: ml-performance-modeling
         do: >-
-          What you did with a pencil, as three functions. When they pass, ask yours how many rows a batch needs with a
-          weight of 4096 by 4096 until a chip with a ridge of 156 has enough to compute.
+          What you did with a pencil, as functions, and then a decision: two faster chips are for sale. When they pass, add
+          more and more products with a single row to a network of large ones. From how many on is the other chip the better
+          one? Say it before you try.
       - ref: mathematics-for-llms/the-roofline-model
         from: the-question-that-starts-it-all
         until: picture-it
@@ -42,13 +43,13 @@ stages:
       - ref: trentorch/inf-roofline-model-analysis
         topic: ml-performance-modeling
         do: >-
-          Give it the layers, and it says what holds each one up and how long it takes at least. Compare the two times and
-          not the ratios: then a layer that moves nothing at all is no special case.
+          The picture as three functions. The last one says of every layer what holds it up, and how long it takes at least.
+          Compare the two times there and not the ratios: then a layer that moves nothing at all is no special case.
   - title: Keep the data near
     text: >-
       The same additions in another order can take many times as long. A processor fetches memory in pieces of 64 bytes and
       keeps the last ones. Whoever uses a piece well, and soon again, does not wait.
-    gives: A walk over a matrix, tile by tile, in whichever order you ask for
+    gives: A program that counts how often a matrix product waits for its memory, with tiles and without
     steps:
       - ref: computer-systems/locality
         from: the-question-that-starts-it-all
@@ -67,7 +68,7 @@ stages:
       - ref: trentorch/mlc-loop-tiling-interchange
         topic: performance-engineering
         do: >-
-          The four loops by themselves, without any arithmetic: two that go from tile to tile, and two inside a tile. Get the
+          Now count it: all steps of a product, in any order of the loops and tile by tile, and a cache that forgets. Get the
           short tiles at the edges right here. In your own kernel they come back, and there a mistake writes into memory.
   - title: Keep a core busy
     text: >-
@@ -137,8 +138,9 @@ stages:
       - ref: trentorch/inf-quant-int4-groupwise
         topic: model-compression
         do: >-
-          A scale for each group in a row. Turn the matrix into groups with one reshape, and no loop is needed. Watch for a
-          group that is all zeros. Then compare the error for groups of 128, of 32, and of a whole row.
+          A scale for each group in a row, and two weights in one byte. Turn the matrix into groups with one reshape, and no
+          loop is needed. Watch for a group that is all zeros. When it passes, compare the error for groups of 128, of 32, and
+          of a whole row.
   - title: Think like a GPU
     text: >-
       A GPU has a hundred processors, and each works on thousands of threads. You write what one thread does, or one block
@@ -195,8 +197,9 @@ stages:
       - ref: trentorch/research-flash-online-softmax-merge
         topic: kernel-dsls
         do: >-
-          Two pieces of a row, and each has its largest score and its sum. Make one out of them. It takes only a few lines, and
-          they are the heart of the kernel. Try it with an empty piece as well: minus infinity, and 0.
+          Two pieces of a row, and each has its largest score, its sum, and what it has gathered. Make one out of them. It
+          takes only a few lines, and they are the heart of the kernel. Try it with an empty piece as well: minus infinity, 0,
+          and zeros.
       - ref: scaling-llms/flashattention-the-forward-pass
         from: the-question-that-starts-it-all
         until: step-7-the-tile-intensity-rule
@@ -220,7 +223,7 @@ stages:
     text: >-
       When one GPU is not enough, a single matrix product is cut into pieces for many. Then the numbers travel between
       machines, and the old question comes back: is it the arithmetic that waits, or the moving?
-    gives: One layer cut into pieces for any number of machines, in both ways, with the same answer as the whole
+    gives: Two layers cut into pieces for any number of machines, with the same answer as the whole
     steps:
       - ref: scaling-llms/collective-operations
         from: the-question-that-starts-it-all
@@ -232,8 +235,9 @@ stages:
       - ref: trentorch/systems-distributed-collective-communication-primitives
         topic: parallel-programming
         do: >-
-          The three patterns that you will need, for machines that are arrays in a list. Everybody has to get a copy of
-          their own. Change the result of one, and look whether another has changed with it.
+          Six patterns, for machines that are arrays in a list. Everybody has to get a copy of their own: change the result of
+          one, and look whether another has changed with it. Which two of the six, one after the other, do the same as a
+          third?
       - ref: scaling-llms/splitting-a-matrix-multiply
         from: the-question-that-starts-it-all
         until: step-7-the-anchor-our-up-projection-on-one-node
@@ -241,6 +245,11 @@ stages:
         do: >-
           Cut the weight by its columns, and each machine has a finished part of the answer. Cut it by its rows, and each has
           a sum that is not complete. Which pattern puts each of them together again?
+      - ref: trentorch/research-megatron-column-shard
+        topic: model-parallelism
+        do: >-
+          The first of the two cuts, for any number of machines. On the way there nobody has to ask anybody. On the way back
+          they do: say why before you write it, and which of your six patterns it is.
       - ref: scaling-llms/tensor-parallelism-for-the-feed-forward-network
         from: the-question-that-starts-it-all
         until: step-5-the-backward-pass-mirrors-the-forward-pass
@@ -248,9 +257,10 @@ stages:
         do: >-
           One cut after the other, and three products need to talk only once. Before you read on: why may the first two not be
           cut by rows? Try it with two numbers and a ReLU.
-      - ref: trentorch/systems-distributed-tensor-parallel-matmul
+      - ref: trentorch/research-megatron-row-allreduce
         topic: model-parallelism
         do: >-
-          Both cuts, for any number of machines. Mind that the weight lies as in PyTorch, one row for each output. So a cut
-          that went between columns on the page goes between rows here. And how often is the bias added?
+          The second cut behind the first, and the machines talk only once. What each of them has before that is no part of
+          the answer. What is it? Compare with the network in one piece, for 1, 2 and 4 machines, and count how many numbers
+          went over the wire.
 then: [machine, language-model]

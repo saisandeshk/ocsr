@@ -1251,7 +1251,7 @@ topics:
       databases: [partitioning-sharding]
     projects: [sharding]
     problems:
-      - data-science/dsa/advanced: [dsa-kv-store]
+      - data-science/dsa/advanced: [dsa-consistent-hashing, dsa-kv-store]
     tests:
       - distributed-systems/partitioning-transactions-workflows: [range-hash-partitioning, consistent-rendezvous-hashing, partition-maps-routing, shard-movement-ownership-epochs, hot-keys-scatter-gather, secondary-indexes-cross-shard-queries, skew-movement-abort-recovery-measurement]
       - systems/distributed-state-streams: [partitioning-rebalancing]
@@ -1282,7 +1282,7 @@ topics:
       system-design: [0, 2, 6, 7, 8, 16, 17, 19, 20, 21, 23]
       databases: [16]
     problems:
-      - data-science/dsa/advanced: [dsa-rate-limiter, dsa-kv-store]
+      - data-science/dsa/advanced: [dsa-rate-limiter, dsa-consistent-hashing, dsa-kv-store]
       - agentic-systems/safety-and-evaluation/guardrails: [agentic-circuit-breaker, agentic-token-bucket-rate-limit]
       - agentic-systems/orchestration/planning-and-workflows: [agentic-retry-with-backoff]
     tests:
