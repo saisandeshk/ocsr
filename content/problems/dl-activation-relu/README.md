@@ -78,7 +78,7 @@ PyTorch keeps the output for the backward pass and not the input. `y > 0` and `x
 <details>
 <summary>An input of a ReLU is -2, and the gradient for its output is 5. What is the gradient for the input?</summary>
 
-0. The unit was closed in the forward pass, so nothing passes on the way back, however large it is.
+It is 0. The unit was closed in the forward pass, so nothing passes on the way back, however large it is.
 
 </details>
 

@@ -94,6 +94,6 @@ It needs no exponential, only a multiplication, an addition and two comparisons.
 <details>
 <summary>What gradient does a hard sigmoid give for an input beyond its width?</summary>
 
-0. The line is flat there, while the sigmoid still has a small slope. A unit that has gone that far does not come back by itself.
+It is 0. The line is flat there, while the sigmoid still has a small slope. A unit that has gone that far does not come back by itself.
 
 </details>

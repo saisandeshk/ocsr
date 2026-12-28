@@ -59,6 +59,16 @@ test("the tests have names that say what they try", () => {
   none(faults);
 });
 
+test("an answer that begins with a number keeps it", () => {
+  // Markdown makes a list of "0. The line is flat there", and the answer is gone.
+  const lost = /<\/summary>\s*\n(\d+[.)] .*)/g;
+  none(
+    all.flatMap((n) =>
+      ["README.md", "afterwards.md"].flatMap((f) => [...read(n, f).matchAll(lost)].map((m) => `${n}/${f}: ${m[1]}`)),
+    ),
+  );
+});
+
 const nowhere = { path: join(scratch("ocsr-problems"), "nowhere") };
 const lib = new Library(scratch("ocsr-problems"), {
   ...{ courses: nowhere, roadmap: nowhere, oser: nowhere, atlas: nowhere },
