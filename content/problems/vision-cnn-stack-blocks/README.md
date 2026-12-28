@@ -97,7 +97,7 @@ This is the reason why networks from VGG on use small patterns only. Two layers 
 <details>
 <summary>How many pixels side by side does a number see behind two convolutions of size 3, without pooling?</summary>
 
-5. Each convolution adds $k - 1 = 2$ to the 1 that you start with.
+It sees 5 of them. Each convolution adds $k - 1 = 2$ to the 1 that you start with.
 
 </details>
 

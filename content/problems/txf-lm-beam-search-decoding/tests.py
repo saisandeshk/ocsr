@@ -63,13 +63,21 @@ def test_a_width_without_losses_finds_the_best_text():
 
 
 def test_a_narrow_search_against_plain_lists():
-    for seed in range(6):
+    # In the models 48, 78 and 79, beams that do not compete end at a worse text.
+    for seed in (0, 1, 2, 48, 78, 79):
         model = _model(seed, V=7)
         beams = [([1, 4], 0.0)]
         for _ in range(4):
             longer = [([*text, v], _score([*text, v], model) - _score([1, 4], model)) for text, _ in beams for v in range(7)]
             beams = sorted(longer, key=lambda b: -b[1])[:3]
         assert beam_search_decode(np.array([[1, 4]]), *model, 4, 3)[0].tolist() == beams[0][0]
+
+
+def test_all_beams_go_through_the_model_together(monkeypatch):
+    calls = []
+    monkeypatch.setattr(_module, "full_lm_forward", lambda *a, **k: calls.append(1) or forward(*a, **k), raising=False)
+    beam_search_decode(np.array([[1, 4]]), *_model(0, V=7), 5, 4)
+    assert len(calls) <= 5
 
 
 def test_huge_scores_stay_finite():

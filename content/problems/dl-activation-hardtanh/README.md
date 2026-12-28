@@ -78,7 +78,7 @@ What happens exactly at a limit is a convention. PyTorch's `hardtanh` takes 0 th
 <details>
 <summary>What gradient does a value get that was clipped?</summary>
 
-0. The output does not change when the input moves a little, so nothing pulls the value back into the range.
+It is 0. The output does not change when the input moves a little, so nothing pulls the value back into the range.
 
 </details>
 

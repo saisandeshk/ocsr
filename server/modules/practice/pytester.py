@@ -84,15 +84,18 @@ class Watch:
     # What the solution was asked, and what it said. The tests see the module itself through this, with its variables as they are
     # now, and may replace things in it; the solution's own calls to itself are not watched.
     def watched(self, module):
+        own = types.ModuleType.__dict__["__dict__"].__get__
         class View(types.ModuleType):
             def __getattr__(v, k): return getattr(module, k)
-            def __setattr__(v, k, x): setattr(module, k, x); v.__dict__.pop(k, None)
-            def __delattr__(v, k): v.__dict__.pop(k, None); hasattr(module, k) and delattr(module, k)
+            def __setattr__(v, k, x): setattr(module, k, x); own(v).pop(k, None)
+            def __delattr__(v, k): own(v).pop(k, None); hasattr(module, k) and delattr(module, k)
             def __dir__(v): return dir(module)
+            # monkeypatch looks here for what it puts back after the test, and deletes what it does not find.
+            __dict__ = property(lambda v: {**vars(module), **own(v)})
         view = View(module.__name__)
         for k, f in list(vars(module).items()):
-            if isinstance(f, types.FunctionType) and f.__module__ == module.__name__ and not k.startswith("_") and not inspect.isgeneratorfunction(f) and not inspect.iscoroutinefunction(f): view.__dict__[k] = self.wrap(f)
-            elif k.startswith("__"): view.__dict__[k] = f
+            if isinstance(f, types.FunctionType) and f.__module__ == module.__name__ and not k.startswith("_") and not inspect.isgeneratorfunction(f) and not inspect.iscoroutinefunction(f): own(view)[k] = self.wrap(f)
+            elif k.startswith("__"): own(view)[k] = f
         return view
 
     def wrap(self, f):
