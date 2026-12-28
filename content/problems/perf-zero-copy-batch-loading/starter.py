@@ -1,0 +1,13 @@
+from pathlib import Path
+
+import numpy as np
+
+
+def batch(path: str | Path, starts: np.ndarray, length: int) -> tuple[np.ndarray, np.ndarray]:
+    """Pieces of a file of uint16 tokens, and what comes one token later. starts: (B,). Both results: int64, (B, length)."""
+    ...
+
+
+def random_starts(path: str | Path, batch_size: int, length: int, rng: np.random.Generator) -> np.ndarray:
+    """Where pieces begin that lie in the file completely, with the token after them. (batch_size,)"""
+    ...

@@ -213,8 +213,8 @@ stages:
       - ref: trentorch/systems-distributed-benchmark-with-vs-without-cache
         topic: llm-inference-and-serving
         do: >-
-          What the waste adds up to. The new piece is counted in every step here, so each number is one higher than in the
-          lesson. When it passes, ask for a start of 10 pieces and 1,000 new ones. How many times less work is it?
+          What the waste adds up to, with a cache and without one. Say first how many times less work it is for a start of 10
+          pieces and 1,000 new ones. Then give it the window of your GPT as well: what is left of the saving, and why?
       - ref: trentorch/inf-kv-autoregressive-cache
         topic: llm-inference-and-serving
         do: >-
