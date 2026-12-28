@@ -132,6 +132,21 @@ test("a small array stands in the call as one would type it, and the rows of a l
   assert.match(lines[2], /^  a=\[\[ ?0\.,/);
   assert.equal(lines[3].indexOf("["), lines[2].indexOf("[") + 1);
 });
+test("what a test replaces in a solution is there again for the next one", async (t) => {
+  if (!here) return t.skip();
+  const loader = (await d.api("GET", "/doc/trentorch/linear-regression-mse-loss")).data.files.find(
+    (f: any) => f.path === "_load.py",
+  );
+  if (!loader) return t.skip();
+  await write({
+    "patched/_load.py": loader.text,
+    "patched/solution.py": "from math import floor\n\nRATE = 2\n\ndef down(x):\n    return floor(x) * RATE\n",
+    "patched/tests.py":
+      "from _load import load_solution\nsolution = load_solution(__file__)\n\ndef test_with_others(monkeypatch):\n    monkeypatch.setattr(solution, 'floor', lambda x: 5)\n    monkeypatch.setattr(solution, 'RATE', 10)\n    monkeypatch.setattr(solution, 'NEW', 1, raising=False)\n    assert solution.down(1.5) == 50\n\ndef test_as_it_was():\n    assert solution.down(1.5) == 2 and vars(solution)['RATE'] == 2 and not hasattr(solution, 'NEW')\n",
+  });
+  const r = await check("patched/solution.py");
+  assert.deepEqual([r.passed, r.total], [2, 2], JSON.stringify(r.results));
+});
 test("a mistake in your own code is shown in your own code, and an endless loop ends", async () => {
   await write({
     "mine/stack.py": "def push(s, x):\n    return s.append(y)\n",
