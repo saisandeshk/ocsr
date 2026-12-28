@@ -4,10 +4,9 @@
 # The one that stays: [those it stands for]. server/modules/content/problem.ts reads this; test/problems.test.ts holds it to its rules.
 
 # Numbers and matrices
-problem-1-compute-a-stable-l2-norm: [problem-2-normalize-a-vector]
+problem-1-compute-a-stable-l2-norm: [problem-2-normalize-a-vector, problem-6-frobenius-norm, numpy-vector-norms]
 linear-algebra-cosine-similarity: [problem-3-cosine-similarity, research-simclr-cosine, research-simclr-l2-normalize]
 math-transpose: [problem-5-matrix-transpose, numpy-transpose-in-linear-algebra]
-numpy-vector-norms: [problem-6-frobenius-norm]
 math-dot-product-norms: [problem-7-gram-matrix, numpy-np-dot, distance-normalized-features-company-202, pairwise-distance-matrix-company-225]
 math-hessian: [problem-14-hessian-diagonal]
 math-directional-derivatives: [problem-15-directional-derivative]
@@ -15,7 +14,12 @@ problem-10-low-rank-reconstruction: [manifold-truncated-svd]
 research-shampoo-inverse-root: [manifold-zca-whitening]
 math-householder-reflections: [math-householder-qr]
 math-definiteness-classification: [math-positive-semidefinite-matrices, math-negative-definite-matrices]
-math-gaussian-elimination: [regularized-linear-models-ridge-regression-gaussian-elimination]
+math-gaussian-elimination:
+  [
+    regularized-linear-models-ridge-regression-gaussian-elimination,
+    numpy-solving-linear-systems,
+    numpy-assemble-solve-a-linear-system,
+  ]
 math-correlation-matrix: [problem-30-correlation-matrix, weighted-covariance-company-226]
 
 # Probability and statistics
@@ -453,3 +457,9 @@ feature-selection-forward-selection: [data-science-feature-selection]
 # learning by reward
 research-a3c-n-step-return: [rl-advantage-actor-critic]
 research-alphazero-puct: [research-alphazero-visit-distribution, research-alphazero-dirichlet-mix]
+
+# the rest of NumPy
+numpy-silent-copies-from-non-contiguous-layouts: [numpy-assemble-memory-layout-audit]
+numpy-generators-seeding: [numpy-uniform-and-integer-arrays, numpy-assemble-reproducible-synthetic-dataset]
+numpy-sort-argsort: [numpy-assemble-leaderboard]
+numpy-conditional-selection: [numpy-conditional-replacement]
