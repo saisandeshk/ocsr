@@ -74,7 +74,7 @@ data-structures-and-algorithms:
   thinking-recursively: [sheet-gray-code, sheet-josephus]
   the-divide-and-conquer-pattern: [sheet-fast-power]
   classic-divide-and-conquer-algorithms: [sheet-longest-substring-with-at-least-k-repeating]
-  why-sorting-matters-stability-in-place-and-comparison-models: [sheet-sort-records]
+  why-sorting-matters-stability-in-place-and-comparison-models: [sheet-sort-records, python-lists-searching-sorting]
   selection-sort-insertion-sort-and-bubble-sort-and-inversions:
     [sheet-selection-sort-passes, sheet-bubble-sort-passes, sheet-insertion-sort-shifts]
   merge-sort-in-depth: [sheet-merge-sorted-pair, sheet-count-inversions, sheet-count-reverse-pairs]
@@ -202,6 +202,7 @@ llms-from-scratch:
   tensors-and-automatic-gradients-in-practice:
     [dl-tensor-broadcasting-rules, dl-tensor-matmul, dl-tensor-reshape-transpose, dl-tensor-gradient-tracking]
   a-tiny-neural-bigram-model: [lm-bigram-neural-net]
+  characters-code-points-and-unicode: [python-strings-comparison-bytes]
   why-tokenise: [seq-tokenization-whitespace-char, seq-tokenization-vocabulary-building, problem-177-unknown-token-mapping]
   byte-pair-encoding-the-idea: [problem-184-bpe-pair-counting, seq-tokenization-bpe-single-merge]
   training-a-bpe-tokeniser-by-hand: [seq-tokenization-bpe-full-training-loop]
@@ -298,7 +299,8 @@ llms-from-scratch:
     [rl-alignment-reward-modeling-bradley-terry, lm-reward-model-loss, research-preference-probability,
     research-preference-reward-nll]
   the-rlhf-pipeline: [rl-alignment-rlhf-pipeline-memory-cost]
-  policy-gradients-for-language-models: [rl-alignment-policy-gradient-loss, rl-alignment-generalized-advantage-estimation]
+  policy-gradients-for-language-models:
+    [rl-alignment-policy-gradient-loss, rl-alignment-generalized-advantage-estimation, rl-actor-critic-basics]
   ppo-for-language-models: [rl-alignment-ppo-clipped-surrogate-objective, lm-kl-penalized-rewards, research-ppo-total-loss]
   direct-preference-optimisation: [research-dpo-logit, research-dpo-loss, research-dpo-implicit-reward]
   implementing-dpo-from-scratch: [lm-dpo-loss, rl-alignment-dpo-direct-preference-optimization]
@@ -308,11 +310,12 @@ llms-from-scratch:
   chain-of-thought: [research-cot-prompt, research-cot-extract-answer]
   group-relative-policy-optimisation: [lm-group-relative-advantages, rl-alignment-grpo-group-relative-advantage]
   distilling-reasoning: [research-distill-soft-target-ce, rl-alignment-kl-divergence-distillation-rlhf-penalty]
-  search-at-inference-trees-and-verifiers: [research-tot-select-top-b]
+  search-at-inference-trees-and-verifiers: [research-tot-select-top-b, research-alphazero-puct]
   perplexity-and-likelihood-evaluation: [problem-189-perplexity-from-nll, research-gpt3-continuation-logprob, lm-multiple-choice-scoring]
   benchmarks-and-their-pitfalls: [lm-exact-match-normalization, lm-pass-at-k, lm-bleu-score, lm-rouge-scores]
   contamination: [production-synthetic-data-eval-failures-to-training-set]
-  models-as-judges-and-human-evaluation: [agentic-guardrails-llm-judge-harness, evaluation-classification-cohens-kappa]
+  models-as-judges-and-human-evaluation:
+    [agentic-guardrails-llm-judge-harness, evaluation-classification-cohens-kappa, research-summarize-win-rate]
   calibration: [lm-calibration-error]
   probing-representations: [lm-linear-probe]
   the-logit-lens-and-attribution: [lm-logit-lens, lm-direct-logit-attribution]
@@ -396,12 +399,14 @@ mathematics-for-llms:
   double-descent-and-overparameterisation: [dl-training-overparameterization-double-descent, research-double-descent-min-norm]
   scaling-laws-for-loss: [research-scaling-power-law-loss, research-scaling-fit-exponent]
   compute-optimal-allocation: [research-chinchilla-optimal-tokens, txf-llmeng-chinchilla-scaling-laws, lm-isoflop-scaling-fit]
-  returns-values-and-bellman-equations: [rl-compute-discounted-return, rl-expected-value-mdp, rl-alignment-value-iteration-mdp]
-  the-policy-gradient-theorem: [rl-alignment-policy-gradient-loss, rl-policy-gradient]
+  returns-values-and-bellman-equations:
+    [rl-compute-discounted-return, rl-expected-value-mdp, rl-alignment-value-iteration-mdp, research-a3c-n-step-return]
+  the-policy-gradient-theorem: [rl-alignment-policy-gradient-loss, rl-policy-gradient, rl-actor-critic-basics]
   advantage-estimation: [research-gae-td-residuals, research-gae-advantages, rl-alignment-generalized-advantage-estimation]
   trust-regions-and-clipping: [research-trpo-gaussian-kl, rl-alignment-ppo-clipped-surrogate-objective]
   kl-regularisation-to-a-reference-model: [lm-kl-penalized-rewards]
-  preference-models-bradley-terry: [rl-alignment-reward-modeling-bradley-terry, lm-reward-model-loss]
+  preference-models-bradley-terry:
+    [rl-alignment-reward-modeling-bradley-terry, lm-reward-model-loss, research-preference-segment-return]
   direct-preference-optimisation: [lm-dpo-loss, research-dpo-implicit-reward]
   group-relative-methods-grpo: [lm-group-relative-advantages]
   over-optimisation-and-goodharts-law: [rl-alignment-reward-hacking-goodharts-law]
@@ -524,14 +529,18 @@ databases:
 
 building-ml-software:
   the-course-environment-uv-and-a-lock-file:
-    [python-lockfile-staleness, python-lock-sync-plan, python-verify-artifact-hash, python-find-unpinned-requirements]
+    [python-lockfile-staleness, python-lock-sync-plan, python-verify-artifact-hash, python-find-unpinned-requirements,
+    python-hash-checking-mode-gate]
   everything-is-an-object-identity-type-and-value:
-    [python-names-objects-names, python-names-identity, python-names-mutation, python-names-mutation-trace]
+    [python-names-objects-names, python-names-identity, python-names-mutation, python-names-mutation-trace,
+    python-dicts-key-lookup]
   names-scopes-and-binding: [python-functions-scope]
   functions-as-values-arguments-defaults-and-closures:
     [python-functions-as-objects, python-names-arguments-defaults, python-functions-arguments]
   decorators: [python-functions-closures-decorators, systems-perf-timing-decorator]
-  iteration-the-protocol-behind-for-loops: [python-iteration-iterables-vs-iterators, python-iteration-iter-next-stopiteration]
+  iteration-the-protocol-behind-for-loops:
+    [python-iteration-iterables-vs-iterators, python-iteration-iter-next-stopiteration, python-lists-adding-removing,
+    python-lists-comprehensions]
   generators-itertools-and-lazy-pipelines:
     [python-iteration-generators-yield, python-iteration-generator-expressions-vs-comprehensions, python-iteration-map-filter,
     python-iteration-assemble-lazy-pipeline]
@@ -539,24 +548,31 @@ building-ml-software:
   classes-and-instances-what-self-really-is: [python-oop-classes-instances, python-oop-methods-attributes]
   the-data-model-making-objects-behave-like-built-ins: [python-oop-dunder-methods, python-oop-vector-views]
   inheritance-composition-and-protocols: [python-oop-inheritance-duck-typing, python-oop-matrix-hierarchy]
+  dataclasses-enums-and-immutable-configuration: [python-tuples-immutability, python-dicts-comprehensions-nesting]
   errors-and-exceptions-as-part-of-an-interface:
     [python-errors-exceptions-and-flow, python-errors-try-except-else-finally, python-errors-raising-custom-exceptions]
   measure-first-timing-code-honestly: [perf-cython-vs-python]
   profiling-finding-where-the-time-goes: [perf-profiling]
+  the-cost-of-pythons-data-structures: [python-sets-operations]
   vectorization-moving-loops-out-of-python:
     [numpy-elementwise-operations, numpy-vectorized-vs-loop-speed, numpy-boolean-comparisons, systems-perf-vectorize-naive-loop]
   columnar-data-pandas-arrow-and-polars:
     [data-science-pandas-series-alignment, data-science-pandas-groupby-aggregate, data-science-pandas-merge-join,
     data-science-pandas-label-vs-position]
-  using-less-memory: [perf-zero-copy-batch-loading]
+  using-less-memory: [perf-zero-copy-batch-loading, numpy-nan-aware-reductions]
   shapes-strides-and-the-offset-formula: [numpy-strides-contiguity, mlc-view-shape-strides]
   views-reshape-transpose-and-slicing-without-copying:
-    [numpy-slicing-and-views, numpy-view-vs-copy-classification, numpy-reshaping, numpy-views-ownership]
-  broadcasting: [dl-tensor-broadcasting-rules, numpy-broadcasting-rule, numpy-practical-broadcasting-patterns]
+    [numpy-slicing-and-views, numpy-view-vs-copy-classification, numpy-reshaping, numpy-views-ownership,
+    numpy-silent-copies-from-non-contiguous-layouts]
+  broadcasting:
+    [dl-tensor-broadcasting-rules, numpy-broadcasting-rule, numpy-practical-broadcasting-patterns,
+    numpy-incompatible-shapes-and-errors]
   elementwise-operations-and-the-strided-iterator: [dl-tensor-elementwise-ops]
   reductions-along-axes: [numpy-aggregation-axes, dl-tensor-reduction-ops]
   matrix-multiplication-batched: [dl-tensor-matmul]
-  indexing-with-arrays-gathers-masks-and-scatters: [dl-tensor-indexing-slicing, numpy-fancy-indexing, numpy-conditional-selection]
+  indexing-with-arrays-gathers-masks-and-scatters:
+    [dl-tensor-indexing-slicing, numpy-fancy-indexing, numpy-conditional-selection, numpy-basic-indexing,
+    numpy-assemble-extract-and-modify]
   fast-kernels-in-c-elementwise-reductions-and-a-blocked-matmul: [mlc-loop-tiling-interchange, mlc-register-blocking-intensity]
   choosing-a-concurrency-model-a-parallel-data-loader: [perf-i-o-bottleneck]
   derivatives-three-ways-symbolic-numeric-and-automatic: [math-derivatives-first-principles, compiler-symbolic-diff]
@@ -634,7 +650,7 @@ building-ml-software:
   hyperparameter-search-without-fooling-yourself:
     [evaluation-grid-search, evaluation-random-search, evaluation-nested-cross-validation, evaluation-bayesian-optimization]
   ablations-which-part-made-it-work: [production-ml-experiment-tracking]
-  feeding-the-gpu-dataset-dataloader-and-workers: [dl-training-dataset-dataloader]
+  feeding-the-gpu-dataset-dataloader-and-workers: [dl-training-dataset-dataloader, numpy-generators-seeding]
   a-training-loop-you-can-trust: [dl-training-train-eval-mode, dl-training-metric-tracking]
   reading-training-curves-and-fixing-instability:
     [txf-llmeng-reading-loss-curves, problem-145-detect-vanishing-gradients, problem-146-detect-exploding-gradients,
@@ -689,7 +705,8 @@ building-ml-software:
   a-tiled-matrix-multiply-and-a-reduction-for-forge: [mlc-kernel-splitting-reduce]
   triton-a-fused-operation-for-pytorch: [systems-perf-kernel-fusion]
   two-gpus-data-parallel-training-in-practice: [systems-distributed-data-parallelism-gradient-averaging, dist-training-efficiency]
-  from-a-trained-model-to-a-deployable-artifact: [systems-perf-torchscript-onnx-export, inference-trt-optimization]
+  from-a-trained-model-to-a-deployable-artifact:
+    [systems-perf-torchscript-onnx-export, inference-trt-optimization, python-layer-cache-cascade, python-parse-image-reference]
   a-model-server-requests-validation-and-latency: [inf-batch-latency-percentiles]
   batching-and-queues-throughput-against-latency: [inf-batch-dynamic-request-batching, production-inference-compare-batching-strategies]
   detecting-drift: [production-ml-data-drift-psi]
@@ -764,6 +781,8 @@ mathematics-from-scratch:
   a-neural-network-from-first-principles: [problem-118-two-layer-mlp-forward, problem-119-two-layer-mlp-backward]
   attention-and-transformers: [seq-attention-scaled-dot-product]
   probabilistic-machine-learning-and-generative-models: [research-vae-reparameterize, dl-generative-vae, vision-forward-diffusion]
+  robotics-i-frames-kinematics-and-jacobians: [rl-robotic-arm]
+  control-feedback-and-stability: [rl-cartpole-control]
   graphics-and-vision: [vision-sobel-edge-detection, vision-image-rotation]
 
 system-design:

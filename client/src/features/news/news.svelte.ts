@@ -61,7 +61,7 @@ export const editions: { day: string; line: string; note?: string; things: Thing
       },
       {
         title: "A thousand problems, written anew",
-        text: "One idea each, a page that fits on a screen, an example that really runs, and tests that catch the mistakes people make. Python, NumPy, tables and plots, SQL, statistics and experiments, classical models, deep learning, pictures and graphs, language models, agents, GPUs and serving: outside of the algorithms, every problem beside a lesson is a new one. Whoever draws a chart sees the bad one beside the good one. Each idea is asked for once now, a page says how the functions that it gives you are called, and Run shows what a query gives on the tables of its problem.",
+        text: "One idea each, a page that fits on a screen, an example that really runs, and tests that catch the mistakes people make. Python, NumPy, tables and plots, SQL, statistics and experiments, classical models, deep learning, pictures and graphs, learning by reward, language models, agents, GPUs and serving: outside of the algorithms, every problem on the map is a new one. Whoever draws a chart sees the bad one beside the good one. Each idea is asked for once now, a page says how the functions that it gives you are called, and Run shows what a query gives on the tables of its problem.",
         try: {
           label: "A ranking out of duels",
           run: () => openDoc("trentorch/rl-alignment-reward-modeling-bradley-terry"),
