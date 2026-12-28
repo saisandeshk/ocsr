@@ -34,9 +34,9 @@ export const editions: { day: string; line: string; note?: string; things: Thing
     line: "labs, Today, better problems",
     things: [
       {
-        title: "The labs of your courses",
+        title: "The labs of your courses, and 48 new ones",
         keys: "Alt+Y",
-        text: "They open, run and are judged here. A lesson that ends in a lab has a door to it: the task on the left, its files on the right. Check runs the open tests, Submit the hidden ones as well, and the page says where you stand. They are on the practice page too, and under the parts of a course. In the terminal beside it, lab does the same.",
+        text: "They open, run and are judged here. Computer Systems has one or more for every part now, from your first wc to a shell, an allocator, locks and a web server. A lesson that ends in a lab has a door to it: the task on the left, its files on the right. Check runs the open tests, Submit the hidden ones as well, and the page says where you stand. They are on the practice page too, and under the parts of a course. In the terminal beside it, lab does the same.",
         try: { label: "See all of them", run: () => go("/practice?kind=lab") },
       },
       {
@@ -60,9 +60,9 @@ export const editions: { day: string; line: string; note?: string; things: Thing
         try: { label: "Try one", run: () => openDoc("trentorch/sheet-trapping-rain-water") },
       },
       {
-        title: "Deep learning, written anew",
-        text: "The problems on tensors, activations, layers, attention and more have one idea each, a page that fits on a screen, and tests that catch the mistakes people make.",
-        try: { label: "Hide the future", run: () => openDoc("trentorch/seq-attention-causal-mask") },
+        title: "Six hundred problems, written anew",
+        text: "One idea each, a page that fits on a screen, an example that really runs, and tests that catch the mistakes people make. Python, NumPy, data and SQL, statistics and experiments, classical models, deep learning, language models, GPUs and serving: nearly all that your courses lead to. Formulas are never cut off any more.",
+        try: { label: "Versions that get along", run: () => openDoc("trentorch/python-find-unpinned-requirements") },
       },
       {
         title: "Nothing jumps while you write",

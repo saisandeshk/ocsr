@@ -28,6 +28,8 @@ Svelte 5 in its current form: runes, `{const x = $derived(…)}` in markup, `cla
 
 Empty (says what goes here and offers the first step), loading (keeps the layout; no spinner in the first 300ms, no jumping when content arrives), working, failed (what happened, in a sentence, and what to do now), and full (long names, hundreds of items, a narrow pane). Panes get as narrow as 320px and as wide as 2500px: use container queries, not the window's width.
 
+A formula that is wider than its line loses nothing: it takes the room beside the text, then smaller letters down to four fifths, then a second line where a relation or a plus begins. Only what cannot be broken scrolls, and fades where it goes on (`features/lesson/room.ts`).
+
 ## Keyboard
 
 Everything works without a mouse, focus is always visible, Esc goes back one step, arrow keys move inside lists, tabs and trees. New shortcuts are commands. Do not take keys the editor needs. Mod+K search, Mod+L open a link, Mod+Enter run, Mod+Shift+Enter record, F5 debug, Alt+1/2/3 what to show, Alt+[ ] sources, F6 between what one reads and the code, Alt+J K L the video, Alt+G on to whatever comes next. A page that is a list has numbers in its margin (`ui/quick.ts`), and a button that has a key says so to `tip`, for whoever holds Alt.

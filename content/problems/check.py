@@ -221,6 +221,8 @@ def check(name: str) -> list[str]:
     good, wrong, said = run(name, solution, tests)
     if wrong or not good:
         bad.append(f"the solution fails {wrong} of its tests: {said}")
+    if "-- @schema" in solution:
+        bad.append("the solution holds the tables as well, and the desk would make them twice")
     try:
         ast.parse("" if tables(name) else starter)
     except SyntaxError as e:
