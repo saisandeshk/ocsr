@@ -15,6 +15,6 @@ The minimum of the $2^k$ values from `i` on: the smaller one of two ranges half 
 <details>
 <summary>One value changes. What happens to the table, and what do you take instead?</summary>
 
-Up to $n$ entries contain it and are wrong now. A segment tree renews only $\log n$ nodes, and pays for it with $\log n$ steps per question.
+Up to about `n` entries contain it and are wrong now. A segment tree renews only $\log n$ nodes, and pays for it with about $\log n$ steps per question.
 
 </details>
