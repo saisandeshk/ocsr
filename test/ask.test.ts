@@ -219,6 +219,8 @@ test(
       await field.press("Enter");
       await p.waitForFunction(() => document.querySelectorAll(".ask article .prose strong").length === 4);
       assert.equal(args()[args().indexOf("--model") + 1], "opus");
+      // While the end of an answer still comes, Escape would stop it, and not close.
+      await p.locator(".ask").getByRole("button", { name: "Stop" }).waitFor({ state: "detached" });
       await field.press("Escape");
       await field.waitFor({ state: "detached" });
       assert.deepEqual(a.errors, []);

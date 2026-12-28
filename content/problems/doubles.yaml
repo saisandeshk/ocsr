@@ -29,8 +29,13 @@ problem-22-entropy-of-a-distribution: [entropy-of-clicks-company-203]
 
 # Preparing data
 math-missing-values:
-  [problem-23-mean-imputation, problem-24-median-imputation, missing-value-mean-imputation-company-204, data-science-pandas-missing-values]
-math-one-hot-encoding: [problem-25-one-hot-encode-categories]
+  [
+    problem-23-mean-imputation,
+    problem-24-median-imputation,
+    missing-value-mean-imputation-company-204,
+    data-science-pandas-missing-values,
+  ]
+math-one-hot-encoding: [problem-25-one-hot-encode-categories, evaluation-one-hot-encoder]
 math-feature-scaling:
   [
     problem-26-min-max-scaling,
@@ -115,7 +120,8 @@ ensembles-gradient-boosting-negative-gradient: [problem-80-gradient-boosting-res
 ensembles-newton-leaf-weights:
   [problem-82-xgboost-style-leaf-weight, research-xgboost-leaf-weight, research-xgboost-logistic-grads]
 ensembles-regularized-boosting: [problem-83-xgboost-split-gain, research-xgboost-split-gain]
-problem-87-stacked-predictions: [ensembles-stacking-oof]
+problem-87-stacked-predictions:
+  [ensembles-stacking-oof, research-deep-forest-class-distribution, research-deep-forest-cascade-augment, research-deep-forest-cascade-predict]
 
 # Groups and directions
 unsupervised-kmeans-assignment: [problem-89-k-means-assignment, kmeans-assignment-company-211]
@@ -422,3 +428,24 @@ data-science-matplotlib-assemble-dashboard:
   [data-science-seaborn-facet-grids, data-science-plotly-subplots-facets, data-science-plotly-animation-frames]
 data-science-seaborn-heatmaps-correlation: [data-science-plotly-heatmaps-colorscales]
 compiler-sparse-kernels: [dsa-sparse-vector]
+
+# classic
+math-mini-batch-gradient-descent: [linear-regression-production-mini-batch]
+data-science-categorical-association: [feature-selection-chi-square-statistic]
+problem-97-gaussian-log-likelihood: [distance-mahalanobis]
+evaluation-bayesian-optimization:
+  [research-ei-expected-improvement, research-bo-lower-confidence-bound, research-bo-probability-improvement]
+dl-training-overparameterization-double-descent: [research-double-descent-regime]
+support-vector-machines-polynomial-kernel: [support-vector-machines-linear-kernel]
+support-vector-machines-svr-gradient-descent: [support-vector-machines-epsilon-insensitive-loss]
+ensemble-q-statistic: [ensemble-pairwise-disagreement]
+unsupervised-clustering-adjusted-rand: [unsupervised-rand-index]
+unsupervised-clustering-calinski-harabasz: [unsupervised-clustering-davies-bouldin]
+
+# papers on classical models
+lda-topic-conditional: [lda-topic-estimates]
+eval-friedman-statistic: [eval-nemenyi-cd]
+data-science-ordinal-target-encoding: [research-catboost-target-statistic]
+research-lottery-remaining-fraction: [research-lottery-magnitude-mask, research-lottery-apply-mask]
+research-smote-oversample: [research-smote-point, research-smote-nearest]
+feature-selection-forward-selection: [data-science-feature-selection]
