@@ -457,6 +457,8 @@ feature-selection-forward-selection: [data-science-feature-selection]
 # learning by reward
 research-a3c-n-step-return: [rl-advantage-actor-critic]
 research-alphazero-puct: [research-alphazero-visit-distribution, research-alphazero-dirichlet-mix]
+rl-cartpole-control: [rl-lunar-lander]
+rl-alignment-value-iteration-mdp: [rl-gridworld-pathfinding]
 
 # the rest of NumPy
 numpy-silent-copies-from-non-contiguous-layouts: [numpy-assemble-memory-layout-audit]
