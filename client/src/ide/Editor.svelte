@@ -79,10 +79,11 @@
     let gone = false;
     const g = group;
     (async () => {
-      const [{ monaco, repaint }, { follow }, { lean }] = await Promise.all([
+      const [{ monaco, repaint }, { follow }, { lean }, { fresh }] = await Promise.all([
         import("./monaco"),
         import("./indent"),
         import("./caret"),
+        import("./stale"),
       ]);
       await repaint();
       if (prefs.vim) vim = await import("./vim");
@@ -113,8 +114,9 @@
         hideCursorInOverviewRuler: true,
         scrollbar: { verticalScrollbarSize: 10, horizontalScrollbarSize: 10, useShadows: false },
         quickSuggestions: { other: true, comments: false, strings: false },
-        // Without the last one Monaco takes another option's default for it, and is silent in what a call has to be given.
-        suggest: { preview: true, localityBonus: true, snippetsPreventQuickSuggestions: false },
+        // No preview: the first word of the list would stand in the line, in gray, behind each letter that one writes. Without the
+        // last one Monaco takes another option's default for it, and is silent in what a call has to be given.
+        suggest: { preview: false, localityBonus: true, snippetsPreventQuickSuggestions: false },
         tabCompletion: "on",
         acceptSuggestionOnEnter: "smart", // of a word that is typed out, Enter begins the next line
         autoIndent: "full", // or it knows brackets, and none of the rules in indent.ts
@@ -164,11 +166,7 @@
       lean(ed);
       ready = true;
       flushSync(); // Vim is there before the first text, which may have keys waiting for it
-      // Esc means no list, also when it is still on its way: it would come a moment later and take the next Enter.
-      ed.onKeyDown((e) => {
-        if (e.keyCode === monaco.KeyCode.Escape)
-          ed!.getContribution<M.editor.IEditorContribution & { model: { cancel(): void } }>("editor.contrib.suggestController")?.model.cancel();
-      }); // prettier-ignore
+      fresh(monaco, ed);
       ide.attach(g, ed);
       const made = ed;
       void import("./snippets").then((s) => {

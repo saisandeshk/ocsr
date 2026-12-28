@@ -83,3 +83,61 @@ test("types come while Ctrl and Alt are held, and not into the line that is bein
   await types(6, /^half: float = size \/ 2$/);
   assert.deepEqual(a.errors, []);
 });
+
+test("the line shows what was written, and not what the list offers", async () => {
+  const p = a.page;
+  await p.keyboard.press("Control+Home");
+  await p.keyboard.press("End");
+  await p.keyboard.press("Enter");
+  await p.keyboard.type("max(3, 4)");
+  for (let i = 0; i < 5; i++) await p.keyboard.press("ArrowLeft");
+  let so = "";
+  for (const c of "abs") {
+    await p.keyboard.type(c);
+    await p.locator(".suggest-widget.visible").waitFor();
+    await p.waitForTimeout(150);
+    assert.equal(await line(2), `max(${(so += c)}3, 4)`);
+  }
+  await p.keyboard.press("Escape");
+});
+
+test("a list of suggestions that is out of date takes no Enter and no Tab", async () => {
+  // From some moment on the language server answers late, as one does that has much to read.
+  let late = 0;
+  const p = a.page;
+  await p.routeWebSocket(/./, (ws) => {
+    const server = ws.connectToServer();
+    ws.onMessage((m) => server.send(m));
+    server.onMessage((m) => (late ? void setTimeout(() => ws.send(m), late) : ws.send(m)));
+  });
+  await d.api("PATCH", "/prefs", { inlay: false });
+  await p.reload();
+  await p.click(".monaco-editor .view-line >> nth=0");
+  const list = p.locator(".suggest-widget.visible");
+  for (const [key, after] of [
+    ["Enter", ["total = 3", ""]],
+    ["Tab", ["total = 3", undefined]],
+  ] as const) {
+    late = 0;
+    await p.keyboard.press("Control+A");
+    await p.keyboard.press("Delete");
+    await p.keyboard.type("import math");
+    await p.keyboard.press("Escape");
+    await p.keyboard.press("Enter");
+    await p.keyboard.type("t");
+    await list.waitFor();
+    await p.keyboard.type("o");
+    await list.getByText(/^to/).first().waitFor();
+    late = 1500;
+    await p.keyboard.type("tal = 3", { delay: 20 });
+    await types(2, /^total = 3$/);
+    await p.keyboard.press(key);
+    await p.waitForTimeout(200);
+    assert.deepEqual([await line(2), await line(3)], after);
+    assert.equal(await line(1), "import math");
+    assert.equal(await list.count(), 0);
+  }
+  // Behind a word, Tab asks for its best ending first. There is none, and so it goes on by four columns.
+  await types(2, /^total = 3 {3}$/);
+  assert.deepEqual(a.errors, []);
+});

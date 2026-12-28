@@ -69,7 +69,7 @@ export const editions: { day: string; line: string; note?: string; things: Thing
       },
       {
         title: "Nothing jumps while you write",
-        text: "Inferred types no longer push the line aside that you are writing. Hold Ctrl and Alt to see them, or keep them always in the settings. The bar stands behind the last letter however fast you are, and leans in slanted text.",
+        text: "The line shows what you have typed and nothing else: what the list of suggestions offers stays in the list, and Enter takes nothing from a list that is out of date. Inferred types no longer push the line aside that you are writing. Hold Ctrl and Alt to see them, or keep them always in the settings. The bar stands behind the last letter however fast you are, and leans in slanted text.",
       },
     ],
   },
