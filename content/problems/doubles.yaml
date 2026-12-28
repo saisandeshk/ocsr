@@ -347,3 +347,8 @@ systems-perf-torchscript-onnx-export: [inference-onnx-export]
 # seeing
 research-yolo-decode-xy: [research-yolo-cell-index, research-yolo-confidence]
 research-ldm-compression-ratio: [research-ldm-latent-shape]
+dl-generative-vae: [research-vae-kl, research-vae-elbo]
+dl-generative-gan: [research-gan-discriminator-loss, research-gan-generator-loss]
+research-aae-encoder-loss: [research-aae-recon-mse, research-aae-prior-sample]
+dl-generative-vq-vae: [research-vq-nearest-code, research-vq-quantize, research-vq-loss]
+research-glow-affine-coupling: [research-glow-actnorm, research-glow-logdet-1x1]

@@ -33,15 +33,16 @@ x0, noise = data[rng.integers(8, size=20_000)], rng.normal(size=(20_000, 2))
 best = best_predictor(data, bars)
 for t in (0, 100, 200, 500, 999):
     zero = noise_loss(lambda x, t: 0 * x, x0, t, bars, noise)
-    print(t, round(noise_loss(best, x0, t, bars, noise), 3), round(zero, 3))
+    floor = noise_loss(best, x0, t, bars, noise)
+    print(f"step {t:3}  best {floor:.3f}  always 0 {zero:.3f}")
 ```
 
 ```text output
-0 0.0 1.004
-100 0.198 1.004
-200 0.546 1.004
-500 0.144 1.004
-999 0.0 1.004
+step   0  best 0.000  always 0 1.004
+step 100  best 0.198  always 0 1.004
+step 200  best 0.546  always 0 1.004
+step 500  best 0.144  always 0 1.004
+step 999  best 0.000  always 0 1.004
 ```
 
 ### Rules

@@ -24,19 +24,20 @@ All of them return arrays of the shape $(T,)$. `linear_betas(T, start, end)` is 
 
 ### Example
 
-1000 steps of both. The first column counts the steps after which more than half of the variance is still picture, and the second those after which less than 1% is.
+1000 steps of both. After how many of them is more than half of the variance still picture, and after how many less than 1%? The last line shows four $\beta_t$ of the cosine.
 
 ```python
 linear = alpha_bars(linear_betas(1000, 0.0001, 0.02))
 cosine = cosine_alpha_bars(1000)
 for name, bars in (("linear", linear), ("cosine", cosine)):
-    print(name, (bars > 0.5).sum(), (bars < 0.01).sum(), f"{bars[-1]:.6f}")
+    half, little = (bars > 0.5).sum(), (bars < 0.01).sum()
+    print(f"{name} {half} above a half, {little} below 1%, last {bars[-1]:.6f}")
 print(betas_from(cosine)[[0, 500, 998, 999]].round(5))
 ```
 
 ```text output
-linear 259 327 0.000040
-cosine 496 65 0.000000
+linear 259 above a half, 327 below 1%, last 0.000040
+cosine 496 above a half, 65 below 1%, last 0.000000
 [4.00e-05 3.16e-03 7.50e-01 9.99e-01]
 ```
 
@@ -79,7 +80,7 @@ For large pictures, the same ratio destroys less. Neighboring pixels are nearly 
 
 The number of steps with $\bar\alpha > 0.5$ says how much of the training deals with details, and the number with $\bar\alpha < 0.01$ how much of it is nearly wasted. The cosine falls slowly at both ends and evenly in between.
 
-Look at the last column. After the last linear step, $\bar\alpha = 0.00004$, and its root is 0.006. A little of the picture shines through, above all its mean brightness. In use, the model starts from *pure* noise, whose mean is 0. So it has learned to expect a hint that is not there, and it hardly ever makes pictures that are completely dark or completely bright. Newer schedules end at exactly 0.
+Look at the last numbers. After the last linear step, $\bar\alpha = 0.00004$, and its root is 0.006. A little of the picture shines through, above all its mean brightness. In use, the model starts from *pure* noise, whose mean is 0. So it has learned to expect a hint that is not there, and it hardly ever makes pictures that are completely dark or completely bright. Newer schedules end at exactly 0.
 
 With the cosine, the last factor is so small that $\beta$ would be 1. The step back divides by $\sqrt{1 - \beta}$, and that is why there is a largest value.
 

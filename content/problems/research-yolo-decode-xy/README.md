@@ -75,7 +75,7 @@ The array has the row first, and the row comes from $y$. A box has $x$ first.
 
 ## Theory
 
-### Why the center, and what is it for?
+### Why the center?
 
 Each object belongs to exactly one cell, however large it is. So there are fewer double boxes to clean up afterwards, and the network can be trained with one plain formula: the squared distance between its output and the array from `to_grid`. For the cells without an object, only the confidence is compared.
 
