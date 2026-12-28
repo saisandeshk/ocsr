@@ -159,7 +159,7 @@ export const editions: { day: string; line: string; note?: string; things: Thing
       },
       {
         title: "Find the mistake",
-        text: "2,085 programs with one mistake each, to be read, watched and mended. A new one waits on the front page every day.",
+        text: "Some 1,600 programs with one mistake each, to be read, watched and mended. A new one waits on the front page every day.",
         try: { label: "Find one", run: () => run("hunt.open") },
       },
       {
