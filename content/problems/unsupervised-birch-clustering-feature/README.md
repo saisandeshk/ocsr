@@ -43,6 +43,7 @@ for away in (0.0, 1e4, 1e8):
 
 ### Rules
 
+- Keep exactly these three sums, with the weakness that the example shows. How to do better stands in the explanation.
 - Of several heaps with equally near centers, the first one is asked. Only the nearest one is asked: if it has no room, no other one is tried.
 - Rounding can make the number under the root slightly negative. The radius is 0 then.
 - `join` returns a new summary and leaves both others as they are. `X` is not changed.
