@@ -176,7 +176,7 @@ if last is not None:
     return bad
 
 
-SHOUTED = {"CLIP", "REINFORCE", "RLOO", "GAE", "WSD", "EAGLE", "GPTQ", "AWQ", "OBQ", "OBS", "AVX", "LSUV", "XLA", "SHA", "PSI", "CUSUM", "JPEG", "AUC", "ROC", "LEGB", "MAD", "VGG", "AND", "OR", "NOT", "XOR", "SQL", "JOIN", "LEFT", "GROUP", "ORDER", "BY", "HAVING", "WITH", "COUNT", "SUM", "AVG", "MIN", "MAX", "OVER", "PARTITION", "LAG", "UNION", "CTE", "CUDA", "JSON", "ASCII", "HTML", "HTTP", "UTF", "NaN", "ReLU", "GELU", "LSTM", "ReLU", "ROUGE", "BLEU", "SELECT", "FROM", "WHERE", "NULL", "RLHF", "NDCG", "LIFO", "FIFO", "SIMD", "BERT", "CNN", "RNN", "GRU", "GPU", "CPU", "TPU", "RAG", "MLP", "SGD", "MSE", "KL", "PCA", "SVD", "BPE", "LRU", "BST", "DFS", "BFS", "ADAM", "MRR", "BLEU", "RMSE", "ELBO", "DDPM", "DDIM", "RMS", "ROPE", "ALIBI", "MOE", "LORA", "QLORA", "DPO", "PPO", "GRPO"}
+SHOUTED = {"GPT", "CLIP", "REINFORCE", "RLOO", "GAE", "WSD", "EAGLE", "GPTQ", "AWQ", "OBQ", "OBS", "AVX", "LSUV", "XLA", "SHA", "PSI", "CUSUM", "JPEG", "AUC", "ROC", "LEGB", "MAD", "VGG", "AND", "OR", "NOT", "XOR", "SQL", "JOIN", "LEFT", "GROUP", "ORDER", "BY", "HAVING", "WITH", "COUNT", "SUM", "AVG", "MIN", "MAX", "OVER", "PARTITION", "LAG", "UNION", "CTE", "CUDA", "JSON", "ASCII", "HTML", "HTTP", "UTF", "NaN", "ReLU", "GELU", "LSTM", "ReLU", "ROUGE", "BLEU", "SELECT", "FROM", "WHERE", "NULL", "RLHF", "NDCG", "LIFO", "FIFO", "SIMD", "BERT", "CNN", "RNN", "GRU", "GPU", "CPU", "TPU", "RAG", "MLP", "SGD", "MSE", "KL", "PCA", "SVD", "BPE", "LRU", "BST", "DFS", "BFS", "ADAM", "MRR", "BLEU", "RMSE", "ELBO", "DDPM", "DDIM", "RMS", "ROPE", "ALIBI", "MOE", "LORA", "QLORA", "DPO", "PPO", "GRPO"}
 
 
 def page_faults(name: str, page: str) -> list[str]:
