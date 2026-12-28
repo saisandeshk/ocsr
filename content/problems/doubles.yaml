@@ -367,3 +367,13 @@ research-wavenet-mu-law-encode: [research-wavenet-mu-law-decode]
 research-wavenet-receptive-field: [research-tcn-receptive-field]
 research-tcn-causal-conv1d: [research-tcn-causal-padding]
 research-act-output: [research-act-remainder, research-act-ponder-cost]
+
+# basics
+python-names-objects-names: [python-what-a-variable-is]
+python-functions-as-objects:
+  [python-what-a-function-is, python-functions-assemble-pipeline, python-functions-as-values-assemble-pipeline]
+python-functions-arguments: [python-functions-defining-calling]
+python-names-identity: [python-lists-copying-nesting]
+python-oop-vector-views: [python-names-views-copies]
+python-content-hash-and-cache-path: [python-content-addressed-store, python-verified-checkout]
+python-strings-splitting-joining: [python-strings-searching-cleanup]
