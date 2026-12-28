@@ -68,6 +68,13 @@ const line = () =>
     const all = [...document.querySelectorAll(".view-line")].sort((a, b) => top(a) - top(b));
     return all.at(-1)!.textContent!.replace(/\u00a0/g, " ");
   });
+/** The last line comes to this. It is drawn a moment after the key, and later on a machine that is busy. */
+async function stands(want: string | RegExp) {
+  const fits = async () => (typeof want === "string" ? (await line()) === want : want.test(await line()));
+  for (let i = 0; i < 60 * patience && !(await fits()); i++) await new Promise((r) => setTimeout(r, 50));
+  if (typeof want === "string") same(await line(), want);
+  else assert.match(await line(), want);
+}
 const row = (name: string | RegExp) => a.page.locator(".suggest-widget.visible .monaco-list-row", { hasText: name });
 /** Writes something and waits for a row in the list. On a machine that is busy the session may be too late for it: once more. */
 async function offered(text: string, name: string | RegExp) {
@@ -106,15 +113,15 @@ test("keys are chosen from a list, and the quote and the bracket close behind th
   await a.page.keyboard.type("net si");
   await until(async () => (await row(/./).count()) === 1);
   await press("Tab");
-  same(await line(), 'config["net size"]');
+  await stands('config["net size"]');
   await a.page.keyboard.type('["');
   await shown(a.page, row("int 4"));
   await press("Tab");
-  same(await line(), 'config["net size"]["in"]');
+  await stands('config["net size"]["in"]');
   // A space is no end of a name.
   await offered('config["net s', "dict of 1 key");
   await press("Tab");
-  same(await line(), 'config["net size"]');
+  await stands('config["net size"]');
 });
 
 test("whoever writes on while a list is being put in order gets the next one", async () => {
@@ -135,7 +142,7 @@ test("a folder and then a file in it, a magic, and a name that no text shows", a
   await press("Tab");
   await shown(a.page, row("train.csv"));
   await press("Tab");
-  assert.match(await line(), /^open\((file=)?"data\/train\.csv"\)$/);
+  await stands(/^open\((file=)?"data\/train\.csv"\)$/);
   await offered("%timei", /^%timeit/);
   await offered("hidden", "hidden_size");
   // Whoever else knows it: it stands there once, and says what it is.

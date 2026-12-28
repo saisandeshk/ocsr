@@ -59,6 +59,10 @@ describe("the panel", { skip }, () => {
   test("a key shows what the program asks, and a call shows its line", async () => {
     await watch();
     await says(/^\s*3 processes, \d+ calls, 1 failed/);
+    // Only what is in view is drawn. Of a program that took long, the end is.
+    await panel()
+      .locator(".calls")
+      .evaluate((e) => (e.scrollTop = 0));
     await row("Made a pipe: reads from 4, writes to 5").click();
     await line().waitFor();
     await panel().locator("aside", { hasText: "pipefd" }).waitFor();

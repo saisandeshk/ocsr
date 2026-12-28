@@ -106,12 +106,15 @@ test("wrong, then slow, then right: what the desk says each time, and what stays
   const solved = (await d.api("GET", `/doc/${REF}/solution`)).data.files.find(
     (f: any) => f.path === "solution.py",
   ).text;
-  await check(solved, "best");
-  await shown(page, tests.getByText(/^All \d+ pass$/));
-  await shown(page, tests.getByText("Your case 1"));
-  await growth.getByText(/grows in the same way|grows as that of the reference|The problem can be done in/).waitFor({
-    timeout: 20_000,
-  });
+  // On a machine that is too busy for a clean measurement nothing is said of the growth. Then it is measured again.
+  const alike = growth.getByText(/grows in the same way|grows as that of the reference|The problem can be done in/);
+  for (let i = 0; ; i++) {
+    await check(solved + "\n".repeat(i), "best");
+    await shown(page, tests.getByText(/^All \d+ pass$/));
+    await shown(page, tests.getByText("Your case 1"));
+    if (await alike.waitFor({ timeout: 15_000 }).then(() => true, () => false)) break; // prettier-ignore
+    assert.ok(i < 3, "it says nothing of how its time grows");
+  }
   await shown(page, page.getByRole("heading", { name: "Once it works" }));
   assert.ok(doc.questions.length >= 2);
   assert.equal(await waiting(), doc.questions.length);
