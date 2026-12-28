@@ -38,7 +38,7 @@ for now in [7, 8, 9, 11, 12, 17, 18]:
 ### Rules
 
 - Only requests that were allowed count. Refused ones are forgotten at once.
-- A request at time $t$ counts until just before $t + \text{seconds}$. At exactly this time, it no longer counts.
+- A request at time $t$ counts as long as it is before $t + \text{seconds}$. At exactly this time, it no longer counts.
 - Each user has a limit of their own. A user is anything that fits into a dictionary.
 - `limit` can be large. A call does not go through all requests that it remembers.
 - The clock never goes backward, but several requests can come at the same time.
