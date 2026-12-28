@@ -9,7 +9,7 @@ import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
 import { days, morning } from "../shared/days.ts";
 import type { Atlas, Route, Workspace } from "../shared/types.ts";
-import { openApp, ours, root, startDesk, type Desk } from "./lib/desk.ts";
+import { free, openApp, ours, root, startDesk, type Desk } from "./lib/desk.ts";
 import { record } from "./lib/record.ts";
 import { scratch } from "./lib/scratch.ts";
 
@@ -366,7 +366,7 @@ function copy(t: TestContext) {
 }
 /** Starts the server of a copy, asks it for the map, and ends it. */
 async function mapOf(dir: string) {
-  const port = 20_000 + Math.floor(Math.random() * 20_000);
+  const port = await free();
   const p = spawn(process.execPath, [join(dir, "server/main.ts")], {
     env: {
       ...process.env,

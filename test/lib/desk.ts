@@ -8,7 +8,8 @@ import { chromium, type Locator, type Page } from "playwright-core";
 import { scratch } from "./scratch.ts";
 
 export const root = resolve(import.meta.dirname, "../..");
-const free = () =>
+/** A port that nobody has just now. */
+export const free = () =>
   new Promise<number>((done) => {
     const s = createServer().listen(0, "127.0.0.1", () => {
       const p = (s.address() as any).port;
