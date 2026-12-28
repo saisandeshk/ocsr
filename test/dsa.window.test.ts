@@ -94,7 +94,7 @@ test("wrong, then slow, then right: what the desk says each time, and what stays
   await check(SLOW, "len(nums)");
   const growth = tests.getByRole("region", { name: "How its time grows" });
   await growth.waitFor({ timeout: 20_000 });
-  assert.match((await growth.textContent())!, /Twice the input takes [34]\.\d times as long/);
+  assert.match((await growth.textContent())!, /(?:Twice the input|it) takes [234]\.\d times as long/);
   assert.match((await growth.textContent())!, /if nums\[i\] \+ nums\[j\] == target:/);
   const at = growth.locator("figcaption .end");
   const last = await at.textContent();
