@@ -24,25 +24,30 @@ The last one says how many games of the target player the logs are worth: it is 
 
 ### Example
 
-A corridor of five squares. Each step that ends in the last one pays 1. The coin goes left or right, the target goes right with a probability of 0.9. `truth` is what the target really wins, computed from the map.
+A corridor of five squares. Each step that ends in the last one pays 1. The coin goes left or right, the target goes right with a probability of 0.9. `truth` is what the target really wins, computed from the map. One estimate takes 1,000 games. Ten of them show how far they lie apart.
 
 ```python
 fair, bold = np.full((5, 2), 0.5), np.tile([0.1, 0.9], (5, 1))
 for steps, truth in ((5, 1.31), (10, 5.62), (20, 14.50)):
-    rng = np.random.default_rng(1)
-    games = [walk(steps, fair, rng) for _ in range(5000)]
-    ordinary, weighted, effective = off_policy(games, bold, fair, 1.0)
-    print(f"{steps:2} steps: truth {truth:5.2f}  ordinary {ordinary:5.2f}"
-          f"  weighted {weighted:5.2f}  worth {effective:5.1f} games")
+    runs = []
+    for seed in range(10):
+        rng = np.random.default_rng(seed)
+        games = [walk(steps, fair, rng) for _ in range(1000)]
+        runs.append(off_policy(games, bold, fair, 1.0))
+    low, high = np.min(runs, axis=0), np.max(runs, axis=0)
+    print(f"{steps:2} steps, truth {truth:5.2f}: ", end="")
+    print(f"ordinary {low[0]:5.2f} to {high[0]:5.2f}", end="  ")
+    print(f"weighted {low[1]:5.2f} to {high[1]:5.2f}", end="  ")
+    print(f"worth {np.median(runs, axis=0)[2]:2.0f}")
 ```
 
 ```text output
- 5 steps: truth  1.31  ordinary  1.46  weighted  1.37  worth 431.0 games
-10 steps: truth  5.62  ordinary  8.19  weighted  5.96  worth  34.8 games
-20 steps: truth 14.50  ordinary 14.54  weighted 14.02  worth   5.2 games
+ 5 steps, truth  1.31: ordinary  1.05 to  1.77  weighted  1.18 to  1.44  worth 85
+10 steps, truth  5.62: ordinary  3.04 to 12.91  weighted  4.81 to  6.34  worth 10
+20 steps, truth 14.50: ordinary  1.35 to 31.87  weighted 11.00 to 14.58  worth  4
 ```
 
-5,000 games of 20 steps are worth about five.
+For 20 steps, the ordinary estimate can be anything, and the weighted one is mostly too low. The last column is the median of `effective`: 1,000 long games are worth about four.
 
 ### Rules
 
@@ -87,7 +92,7 @@ Each step multiplies the spread of the weights. Here, the mean of $w^2$ grows by
 
 ## Explanation
 
-Report `effective` next to every estimate of this kind. If it is 5, the estimate is a guess, however many games there were.
+Report `effective` next to every estimate of this kind. If it is 5, the estimate is a guess, however many games there were. And even that is too hopeful for long games. It knows only the weights that came up. The heaviest games are so rare under the coin that they are usually missing from the logs, and then nothing in the logs says so.
 
 For long games, one uses more structure. A reward after three steps only depends on the first three actions, so it needs only their factors. That is *per-decision* importance sampling. Others cut off large weights, and accept that the result leans a little.
 

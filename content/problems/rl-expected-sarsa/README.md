@@ -42,7 +42,7 @@ lr 0.5:  sarsa -18.0  expected_sarsa -17.3
 lr 1.0:  sarsa -48.4  expected_sarsa -16.8
 ```
 
-With `lr` 1, every step overwrites what the table knew. SARSA forgets everything at the first bad luck. In a world without chance, expected SARSA has nothing to forget.
+With `lr` 1, every step overwrites what the table knew. SARSA forgets everything at the first bad luck, and what it earns depends on when that was: over 20 seeds, between -17 and -149. In a world without chance, expected SARSA has nothing to forget, and earns -16.8 with every one of them.
 
 ### Rules
 
