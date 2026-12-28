@@ -24,10 +24,10 @@ def test_names_and_calls_are_refused():
     assert refused("(1).real") == "not allowed: Attribute" and refused("[1][0]") == "not allowed: Subscript"
 
 
-def test_nothing_is_run_before_it_is_refused(tmp_path):
-    f = tmp_path / "made"
-    assert refused(f"1 + open({str(f)!r}, 'w').write('x')") == "not allowed: Call"
-    assert not f.exists()
+def test_nothing_is_run_before_it_is_refused(tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    assert refused("1 + open('made', 'w').write('x')") == "not allowed: Call"
+    assert not (tmp_path / "made").exists()
 
 
 def test_other_constants_are_no_numbers():

@@ -55,7 +55,7 @@ __import__('os').getcwd() -> not allowed: Call
 - The parts are looked at from left to right, and the first problem that is found is reported.
 - If the base is 0, 1 or −1, or the exponent is not above 0, no power is too large.
 - A decimal number that grows beyond what Python can hold, as in `9.9 ** 400`, raises an `OverflowError` there. Here it is `"too large"` as well.
-- Texts have at most 100 characters.
+- Texts have at most 100 characters. Spaces at the beginning and at the end do not matter, though `ast.parse` minds the first ones.
 
 ### Hints
 
