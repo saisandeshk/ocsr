@@ -343,3 +343,6 @@ math-big-o-notation: [perf-algorithm-complexity-vs-constants]
 systems-perf-magnitude-pruning: [compiler-unstructured-sparsity]
 systems-perf-iterative-pruning-schedule: [compiler-pruning]
 systems-perf-torchscript-onnx-export: [inference-onnx-export]
+
+# seeing
+research-yolo-decode-xy: [research-yolo-cell-index, research-yolo-confidence]
