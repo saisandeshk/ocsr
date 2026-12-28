@@ -1,6 +1,6 @@
 // What to do in a topic, and opening it: its workspace, a lesson, an exercise, a problem, a book, a video.
 import type { LessonRef, Resource, Source, Step, Topic, Workspace } from "../../../../shared/types";
-import { finished, lessonsOf, made, type Marks } from "../../../../shared/progress";
+import { finished, lessonsOf, made, setsOf, type Marks } from "../../../../shared/progress";
 import { roadmap } from "../../core/atlas.svelte";
 import { api } from "../../core/api";
 import { desk, identify, nameOf } from "../../core/desk.svelte";
@@ -45,7 +45,9 @@ export function nextStep(t: Topic, marks: Marks): Next | null {
     return { verb: "Start with", title: main.title, open: () => resource(main) };
   const step = t.projects.flatMap((p) => p.steps).find((s) => !made(marks[s.ref]));
   if (step) return { verb: "Build", title: step.title, open: () => exercise(step) };
-  const p = t.practice.flatMap((s) => s.problems).find((x) => !made(marks[x.ref]));
+  const p = setsOf(t)
+    .flatMap((s) => s.problems)
+    .find((x) => !made(marks[x.ref]));
   return p ? { verb: "Solve", title: p.title, open: () => problem(p) } : null;
 }
 

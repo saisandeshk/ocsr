@@ -1,5 +1,5 @@
 // What the reader has done, and what that says about a topic. The server and the client use the same rules.
-import type { Topic } from "./types.ts";
+import type { ProblemSet, Topic } from "./types.ts";
 
 /** Times, in milliseconds. `done`: the reader said so. `passed`: the tests did. `due`: when a review of it falls due. */
 export type Mark = { opened?: number; read?: number; done?: number; passed?: number; due?: number };
@@ -35,6 +35,29 @@ export function apply(old: Mark | undefined, change: Change, now = Date.now()): 
 
 export const lessonsOf = (t: Topic) => t.parts.flatMap((p) => p.lessons);
 export const tasksOf = (t: Topic) => [...t.projects.flatMap((p) => p.steps), ...t.practice.flatMap((s) => s.problems)];
+const LEVELS = ["Beginner", "Intermediate", "Advanced", "Mastery"];
+/** Up to so many problems of a station stand in one list. */
+const FEW = 15;
+/** The problems of a station in the groups in which it shows them. Few are one list, the first steps first. Of many, those whose
+ *  group has only one or two stand together at the end. */
+export function setsOf(t: Topic): ProblemSet[] {
+  const all: ProblemSet[] = [];
+  const seen = new Set<string>();
+  for (const s of t.practice) {
+    const problems = s.problems.filter((p) => !seen.has(p.ref) && seen.add(p.ref));
+    const same = all.find((x) => x.title === s.title);
+    if (same) same.problems.push(...problems);
+    else if (problems.length) all.push({ ...s, problems });
+  }
+  const together = (ref: string, title: string, of: ProblemSet[]): ProblemSet => ({
+    ref: `${t.id}/${ref}`,
+    title,
+    problems: of.flatMap((s) => s.problems).sort((a, b) => LEVELS.indexOf(a.level) - LEVELS.indexOf(b.level)),
+  });
+  if (all.length > 1 && seen.size <= FEW) return [together("problems", "Problems", all)];
+  const small = all.filter((s) => s.problems.length < 3);
+  return small.length < 2 ? all : [...all.filter((s) => !small.includes(s)), together("others", "Others", small)];
+}
 const LATE = 3 * 86_400_000;
 /** "1 lesson", "12 lessons". */
 export const many = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;

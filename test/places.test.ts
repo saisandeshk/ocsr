@@ -10,7 +10,7 @@ import { before as rests, onward, way } from "../client/src/features/map/graph.t
 import { line, route, system, type Scene } from "../client/src/features/map/layout.ts";
 import { search } from "../client/src/features/map/search.ts";
 import { due } from "../client/src/ui/ago.ts";
-import { standing, type Marks } from "../shared/progress.ts";
+import { setsOf, standing, type Marks } from "../shared/progress.ts";
 import type { Atlas, WorkspaceCard } from "../shared/types.ts";
 import { type Desk, openApp, patience, root } from "./lib/desk.ts";
 import { scratch } from "./lib/scratch.ts";
@@ -514,3 +514,52 @@ test(
     }
   },
 );
+
+test("a station with few problems shows them in one list, the first steps first; of many, small groups stand together", () => {
+  const problem = (ref: string, level: string) => ({ ref, title: ref, level });
+  const set = (title: string, ...problems: ReturnType<typeof problem>[]) => ({ ref: title, title, problems });
+  const sets = (...practice: ReturnType<typeof set>[]) =>
+    setsOf({ id: "t", practice } as any).map((s) => [s.title, s.problems.map((p) => p.ref).join(" ")]);
+  const hard = set("Trees", problem("a", "Advanced"), problem("b", "Beginner"));
+  const soft = set("Lists", problem("c", "Intermediate"), problem("d", "Beginner"), problem("a", "Advanced"));
+  assert.deepEqual(sets(hard, soft), [["Problems", "b d c a"]], "each once, by level and then as they came");
+  assert.deepEqual(sets(hard), [["Trees", "a b"]], "a single group keeps its name and its order");
+  assert.deepEqual(sets(), []);
+  const many = (title: string, n: number) =>
+    set(title, ...Array.from({ length: n }, (_, i) => problem(title + i, "Mastery")));
+  assert.deepEqual(
+    sets(hard, many("x", 14), set("Heaps", problem("e", "Beginner")), many("y", 3)).map(([t, l]) => [
+      t,
+      l.split(" ").length,
+    ]),
+    [
+      ["x", 14],
+      ["y", 3],
+      ["Others", 3],
+    ],
+  );
+  assert.deepEqual(
+    sets(many("x", 14), hard, many("y", 3)).map(([t]) => t),
+    ["x", "Trees", "y"],
+    "one small group alone stays where it is",
+  );
+  assert.deepEqual(
+    sets(many("x", 10), set("Same", problem("f", "")), many("y", 9), set("Same", problem("g", ""), problem("h", ""))),
+    [
+      [
+        "x",
+        many("x", 10)
+          .problems.map((p) => p.ref)
+          .join(" "),
+      ],
+      ["Same", "f g h"],
+      [
+        "y",
+        many("y", 9)
+          .problems.map((p) => p.ref)
+          .join(" "),
+      ],
+    ],
+    "two of one name are one",
+  );
+});

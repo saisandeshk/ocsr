@@ -4,7 +4,7 @@
   import { tick } from "svelte";
   import { Check, ChevronRight } from "@lucide/svelte";
   import type { Topic, WorkspaceCard } from "../../../../shared/types";
-  import { finished, made } from "../../../../shared/progress";
+  import { finished, made, setsOf } from "../../../../shared/progress";
   import { api } from "../../core/api";
   import { loadProgress, progress, roadmap, standingOf } from "../../core/atlas.svelte";
   import { desk } from "../../core/desk.svelte";
@@ -63,7 +63,7 @@
           {
             id: "practice",
             title: "Practice",
-            parts: topic.practice.map((s): Part => ({
+            parts: setsOf(topic).map((s): Part => ({
               id: s.ref,
               title: s.title,
               rows: s.problems.map((p) => ({ ref: p.ref, title: p.title, thing: () => problem(p) })),

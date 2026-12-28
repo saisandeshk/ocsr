@@ -2,6 +2,7 @@
   // A topic beside the map: what it is, what is in it, and the way in.
   import { ArrowRight, Route, X } from "@lucide/svelte";
   import type { Topic } from "../../../../shared/types";
+  import { setsOf } from "../../../../shared/progress";
   import { mark, progress, roadmap, standingOf } from "../../core/atlas.svelte";
   import { go } from "../../core/router.svelte";
   import Button from "../../ui/Button.svelte";
@@ -27,6 +28,7 @@
   const others = $derived(topic.paths.filter((p) => p !== home));
   const list = (ids: string[]) => ids.map((i) => roadmap.topic(i)).filter((t) => !!t);
   const count = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
+  const sets = $derived(setsOf(topic));
   const inside = $derived(
     [
       [
@@ -42,10 +44,10 @@
       [
         topic.practice.length && "Practice",
         count(
-          topic.practice.reduce((n, s) => n + s.problems.length, 0),
+          sets.reduce((n, s) => n + s.problems.length, 0),
           "problem",
         ),
-        topic.practice.map((s) => s.title).join(", "),
+        sets.length === 1 ? sets[0].problems.map((p) => p.title).join(" · ") : sets.map((s) => s.title).join(", "),
       ],
       [
         topic.resources.length && "Read and watch",

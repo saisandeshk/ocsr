@@ -3,7 +3,7 @@
   import { ArrowRight, BookOpen, Check, ChevronRight, Circle, FileText, Globe, Play, Undo2 } from "@lucide/svelte";
   import type { Knowledge } from "../../../../shared/review";
   import type { Resource, Topic } from "../../../../shared/types";
-  import { finished, made } from "../../../../shared/progress";
+  import { finished, made, setsOf } from "../../../../shared/progress";
   import { api } from "../../core/api";
   import { mark, markAll, progress, roadmap, standingOf } from "../../core/atlas.svelte";
   import { desk, identify } from "../../core/desk.svelte";
@@ -86,7 +86,7 @@
       {
         id: "practice",
         title: "Practice",
-        groups: topic.practice.map((s) => ({
+        groups: setsOf(topic).map((s) => ({
           id: s.ref,
           title: s.title,
           rows: s.problems.map((p) => ({ ref: p.ref, title: p.title, note: p.level, thing: () => problem(p) })),
@@ -109,6 +109,9 @@
           return g.id;
     return sections[0]?.groups[0]?.id;
   });
+  /** Few problems need no group with a name, and nothing to unfold. */
+  const plain = (s: { id: string; groups: Group[] }) =>
+    s.id === "practice" && s.groups.length === 1 && s.groups[0].rows.length <= 15;
   const digits = (rows: Row[]) => Math.max(...rows.map((r) => r.no?.length ?? 0));
   const isOpen = (id: string) => folds[id] ?? id === current;
   const act = (t: Thing, e?: MouseEvent) =>
@@ -241,16 +244,17 @@
       {#if sections.length}<div class="main">
           {#each sections as s (s.id)}<section aria-label={s.title}>
               <h2>{s.title}</h2>
-              {#each s.groups as g (g.id)}{const open = $derived(isOpen(g.id)),
+              {#each s.groups as g (g.id)}{const bare = $derived(plain(s)),
+                  open = $derived(bare || isOpen(g.id)),
                   n = $derived(tally(s.id, g))}
-                <div class={["group", { open }]}>
-                  <button class="head" aria-expanded={open} onclick={() => (folds[g.id] = !open)}>
-                    <span class={["chev", { down: open }]}><ChevronRight size={14} /></span><span class="cut">
-                      {g.title}
-                    </span>{#if g.note && new Set(topic.parts.map((p) => p.course)).size > 1}<small class="cut">
-                        {g.note}
-                      </small>{/if}<span class="num">{n ? `${n} of ` : ""}{g.rows.length}</span>
-                  </button>
+                <div class={["group", { open, bare }]}>
+                  {#if !bare}<button class="head" aria-expanded={open} onclick={() => (folds[g.id] = !open)}>
+                      <span class={["chev", { down: open }]}><ChevronRight size={14} /></span><span class="cut">
+                        {g.title}
+                      </span>{#if g.note && new Set(topic.parts.map((p) => p.course)).size > 1}<small class="cut">
+                          {g.note}
+                        </small>{/if}<span class="num">{n ? `${n} of ` : ""}{g.rows.length}</span>
+                    </button>{/if}
                   {#if open}<ol>
                       {#each g.rows as r (r.ref)}{const done = $derived(ends(s.id, r.ref))}
                         <li class={{ done }}>
@@ -435,6 +439,12 @@
   }
   .group:last-child {
     border-bottom: 1px solid var(--line);
+  }
+  .bare ol {
+    padding-top: 6px;
+  }
+  .bare .row {
+    padding-left: 8px;
   }
   .head {
     display: flex;
