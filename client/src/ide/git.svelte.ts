@@ -59,6 +59,8 @@ class Git {
     this.timer = window.setTimeout(() => void this.refresh(), ms);
   }
   private async draw(d: Doc) {
+    // This comes a moment after a change, and the workspace may have been left in it.
+    if (!desk.ws || d.model.isDisposed()) return;
     const old = await this.committed(d.path);
     if (d.model.isDisposed()) return;
     if (old === null) return ide.mark("git", d.path, []);
