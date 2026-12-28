@@ -352,3 +352,7 @@ dl-generative-gan: [research-gan-discriminator-loss, research-gan-generator-loss
 research-aae-encoder-loss: [research-aae-recon-mse, research-aae-prior-sample]
 dl-generative-vq-vae: [research-vq-nearest-code, research-vq-quantize, research-vq-loss]
 research-glow-affine-coupling: [research-glow-actnorm, research-glow-logdet-1x1]
+research-moco-enqueue: [research-moco-info-nce, research-moco-momentum-update]
+research-byol-loss: [research-byol-ema-update, research-byol-symmetric-loss]
+research-cpc-mi-bound: [research-cpc-loss, research-cpc-bilinear-score]
+research-dim-jsd-estimate: [research-dim-softplus, research-dim-discriminator-score]
