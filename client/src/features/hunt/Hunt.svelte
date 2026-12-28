@@ -57,7 +57,7 @@
   });
   const over = $derived(!!h?.end);
   /** Whoever has found one knows how it goes. */
-  const practised = $derived(
+  const practiced = $derived(
     Object.keys(progress.marks).some((r) => r.startsWith("hunt/") && progress.marks[r].passed),
   );
   const begun = $derived(!!h?.path && h.state !== "new");
@@ -244,7 +244,7 @@
           </details>
         {:else}
           <p class="lead">
-            {#if practised}This program is right but for one place.{:else}This program is right but for one place. Read
+            {#if practiced}This program is right but for one place.{:else}This program is right but for one place. Read
               it, run it, follow it in the debugger, and mend it. Check says when it does what it should.{/if}
           </p>
           {#if h.spoils && h.state === "new"}<p class="small">

@@ -1,4 +1,4 @@
-// All there is to practise, as a whole: the sets of problems and the projects of every station, each of them once. What has been begun,
+// All there is to practice, as a whole: the sets of problems and the projects of every station, each of them once. What has been begun,
 // what comes next, and what goes with a part of a course.
 import { coursesOf } from "../../../../shared/courses";
 import { nameOf } from "../../../../shared/labs";

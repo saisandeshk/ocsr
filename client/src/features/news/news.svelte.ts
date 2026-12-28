@@ -47,7 +47,7 @@ export const editions: { day: string; line: string; note?: string; things: Thing
       },
       {
         title: "A lesson leads to its problems",
-        text: "At its end stand the problems that train what it teaches, the first ones first. A problem says in which lesson its idea is taught, and when it is solved the next one about it follows. Today picks from them as well. 514 lessons of your courses have some.",
+        text: "At its end stand the problems that train what it teaches, the first ones first. A problem says in which lesson its idea is taught, and when it is solved the next one about it follows. Today picks from them as well. More than 560 lessons of your courses have some.",
         try: {
           label: "Read about prefix sums",
           run: () => openDoc("data-structures-and-algorithms/prefix-sums-and-difference-arrays"),
@@ -86,7 +86,7 @@ export const editions: { day: string; line: string; note?: string; things: Thing
       {
         title: "All practice in one place",
         keys: "Alt+P",
-        text: "Every problem, project and mistake, found by a word, at its station or by how hard it is. What you have begun waits at the top, and Surprise me (Alt Shift S, from anywhere) picks one for you. The parts of a course say what to practise them with.",
+        text: "Every problem, project and mistake, found by a word, at its station or by how hard it is. What you have begun waits at the top, and Surprise me (Alt Shift S, from anywhere) picks one for you. The parts of a course say what to practice them with.",
         try: { label: "Open practice", run: () => go("/practice") },
       },
       {

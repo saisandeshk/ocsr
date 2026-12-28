@@ -26,7 +26,7 @@ registerLookup({
         icon: Hammer,
         run: () => void makings.start(s).catch(fail),
       }));
-    // Whoever types something else says what they want to practise.
+    // Whoever types something else says what they want to practice.
     return q.length > 5 && now
       ? [
           ...found,

@@ -343,7 +343,7 @@ export class Maker {
         }[o.wish?.level ?? "same"],
       o.wish?.words && `What they wish for, in their own words: ${o.wish.words.slice(0, 500)}`,
       near.length &&
-        `The desk has these exercises already:\n${near.map((n, i) => `${i + 1}. ${n.title}${n.part ? ` (${n.part})` : ""}`).join("\n")}\nMake one of your own all the same, and not the same as one of these. At the very end, after the tests, add the line === ALSO and under it the numbers of up to three of them that let one practise the same idea, the best first. Most of them have nothing to do with it: then write 0.`,
+        `The desk has these exercises already:\n${near.map((n, i) => `${i + 1}. ${n.title}${n.part ? ` (${n.part})` : ""}`).join("\n")}\nMake one of your own all the same, and not the same as one of these. At the very end, after the tests, add the line === ALSO and under it the numbers of up to three of them that let one practice the same idea, the best first. Most of them have nothing to do with it: then write 0.`,
       "Make the exercise.",
     ]
       .filter(Boolean)

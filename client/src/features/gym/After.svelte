@@ -12,7 +12,7 @@
 </script>
 
 {#if all.length}<section aria-label="Practice">
-    <h2 id="practice">Practise this</h2>
+    <h2 id="practice">Practice this</h2>
     <p>
       {all.length === 1
         ? "A problem that trains what this lesson teaches."

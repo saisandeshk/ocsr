@@ -10,7 +10,7 @@ export type Sight = {
   /** A short name, or nothing when there is nothing to see just now. */ title: () => string | null | undefined | false;
   get: () => string | null | undefined | Promise<string | null | undefined>;
   /** Questions this usually brings up. */ offers?: () => string[];
-  /** The stretches of it that somebody can be asked about, or practise. The first is the one they are in. */ scopes?: () => Scope[];
+  /** The stretches of it that somebody can be asked about, or practice. The first is the one they are in. */ scopes?: () => Scope[];
   /** Why there are none, while there are none: one sentence. */ none?: () => string;
 };
 /** A stretch of what one reads or watches: a chapter, a section, some pages. */

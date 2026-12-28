@@ -1,5 +1,5 @@
 <script lang="ts">
-  // Under the lessons of a part of a course: what there is to practise it with, and the stations of the map where all the rest of it is.
+  // Under the lessons of a part of a course: what there is to practice it with, and the stations of the map where all the rest of it is.
   import { Check } from "@lucide/svelte";
   import type { RouteStage } from "../../../../shared/types";
   import { nameOf } from "../../../../shared/labs";
@@ -12,7 +12,7 @@
   import { doneIn, gym, isMade, nextIn, type Task } from "./gym.svelte";
   let { stage, course }: { stage: RouteStage; course: string } = $props();
   const own = $derived(labs.forPart(course, Number(stage.no)));
-  // What its lessons are practised with. Where nobody has said that, what is called like it.
+  // What its lessons are practiced with. Where nobody has said that, what is called like it.
   const sets = $derived.by((): { id: string; no?: string; title: string; size: number; done: number; next: Task }[] => {
     const own = stage.steps.flatMap((s) => {
       const all = s.ref ? gym.forLesson(s.ref) : [];
@@ -56,7 +56,7 @@
               />{/if}
           </button>{/each}
       </dd>{/if}
-    {#if sets.length}<dt class="label">Practise it</dt>
+    {#if sets.length}<dt class="label">Practice it</dt>
       <dd>
         {#each sets as s (s.id)}<button
             class="set"

@@ -1,4 +1,4 @@
-# What to practice after a lesson: the problems of TrenTorch that train what it teaches. The first ones are those to do first. A lesson is
+# What to practice after a lesson: the problems that train what it teaches. The first ones are those to do first. A lesson is
 # known by its course and its name, as in its address. A problem has one place in a course, and may have one in several.
 #
 # server/modules/content/library.ts reads this; test/content.test.ts fails when a lesson or a problem named here does not exist.
@@ -215,7 +215,8 @@ llms-from-scratch:
   rotary-embeddings-in-code: [seq-embeddings-rope, research-rope-relative-dot, research-rope-frequencies, research-rope-rotate]
   weight-tying-between-input-and-output: [txf-lm-weight-tying, txf-modern-untied-embeddings]
   the-problem-attention-solves:
-    [research-bahdanau-additive-scores, research-bahdanau-attention-weights, research-bahdanau-context-vector]
+    [seq-rnn-seq2seq-bottleneck, research-bahdanau-additive-scores, research-bahdanau-attention-weights,
+    research-bahdanau-context-vector, research-seq2seq-reverse-source]
   attention-without-weights: [problem-167-attention-weighted-sum]
   queries-keys-and-values: [lm-cross-attention]
   scaled-dot-product-attention:
@@ -235,12 +236,15 @@ llms-from-scratch:
   counting-parameters-and-memory: [systems-perf-parameter-counting, lm-parameter-and-flop-counting, lm-training-memory-accounting]
   initialising-the-model: [dl-training-weight-initialization, research-he-init-std]
   from-gpt-2-to-modern-models: [research-llama-hidden-dim, txf-modern-logit-scaling, research-llama-swiglu, research-llama-rmsnorm]
-  the-key-value-cache: [inf-kv-autoregressive-cache, problem-194-kv-cache-append, inf-kv-memory-footprint]
+  the-key-value-cache:
+    [systems-distributed-benchmark-with-vs-without-cache, inf-kv-autoregressive-cache, problem-194-kv-cache-append,
+    inf-kv-memory-footprint]
   multi-query-and-grouped-query-attention:
     [seq-attention-grouped-query-attention, research-gqa-expand-kv, research-gqa-group-index, research-mqa-attention,
     research-mqa-kv-elems]
   multi-head-latent-attention: [inf-attn-multi-head-latent]
-  sliding-window-and-sparse-attention: [txf-modern-sliding-window-attention, txf-modern-attention-sinks]
+  sliding-window-and-sparse-attention:
+    [txf-modern-sliding-window-attention, txf-modern-attention-sinks, research-luong-local-window]
   mixture-of-experts-the-idea: [txf-llmeng-mixture-of-experts]
   routing-and-load-balancing: [research-switch-load-balancing, research-switch-capacity, research-switch-routing]
   recurrent-models-revisited:
@@ -252,14 +256,15 @@ llms-from-scratch:
   deduplication: [txf-llmeng-deduplication]
   data-mixtures-and-domain-weights: [lm-temperature-data-mixtures]
   synthetic-data: [production-synthetic-data-templated-pair-generation, production-synthetic-data-quality-filter]
-  storing-and-streaming-tokens: [txf-llmeng-sequence-packing]
+  storing-and-streaming-tokens: [perf-zero-copy-batch-loading, txf-llmeng-sequence-packing]
   the-training-step: [txf-lm-next-token-cross-entropy, dl-training-assemble-training-loop, txf-lm-training-loop]
   writing-adamw-in-code: [dl-training-adam-bias-correction, dl-training-adam-full-update, dl-training-adamw-decoupled-weight-decay]
   learning-rate-warmup-and-decay: [dl-training-lr-warmup-cosine-decay, lm-warmup-stable-decay-schedule]
   gradient-clipping: [dl-training-gradient-clipping]
   gradient-accumulation: [txf-llmeng-gradient-accumulation]
   mixed-precision-training: [systems-perf-fp16-bf16-representable-range, systems-perf-loss-scaling, systems-perf-autocast-concept]
-  evaluation-during-training: [txf-lm-perplexity]
+  measuring-throughput: [perf-gpu-utilization-tracker]
+  evaluation-during-training: [txf-lm-perplexity, dl-training-weight-average]
   loss-spikes-and-instabilities: [txf-llmeng-reading-loss-curves]
   checkpointing-and-resuming: [txf-llmeng-resume-from-checkpoint]
   scaling-laws-in-practice:
@@ -277,12 +282,15 @@ llms-from-scratch:
   why-a-pretrained-model-is-not-an-assistant: [research-gpt3-few-shot-prompt]
   instruction-datasets: [rl-alignment-instruction-vs-pretraining-datasets]
   chat-templates-and-loss-masking: [lm-sft-loss-mask, rl-alignment-supervised-fine-tuning-response-loss-mask]
+  packing-and-padding: [problem-174-packed-sequence-lengths]
   low-rank-adaptation: [rl-alignment-lora-low-rank-adapters, research-lora-param-count, rl-alignment-full-finetune-vs-lora-comparison]
   implementing-lora-from-scratch: [research-lora-delta, research-lora-forward]
   qlora-and-quantised-fine-tuning: [rl-alignment-qlora-quantized-lora, lm-nf4-normalfloat]
   other-efficient-methods: [rl-alignment-adapter-methods-prefix-prompt-tuning]
   collecting-preference-data: [rl-alignment-preference-datasets-chosen-rejected]
-  training-a-reward-model: [rl-alignment-reward-modeling-bradley-terry, lm-reward-model-loss, research-preference-probability]
+  training-a-reward-model:
+    [rl-alignment-reward-modeling-bradley-terry, lm-reward-model-loss, research-preference-probability,
+    research-preference-reward-nll]
   the-rlhf-pipeline: [rl-alignment-rlhf-pipeline-memory-cost]
   policy-gradients-for-language-models: [rl-alignment-policy-gradient-loss, rl-alignment-generalized-advantage-estimation]
   ppo-for-language-models: [rl-alignment-ppo-clipped-surrogate-objective, lm-kl-penalized-rewards, research-ppo-total-loss]
@@ -310,7 +318,8 @@ llms-from-scratch:
   multimodal-training: [research-clip-logits, research-clip-symmetric-loss]
   tool-use-and-function-calling: [agentic-parse-tool-call, agentic-validate-tool-arguments]
   agents-loops-of-thought-and-action:
-    [agentic-loop-minimal-react, agentic-loop-stop-step-time-budget, agentic-loop-detect-repeating-action]
+    [agentic-loop-minimal-react, agentic-loop-stop-step-time-budget, agentic-loop-detect-repeating-action,
+    agentic-loop-decompose-goal-subtasks, agentic-memory-retrieval-score]
 
 mathematics-for-llms:
   dot-products-and-similarity: [linear-algebra-cosine-similarity, math-dot-product-norms]
@@ -338,9 +347,10 @@ mathematics-for-llms:
   jacobians-and-the-chain-rule: [math-chain-rule, problem-13-jacobian-by-finite-differences, math-jacobian]
   gradient-of-a-linear-layer: [dl-training-linear-backward, dl-core-backward-matmul]
   gradient-of-softmax-and-cross-entropy: [dl-core-cross-entropy-loss]
-  computational-graphs: [dl-core-graph-node, dl-core-topological-sort]
+  computational-graphs: [dl-core-graph-node, dl-core-topological-sort, mlc-numpy-interpreter-tensor-ir]
+  forward-mode-differentiation: [problem-11-finite-difference-derivative]
   reverse-mode-differentiation-and-backpropagation:
-    [dl-core-backward-addition, dl-core-backward-multiplication, dl-core-minimal-autograd-engine]
+    [dl-core-backward-addition, dl-core-backward-multiplication, dl-core-minimal-autograd-engine, mlc-reverse-autodiff-graph-ir]
   checkpointing-and-higher-order-derivatives: [math-hessian, systems-distributed-gradient-checkpointing]
   softmax-and-logits: [dl-activation-softmax, problem-133-softmax-temperature]
   maximum-likelihood: [math-likelihood-estimation, problem-20-mle-of-gaussian-mean]
@@ -349,6 +359,8 @@ mathematics-for-llms:
   kl-divergence: [math-kl-divergence]
   mutual-information: [math-mutual-information]
   contrastive-losses-and-noise: [research-ns-loss, vision-vit-info-nce, research-simclr-nt-xent]
+  rounding-machine-epsilon-and-units-in-the-last-place: [numpy-arange-and-linspace]
+  compensated-and-pairwise-summation: [mlc-kernel-splitting-reduce]
   low-precision-formats: [systems-perf-fp16-bf16-representable-range]
   mixed-precision-and-loss-scaling: [systems-perf-loss-scaling, dist-loss-scaling-underflow]
   stable-softmax-and-logsumexp: [seq-attention-softmax-last-axis, problem-155-stable-logsumexp]
@@ -357,7 +369,7 @@ mathematics-for-llms:
   outliers-and-block-scaling: [inf-quant-per-channel, inf-quant-fp8-blockwise]
   xavier-and-he-initialisation: [dl-training-weight-initialization, research-he-init-std]
   gradients-through-depth: [seq-rnn-bptt-vanishing-exploding, dl-training-vanishing-exploding-gradients]
-  residual-connections-as-identity-paths: [research-residual-gradient, research-residual-stack]
+  residual-connections-as-identity-paths: [research-residual-gradient, research-residual-stack, research-highway-layer]
   normalisation-and-signal-scale: [txf-block-layer-norm-forward, txf-block-rmsnorm]
   the-neural-tangent-kernel: [research-ntk-linear-kernel, research-ntk-arc-cosine, research-ntk-kernel-ridge]
   gradient-descent-as-repeated-local-steps: [math-gradient-descent, problem-134-sgd-update]
@@ -366,7 +378,8 @@ mathematics-for-llms:
   momentum: [dl-training-sgd-momentum, dl-training-nesterov-momentum]
   adaptive-methods-adagrad-rmsprop-and-adam: [dl-training-adagrad, dl-training-adam-bias-correction, dl-training-adam-full-update]
   weight-decay-and-adamw: [dl-training-adamw-decoupled-weight-decay]
-  learning-rate-schedules: [dl-training-lr-warmup-cosine-decay, dl-training-onecyclelr]
+  learning-rate-schedules: [dl-training-lr-warmup-cosine-decay, dl-training-onecyclelr, research-sgdr-cosine-lr]
+  preconditioning-and-second-order-ideas: [research-sophia-clipped-step]
   orthogonalised-updates-shampoo-and-muon: [research-shampoo-inverse-root, research-shampoo-accumulate, dl-training-muon]
   double-descent-and-overparameterisation: [dl-training-overparameterization-double-descent, research-double-descent-min-norm]
   scaling-laws-for-loss: [research-scaling-power-law-loss, research-scaling-fit-exponent]
@@ -387,6 +400,8 @@ mathematics-for-llms:
   collective-operations: [systems-distributed-collective-communication-primitives]
   cost-models-for-communication: [dist-allreduce-communication]
   sharding-matrix-multiplication: [research-megatron-tp-matmul, systems-distributed-tensor-parallel-matmul]
+  tiling-and-data-reuse: [mlc-loop-tiling-interchange, compiler-cache-oblivious, mlc-register-blocking-intensity]
+  reliability-arithmetic: [dist-fault-tolerance]
 
 scaling-llms:
   counting-the-cost-of-training: [lm-parameter-and-flop-counting, systems-perf-flops-estimation]
@@ -396,11 +411,16 @@ scaling-llms:
   arithmetic-intensity-in-one-picture: [inf-arithmetic-intensity-bottleneck]
   the-roofline-for-a-real-chip: [systems-perf-roofline-model, inf-roofline-model-analysis]
   precision-formats-in-hardware: [systems-perf-fp16-bf16-representable-range]
+  power-cooling-and-failures: [perf-power-efficiency]
   the-cuda-programming-model: [mlc-map-cuda-grid-dimensions]
   shared-memory-and-tiling: [mlc-loop-tiling-interchange]
+  bank-conflicts-and-occupancy: [perf-gpu-utilization]
+  reductions-and-warp-shuffles: [mlc-kernel-splitting-reduce]
   a-fast-matrix-multiply: [mlc-register-blocking-intensity]
   kernel-fusion: [systems-perf-kernel-fusion, inf-kernel-fusion-memory-savings]
-  compilers-and-profilers: [mlc-algebraic-simplification, mlc-uop-graph-toposort, systems-perf-torch-compile-graph-compilation]
+  compilers-and-profilers:
+    [mlc-numpy-interpreter-tensor-ir, mlc-algebraic-simplification, mlc-uop-graph-toposort,
+    systems-perf-torch-compile-graph-compilation, mlc-kernel-cache-hashing, systems-perf-torchscript-onnx-export]
   online-softmax-revisited: [research-flash-online-softmax-merge]
   flashattention-the-forward-pass: [txf-modern-flash-attention, research-flash-causal-block-skip, research-flash-hbm-bytes]
   flashattention-2-and-3: [research-fa2-deferred-normalization, research-fa2-num-blocks]
@@ -411,13 +431,15 @@ scaling-llms:
   collective-operations: [systems-distributed-collective-communication-primitives, dist-all-reduce]
   the-cost-of-a-collective: [dist-allreduce-communication]
   data-parallelism:
-    [systems-distributed-data-parallelism-gradient-averaging, systems-distributed-dataparallel-vs-distributeddataparallel]
+    [systems-distributed-data-parallelism-gradient-averaging, systems-distributed-dataparallel-vs-distributeddataparallel,
+    dist-asynchronous-sgd]
   overlapping-communication-with-backward: [dist-communication-overlap]
   zero-stage-1-sharding-optimiser-states: [research-zero-partition-bounds, systems-distributed-zero-optimizer-state-sharding]
   zero-stage-2-and-3-sharding-gradients-and-weights:
     [research-zero-shard-size, research-zero-memory-per-gpu, dist-zero-memory-optimization]
   fully-sharded-data-parallel-in-practice: [research-fsdp-padded-numel, research-fsdp-shard-numel, research-fsdp-memory-per-rank]
-  large-batches-and-their-limits: [research-goyal-scaled-lr, research-goyal-warmup, lm-critical-batch-size]
+  large-batches-and-their-limits:
+    [research-goyal-scaled-lr, research-goyal-warmup, lm-critical-batch-size, research-lars-update, research-lamb-update]
   splitting-a-matrix-multiply: [research-megatron-column-shard, research-megatron-row-allreduce, research-megatron-tp-matmul]
   tensor-parallelism-for-the-feed-forward-network: [systems-distributed-tensor-parallel-matmul]
   ring-attention: [systems-distributed-ring-attention-online-softmax]
@@ -443,6 +465,7 @@ scaling-llms:
   speculative-decoding-the-proof: [research-spec-acceptance, research-spec-residual, research-spec-expected-tokens]
   draft-models-medusa-and-eagle: [production-inference-simulate-speculative-decoding]
   structured-output-at-speed: [lm-grammar-constrained-decoding]
+  routing-and-load-balancing: [inference-model-serving]
   autoscaling: [inf-price-latency-under-slo]
   semantic-caching-and-model-routing: [production-inference-pick-model-under-budget]
   cost-engineering: [inference-cost-per-inference]
@@ -469,8 +492,8 @@ databases:
   data-types-that-bite-2-time-json-uuids-arrays-and-enums: [db-sql-date-diff]
   rows-versus-columns: [data-storage-columnar-storage]
   choosing-a-victim-lru-and-clock: [data-storage-lru-cache, sheet-lru-cache]
-  why-indexes-exist: [db-sql-perf-indexing-basics]
   the-btree-and-searching-it: [data-storage-btree-index]
+  composite-indexes-and-column-order: [db-sql-perf-indexing-basics]
   bloom-filters: [data-storage-bloom-filter]
   plans-are-trees-of-operators: [data-storage-query-pipeline]
   joins-3-hash-join: [data-storage-joins]
@@ -504,23 +527,30 @@ building-ml-software:
   inheritance-composition-and-protocols: [python-oop-inheritance-duck-typing, python-oop-matrix-hierarchy]
   errors-and-exceptions-as-part-of-an-interface:
     [python-errors-exceptions-and-flow, python-errors-try-except-else-finally, python-errors-raising-custom-exceptions]
+  measure-first-timing-code-honestly: [perf-cython-vs-python]
+  profiling-finding-where-the-time-goes: [perf-profiling]
   vectorization-moving-loops-out-of-python:
     [numpy-elementwise-operations, numpy-vectorized-vs-loop-speed, numpy-boolean-comparisons, systems-perf-vectorize-naive-loop]
   columnar-data-pandas-arrow-and-polars:
     [data-science-pandas-series-alignment, data-science-pandas-groupby-aggregate, data-science-pandas-merge-join]
+  using-less-memory: [perf-zero-copy-batch-loading]
   shapes-strides-and-the-offset-formula: [numpy-strides-contiguity, mlc-view-shape-strides]
   views-reshape-transpose-and-slicing-without-copying:
     [numpy-slicing-and-views, numpy-view-vs-copy-classification, numpy-reshaping, numpy-views-ownership]
   broadcasting: [dl-tensor-broadcasting-rules, numpy-broadcasting-rule, numpy-practical-broadcasting-patterns]
+  elementwise-operations-and-the-strided-iterator: [dl-tensor-elementwise-ops]
   reductions-along-axes: [numpy-aggregation-axes, dl-tensor-reduction-ops]
   matrix-multiplication-batched: [dl-tensor-matmul]
-  indexing-with-arrays-gathers-masks-and-scatters: [numpy-fancy-indexing, numpy-conditional-selection]
+  indexing-with-arrays-gathers-masks-and-scatters: [dl-tensor-indexing-slicing, numpy-fancy-indexing, numpy-conditional-selection]
   fast-kernels-in-c-elementwise-reductions-and-a-blocked-matmul: [mlc-loop-tiling-interchange, mlc-register-blocking-intensity]
-  derivatives-three-ways-symbolic-numeric-and-automatic: [math-derivatives-first-principles, problem-11-finite-difference-derivative]
+  choosing-a-concurrency-model-a-parallel-data-loader: [perf-i-o-bottleneck]
+  derivatives-three-ways-symbolic-numeric-and-automatic: [math-derivatives-first-principles, compiler-symbolic-diff]
+  forward-mode-with-dual-numbers: [problem-11-finite-difference-derivative]
   reverse-mode-on-scalars-a-tiny-autograd:
     [dl-core-backward-addition, dl-core-backward-multiplication, dl-core-graph-node, dl-core-topological-sort,
     dl-core-minimal-autograd-engine]
   gradients-of-matmul-softmax-and-cross-entropy: [dl-core-backward-matmul]
+  the-graph-at-run-time-memory-no_grad-and-in-place-updates: [mlc-numpy-interpreter-tensor-ir]
   checking-gradients-and-debugging-autograd: [dl-core-numerical-gradient-checking]
   modules-parameters-children-and-state: [dl-training-module-base-class]
   layers-linear-activations-and-sequential:
@@ -535,7 +565,7 @@ building-ml-software:
     [dl-training-gradient-clipping, dl-training-lr-warmup-cosine-decay, dl-training-assemble-training-loop]
   regularization-dropout-weight-decay-and-normalization:
     [dl-training-dropout, dl-training-early-stopping, dl-training-batchnorm, dl-training-group-norm, dl-training-label-smoothing]
-  embeddings-learning-from-ids: [seq-embeddings-token-embedding-lookup, seq-embeddings-embedding-backward]
+  embeddings-learning-from-ids: [seq-embeddings-token-embedding-lookup, seq-embeddings-embedding-backward, dl-tabular-embeddings]
   saving-loading-and-reproducing-a-model: [production-ml-reproducibility-seeding, production-ml-model-registry-versioning]
   where-data-comes-from-and-what-it-is-not:
     [python-content-hash-and-cache-path, python-directory-manifest, python-diff-manifests, production-ml-dataset-versioning-hashing]
@@ -543,7 +573,9 @@ building-ml-software:
   asking-questions-in-sql-joins-aggregates-and-windows:
     [db-sql-join, db-sql-group-by, db-sql-having, db-sql-row-number, db-sql-lag, db-sql-cte]
   cleaning-missing-values-outliers-and-units: [data-science-missingness-patterns, math-outlier-detection, math-missing-values]
-  splits-that-match-the-question: [data-science-data-splits, math-stratified-sampling]
+  splits-that-match-the-question:
+    [data-science-data-splits, math-stratified-sampling, evaluation-splitting-and-resampling,
+    evaluation-model-selection-class-imbalance]
   leakage-when-the-test-set-knows-too-much: [evaluation-standard-scaler-no-leakage, math-data-leakage]
   imbalanced-classes-and-costly-errors:
     [evaluation-threshold-optimization, evaluation-cost-sensitive-error, classification-weighted-bce, data-science-class-imbalance]
@@ -565,9 +597,10 @@ building-ml-software:
   histogram-boosting-making-it-fast: [ensembles-newton-leaf-weights, ensembles-regularized-boosting, ensembles-histogram-boosting]
   structure-without-labels-k-means-and-pca:
     [unsupervised-kmeans-assignment, unsupervised-kmeans-centroid-update, unsupervised-kmeans-plus-plus-init,
-    unsupervised-pca-projection, manifold-pca-explained-variance-ratio, unsupervised-silhouette-score]
+    unsupervised-pca-projection, manifold-pca-explained-variance-ratio, unsupervised-silhouette-score,
+    problem-102-pca-reconstruction]
   explaining-models-permutation-importance-partial-dependence-and-shap:
-    [research-shap-exact-shapley, research-shap-additivity, research-shap-linear]
+    [problem-84-feature-importance-from-splits, research-shap-exact-shapley, research-shap-additivity, research-shap-linear]
   choosing-a-metric-for-the-decision:
     [evaluation-classification-metrics, eval-auc-rank-statistic, evaluation-classification-average-precision,
     evaluation-regression-r2-score]
@@ -594,12 +627,15 @@ building-ml-software:
   transfer-learning-and-fine-tuning: [vision-freeze-by-depth, vision-layerwise-lr-decay, vision-transfer-weights]
   distribution-shift-and-shortcuts-in-vision: [classification-distribution-shift-detection]
   sequence-models-for-sensor-data:
-    [seq-rnn-cell-forward, seq-rnn-gru-cell-forward, seq-rnn-lstm-cell-forward, research-tcn-causal-conv1d]
+    [conv1d-valid-company-237, seq-rnn-cell-forward, seq-rnn-gru-cell-forward, seq-rnn-lstm-cell-forward,
+    research-tcn-causal-conv1d]
   baselines-and-rolling-origin-backtesting: [problem-42-time-series-lag-feature, problem-43-rolling-mean]
+  change-points-and-cusum: [production-ml-concept-drift-sliding-window]
   multivariate-anomalies-with-isolation-forests: [unsupervised-isolation-forest]
   the-anatomy-of-an-ab-test: [problem-36-a-b-conversion-rate, math-ab-testing]
   analyzing-a-test-effects-intervals-and-ratio-metrics: [math-hypothesis-testing-t-test]
-  power-sample-size-and-minimum-detectable-effects: [problem-38-sample-size-for-proportion, math-statistical-significance-p-values]
+  power-sample-size-and-minimum-detectable-effects: [problem-38-sample-size-for-proportion]
+  peeking-sequential-testing-and-many-metrics: [production-ml-ab-testing-rollback, math-statistical-significance-p-values]
   ranking-metrics-and-relevance-judgments: [evaluation-precision-recall-at-k]
   dense-retrieval-and-hybrid-search: [agentic-reciprocal-rank-fusion, agentic-diverse-retrieval-mmr]
   bandits-learning-while-choosing:
@@ -610,18 +646,23 @@ building-ml-software:
   retrieval-augmented-generation-in-practice: [agentic-overlapping-chunking]
   building-a-tool-using-agent:
     [agentic-parse-tool-call, agentic-validate-tool-arguments, agentic-tool-registry-dispatch, agentic-loop-minimal-react,
-    agentic-loop-stop-step-time-budget]
+    agentic-loop-stop-step-time-budget, agentic-security-sanitize-tool-output]
   evaluating-an-agent-success-trajectories-cost-and-variance:
-    [agentic-success-rate-confidence-interval, agentic-pass-hat-k-reliability, agentic-tool-call-accuracy, agentic-trajectory-match]
-  latency-cost-and-serving-an-llm-feature: [inf-batch-latency-percentiles, inf-price-latency-under-slo]
+    [agentic-success-rate-confidence-interval, agentic-pass-hat-k-reliability, agentic-tool-call-accuracy,
+    agentic-trajectory-match, agentic-cost-per-success-pareto]
+  latency-cost-and-serving-an-llm-feature: [inf-price-latency-under-slo]
   what-the-gpu-is-good-at-in-numbers: [systems-perf-roofline-model]
+  profiling-gpu-work-nsight-systems-and-the-pytorch-profiler: [perf-gpu-utilization-tracker]
   gpu-memory-where-it-goes-and-how-to-fit-more: [systems-perf-memory-footprint-estimation, systems-distributed-gradient-checkpointing]
+  a-first-cuda-kernel-for-forge: [mlc-map-cuda-grid-dimensions]
+  a-tiled-matrix-multiply-and-a-reduction-for-forge: [mlc-kernel-splitting-reduce]
   triton-a-fused-operation-for-pytorch: [systems-perf-kernel-fusion]
-  two-gpus-data-parallel-training-in-practice: [systems-distributed-data-parallelism-gradient-averaging]
+  two-gpus-data-parallel-training-in-practice: [systems-distributed-data-parallelism-gradient-averaging, dist-training-efficiency]
+  from-a-trained-model-to-a-deployable-artifact: [systems-perf-torchscript-onnx-export, inference-trt-optimization]
+  a-model-server-requests-validation-and-latency: [inf-batch-latency-percentiles]
   batching-and-queues-throughput-against-latency: [inf-batch-dynamic-request-batching, production-inference-compare-batching-strategies]
-  detecting-drift: [production-ml-data-drift-psi, production-ml-concept-drift-sliding-window]
-  training-serving-skew-and-safe-rollouts:
-    [production-ml-shadow-deployment, production-ml-canary-deployment, production-ml-ab-testing-rollback]
+  detecting-drift: [production-ml-data-drift-psi]
+  training-serving-skew-and-safe-rollouts: [production-ml-shadow-deployment, production-ml-canary-deployment]
   retraining-when-on-what-and-did-it-help: [production-ml-model-degradation-retrain-trigger, production-ml-retraining-strategies]
   reproducing-a-result-networks-that-memorize-random-labels: [research-generalization-shuffle-labels, research-generalization-error-rate]
 
@@ -646,7 +687,8 @@ mathematics-from-scratch:
   the-singular-value-decomposition: [math-svd, problem-10-low-rank-reconstruction]
   least-squares-the-best-wrong-answer: [problem-46-linear-regression-normal-equation, regularized-linear-models-normal-equation]
   principal-component-analysis:
-    [problem-99-pca-centering, problem-100-pca-covariance, unsupervised-pca-projection, manifold-pca-explained-variance-ratio]
+    [problem-99-pca-centering, problem-100-pca-covariance, unsupervised-pca-projection, manifold-pca-explained-variance-ratio,
+    problem-102-pca-reconstruction]
   tensors-and-multi-dimensional-arrays: [math-vectors-matrices-tensors]
   partial-derivatives: [math-partial-derivatives]
   the-gradient-the-direction-of-steepest-ascent: [problem-12-gradient-of-a-quadratic]
@@ -684,11 +726,35 @@ mathematics-from-scratch:
 system-design:
   relational-databases-tables-keys-sql-joins: [db-sql-join, db-sql-group-by]
   bloom-filters-with-false-positive-math: [data-storage-bloom-filter]
+  secondary-clustered-and-covering-indexes: [db-sql-perf-indexing-basics]
+  row-stores-versus-column-stores-oltp-versus-olap-and-compression: [data-storage-columnar-storage]
+  load-balancers-in-depth: [inference-model-serving]
   eviction-policies-and-how-lru-is-implemented: [sheet-lru-cache, data-storage-lru-cache]
+  distributed-caches-redis-and-memcached-internals-replicated-versus-partitioned-near-caches: [dsa-kv-store]
+  consistent-hashing-step-by-step-ring-virtual-nodes-keys-moved: [dsa-consistent-hashing]
   idempotency-and-idempotency-keys: [agentic-state-idempotent-execution]
   tries-and-autocomplete: [sheet-implement-trie, sheet-search-suggestions-system]
   timeouts-retries-exponential-backoff-with-jitter: [agentic-retry-with-backoff]
   circuit-breakers-and-bulkheads: [agentic-circuit-breaker]
-  consistent-hashing-step-by-step-ring-virtual-nodes-keys-moved: [dsa-consistent-hashing]
   rate-limiting-algorithms-in-depth: [agentic-token-bucket-rate-limit, dsa-rate-limiter]
+  observability-metrics-logs-traces-slis-slos-error-budgets: [inf-batch-latency-percentiles]
   safe-deployments-blue-green-canary-feature-flags-schema-migrations: [production-ml-canary-deployment]
+  encryption-hashing-and-key-management: [agentic-security-audit-log]
+
+computer-systems:
+  multidimensional-arrays-in-memory: [math-vectors-matrices-tensors, numpy-strides-contiguity]
+  integer-addition-negation-and-overflow: [numpy-dtype]
+  ieee-754-floating-point: [inf-quant-fp8-blockwise]
+  rounding-and-floating-point-arithmetic: [numpy-arange-and-linspace, mlc-kernel-splitting-reduce]
+  milestone-7-a-hash-table-for-wf: [data-storage-hash-tables]
+  structures-unions-and-alignment: [perf-cache-line-optimization]
+  measuring-performance-cycles-per-element: [perf-cython-vs-python]
+  parallelism-inside-one-core: [perf-loop-unrolling]
+  register-spilling-and-branch-misprediction: [mlc-register-blocking-intensity]
+  finding-the-bottleneck-profiling: [perf-profiling]
+  set-associative-and-fully-associative-caches: [data-storage-lru-cache]
+  the-memory-mountain-of-this-machine: [compiler-memory-bandwidth]
+  rearranging-and-blocking-loops: [mlc-loop-tiling-interchange, compiler-cache-oblivious]
+  memory-mapping-and-mmap: [perf-zero-copy-batch-loading]
+  fragmentation: [perf-memory-optimization]
+  threads-for-parallelism: [dist-training-efficiency]

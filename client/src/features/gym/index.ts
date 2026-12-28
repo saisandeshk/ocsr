@@ -23,7 +23,7 @@ command(
     ...all,
     // Beside something the same keys ask for an exercise about it (features/made).
     id: "practice.here",
-    title: "Something to practise",
+    title: "Something to practice",
     keys: "Alt+P",
     icon: Dumbbell,
     when: () => !desk.ws,

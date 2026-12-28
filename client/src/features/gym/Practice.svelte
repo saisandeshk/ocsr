@@ -1,5 +1,5 @@
 <script lang="ts">
-  // "#/practice": all there is to practise in one place. What was begun, something for now, and every set at its station, to be found by
+  // "#/practice": all there is to practice in one place. What was begun, something for now, and every set at its station, to be found by
   // a word, by its kind and by how hard it is. The arrows walk through it, and what is typed looks for something.
   import {
     Bug,
@@ -221,7 +221,7 @@
             bind:value={q}
             data-walk
             placeholder="A word, a station or the name of a problem"
-            aria-label="Find something to practise"
+            aria-label="Find something to practice"
             spellcheck="false"
             autocomplete="off"
           />
@@ -310,7 +310,7 @@
                 </div>{/if}{/each}
           </section>{/each}
       {/if}
-    {:else if roadmap.atlas}<Blank title="Nothing to practise yet">
+    {:else if roadmap.atlas}<Blank title="Nothing to practice yet">
         The exercises are fetched the first time ocsr runs, and stand here as soon as they have arrived.
       </Blank>{/if}
   </article>
