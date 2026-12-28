@@ -7,7 +7,7 @@ difficulty: Beginner
 
 ## Statement
 
-`"python.ipynb".rstrip(".ipynb")` returns `"pytho"`. `strip` and its two sisters take a *set of letters*, and go on as long as the last letter is one of them. The ending is gone, and then the `n` before it goes too. For most names nothing happens, so the mistake can live for years.
+`"python.ipynb".rstrip(".ipynb")` returns `"pytho"`. `rstrip`, `lstrip` and `strip` take a *set of letters*, and go on as long as the letter at the end is one of them. The ending is gone, and then the `n` before it goes too. For most names nothing happens, so the mistake can live for years.
 
 Three small tasks from everyday work, in each of which the first method that comes to mind does something else than its name says. Write
 
