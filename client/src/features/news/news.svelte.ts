@@ -61,7 +61,7 @@ export const editions: { day: string; line: string; note?: string; things: Thing
       },
       {
         title: "Seven hundred problems, written anew",
-        text: "One idea each, a page that fits on a screen, an example that really runs, and tests that catch the mistakes people make. Python, NumPy, data and SQL, statistics and experiments, classical models, deep learning, language models, GPUs and serving: outside of the algorithms, every problem beside a lesson is a new one. Formulas are never cut off any more.",
+        text: "One idea each, a page that fits on a screen, an example that really runs, and tests that catch the mistakes people make. Python, NumPy, data and SQL, statistics and experiments, classical models, deep learning, language models, GPUs and serving: outside of the algorithms, every problem beside a lesson is a new one. Each idea is asked for once now, a page says how the functions that it gives you are called, and Run shows what a query gives on the tables of its problem.",
         try: {
           label: "A ranking out of duels",
           run: () => openDoc("trentorch/rl-alignment-reward-modeling-bradley-terry"),
@@ -162,7 +162,7 @@ export const editions: { day: string; line: string; note?: string; things: Thing
       },
       {
         title: "Find the mistake",
-        text: "Some 1,600 programs with one mistake each, to be read, watched and mended. A new one waits on the front page every day.",
+        text: "Some 1,500 programs with one mistake each, to be read, watched and mended. A new one waits on the front page every day.",
         try: { label: "Find one", run: () => run("hunt.open") },
       },
       {
