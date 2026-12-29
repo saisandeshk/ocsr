@@ -94,3 +94,7 @@ linear-algebra:
   title: The complex plane
   problems:
     [complex-paper-dragon, complex-cubic-detour, complex-count-with-a-wheel, complex-gaussian-primes, complex-roots-in-a-circle]
+numerical-methods:
+  title: Equations that move, followed by programs
+  problems:
+    [ode-milk-now-or-later, ode-order-of-a-method, ode-stiff, ode-pendulum, ode-predator-prey, ode-stability, ode-chaos, ode-cellar]

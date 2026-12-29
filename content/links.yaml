@@ -220,6 +220,7 @@ topics:
       mathematics-from-scratch: [19, 20, 24]
       mathematics-for-llms: [6]
     problems:
+      - desk/numerical-methods
       - mathematics/linear-algebra/linear-systems
       - mathematics/linear-algebra/orthogonalization
       - mathematics/calculus/sequences-series: [math-taylor-series, math-fourier-series-transforms]
