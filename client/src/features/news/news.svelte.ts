@@ -30,6 +30,31 @@ async function example() {
  *  room for forty letters. */
 export const editions: { day: string; line: string; note?: string; things: Thing[] }[] = [
   {
+    day: "2026-12-29",
+    line: "read aloud, new problems",
+    things: [
+      {
+        title: "A page can be read aloud",
+        keys: "Alt+Shift+L",
+        text: "From where you are, or from what you have selected. What is being said is marked in the text and stays in view. You choose the voice and how fast, go a sentence back or on, and pause with the same key.",
+      },
+      {
+        title: "Problems for stations that had none",
+        text: "Automata and proofs, qubits, type checkers, program analysis, cameras and rays, circuits, transactions, secrets and defenses: stations of the map that only had lessons and links have something to solve now, from a first one to a real achievement.",
+        try: { label: "See the map", run: () => go("/map") },
+      },
+      {
+        title: "The page as you like to read it",
+        text: "In the settings, under Look: letters with serifs, more room between lines and words, more contrast, and less motion. What is set on your laptop for contrast and motion counts as well.",
+        try: { label: "Open the settings", run: () => run("settings.open", "look") },
+      },
+      {
+        title: "Begin again, and take back",
+        text: "A problem can be started over from its empty file, and one press brings your text back. An answer under a question is taken back by pressing it once more. Practice can leave out what you have solved, and Review shows what the coming two weeks bring.",
+      },
+    ],
+  },
+  {
     day: "2026-12-28",
     line: "labs, Today, better problems",
     things: [

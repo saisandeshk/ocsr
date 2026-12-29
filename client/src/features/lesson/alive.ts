@@ -106,7 +106,7 @@ export function alive(body: HTMLElement, d: Doc, lab: Lab, copy?: Copy): () => v
       if (over === e.hasAttribute("tabindex")) continue;
       if (over) {
         e.setAttribute("tabindex", "0");
-        e.setAttribute("role", "region");
+        e.setAttribute("role", "group");
         e.setAttribute("aria-label", `${names.find(([s]) => e.matches(s))![1]}, wider than the page`);
       } else for (const a of ["tabindex", "role", "aria-label"]) e.removeAttribute(a);
     }
