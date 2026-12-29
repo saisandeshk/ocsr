@@ -87,7 +87,8 @@ calculus-single-variable:
     [geometry-tiles-at-a-corner, geometry-snowflake, geometry-area-by-counting, geometry-ruler-and-compass,
     geometry-pi-between, geometry-three-mirrors, trig-sunflower, trig-waves-to-silence, trig-solve-a-triangle,
     trig-sine-by-halving, trig-cordic, functions-tax-and-back, functions-loan, functions-digits-of-e,
-    functions-log-paper, functions-bezier]
+    functions-log-paper, functions-bezier, limits-beyond-the-table, limits-epsilon-delta, limits-opposite-places,
+    limits-slow-one-wins, limits-takagi]
 linear-algebra:
   title: The complex plane
   problems:
