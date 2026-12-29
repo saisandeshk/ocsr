@@ -83,4 +83,4 @@ computer-systems:
   title: The machine under a program
   problems:
     [sys-stored-program, sys-float-fields, sys-magic-division, sys-condition-codes, sys-x86-loop, sys-jump-table, sys-x86-call,
-    sys-backtrace]
+    sys-backtrace, sys-symbol-rules, sys-archive-order, sys-relocate, sys-lazy-binding]

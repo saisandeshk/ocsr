@@ -882,3 +882,8 @@ computer-systems:
   deadlock: [sheet-detect-cycle-directed]
   capstone-bit-puzzles: [sheet-add-without-plus]
   capstone-a-concurrent-caching-proxy: [sheet-lru-cache]
+  resolving-duplicate-symbols: [sys-symbol-rules]
+  static-libraries: [sys-archive-order]
+  relocation: [sys-relocate]
+  position-independent-code-the-got-and-the-plt: [sys-lazy-binding]
+  executables-and-loading: [bin-elf-protections]
