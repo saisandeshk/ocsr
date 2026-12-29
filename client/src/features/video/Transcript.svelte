@@ -1,5 +1,6 @@
 <script lang="ts">
   // What is said, following along. A click on a passage goes there; its words can be selected like any text.
+  import { calm } from "../../core/calm";
   import { on } from "svelte/events";
   import type { Line } from "../../../../shared/helper";
   import Button from "../../ui/Button.svelte";
@@ -32,8 +33,7 @@
     if (!row) return;
     const off = () => row.offsetTop - box.clientHeight * 0.32 - box.scrollTop;
     const near = Math.abs(off()) < box.clientHeight * 2;
-    if (near && !matchMedia("(prefers-reduced-motion: reduce)").matches)
-      return box.scrollBy({ top: off(), behavior: "smooth" });
+    if (near && !calm()) return box.scrollBy({ top: off(), behavior: "smooth" });
     // Passages far away have only a guessed height, and get their own when they come into view: the way there is corrected until it holds.
     let frame = 0;
     const land = (left: number) => {

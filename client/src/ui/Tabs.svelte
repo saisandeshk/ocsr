@@ -145,8 +145,12 @@
           over = -1;
         }}
       >
-        {@render tab(t)}{#if onclose && !fixed(t)}<button
-            tabindex="-1"
+        {@render tab(
+          t,
+        )}{#if onclose && !fixed(t)}<!-- For the pointer. The keys have Delete, which the tab itself says. -->
+          <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
+          <span
+            class="x"
             aria-hidden="true"
             onpointerdown={(e) => e.stopPropagation()}
             onmousedown={(e) => e.preventDefault()}
@@ -156,7 +160,7 @@
             }}
           >
             <X size={12} />
-          </button>{:else if onclose}<span></span>{/if}
+          </span>{:else if onclose}<span></span>{/if}
       </div>
     {/each}
   </div>
@@ -232,7 +236,7 @@
   .tab > span:last-child:empty {
     width: 2px;
   }
-  button {
+  .x {
     display: grid;
     place-items: center;
     width: 18px;
@@ -241,11 +245,11 @@
     color: var(--ink-4);
     opacity: 0;
   }
-  .tab:hover button,
-  .tab[aria-selected="true"] button {
+  .tab:hover .x,
+  .tab[aria-selected="true"] .x {
     opacity: 1;
   }
-  button:hover {
+  .x:hover {
     background: var(--press);
     color: var(--ink);
   }

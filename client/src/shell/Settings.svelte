@@ -41,6 +41,15 @@
     ["sticky", "Keep headings in view", "The function you are in stays at the top", "sticky scroll"],
     ["relative", "Count lines from the cursor", "For jumping by number", "relative line numbers"],
   ];
+  const letters: { value: Prefs["letters"]; label: string }[] = [
+    { value: "sans", label: "Plain" },
+    { value: "serif", label: "With serifs" },
+  ];
+  const ease: [keyof Prefs, string, string, string][] = [
+    ["airy", "More room in the text", "Between lines, words and letters", "line spacing height dyslexia"],
+    ["contrast", "More contrast", "Brighter text and clearer lines. Your laptop's own setting counts as well", "high"],
+    ["calm", "Less motion", "Nothing glides or fades. Your laptop's own setting counts as well", "animation reduced"],
+  ];
   // Whoever types "vim" or "font size" into the palette is after a setting, and is brought to it.
   registerFinder({
     id: "settings",
@@ -51,6 +60,8 @@
       if (t.length < 3) return [];
       const all: [page: string, title: string, about: string, also: string][] = [
         ["look", "Reading size", "", "font size text"],
+        ["look", "Letters of a page", "", "font serif typeface family"],
+        ...ease.map(([, l, n, a]): [string, string, string, string] => ["look", l, n, a]),
         ["look", "Dark pages", "For PDFs and websites that only come in white", ""],
         ["look", "Pause videos while I type", "", ""],
         ["editor", "Code size", "", "font size text"],
@@ -128,6 +139,23 @@
           <Choice label="Theme" value={prefs.theme} options={themes} onpick={(v) => setPref("theme", v)} />
         </div>
         {@render number("readSize", "Reading size", 13, 21, 0.5)}
+        <div class="row">
+          <span>Letters of a page</span>
+          <Choice
+            label="Letters of a page"
+            value={prefs.letters}
+            options={letters}
+            onpick={(v) => setPref("letters", v)}
+          />
+        </div>
+        {#each ease as [k, l, n]}<label class="row">
+            <span>{l}<small>{n}</small></span><input
+              type="checkbox"
+              class="switch"
+              checked={prefs[k]}
+              onchange={(e) => setPref(k, e.currentTarget.checked)}
+            />
+          </label>{/each}
         <label class="row">
           <span>Dark pages<small>For PDFs and websites that only come in white</small></span><input
             type="checkbox"

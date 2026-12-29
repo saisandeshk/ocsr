@@ -1,4 +1,5 @@
 // The address is the place you are. "#/": home, "#/map/core", "#/topic/data-structures", "#/w/linked-lists", "#/review".
+import { calm } from "./calm";
 import { tick, untrack } from "svelte";
 import { prepare, screens } from "./registry";
 // Someone else may have written the address; a broken one must not keep the app from starting.
@@ -56,7 +57,7 @@ function turnTo(path: string, move: () => void, still = false) {
     .catch(() => {})
     .then(() => {
       if (mine !== turn) return;
-      if (!document.startViewTransition || matchMedia("(prefers-reduced-motion: reduce)").matches) return arrive();
+      if (!document.startViewTransition || calm()) return arrive();
       const turned = document.startViewTransition(async () => {
         arrive();
         await tick();

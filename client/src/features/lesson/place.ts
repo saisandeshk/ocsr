@@ -1,6 +1,7 @@
 // Where a reader is in a document: the heading above, how many blocks after it, and how far into that block (less than 0:
 // above it, as at the top of a page).
 // It stays right when the pane gets another width, the text another size, or the lesson is edited a little.
+import { calm } from "../../core/calm";
 export type Place = { a?: string; n?: number; f?: number };
 const BLOCKS = "h1, h2, h3, p, li, tr, .fig, .code, .math-block, .diagram";
 const skip = (e: Element) => !(e as HTMLElement).offsetParent;
@@ -40,7 +41,7 @@ export function goTo(view: HTMLElement, body: HTMLElement, p: Place, smooth = fa
   const top = view.scrollTop + r.top - v.top + (p.f ? p.f * r.height - 8 : p.n ? -8 : -26);
   view.scrollTo({
     top,
-    behavior: smooth && !matchMedia("(prefers-reduced-motion: reduce)").matches ? "smooth" : "instant",
+    behavior: smooth && !calm() ? "smooth" : "instant",
   });
   return e;
 }

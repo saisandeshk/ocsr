@@ -146,6 +146,37 @@
   --p-theory: #4b5b70;
 }
 
+/* More contrast, for whoever wants it: here, or in the settings of the laptop. Every text reaches 7 to 1. */
+:root[data-sharp][data-theme="dark"] {
+  --bg: #000000;
+  --surface: #050506;
+  --line: #3a3a42;
+  --line-2: #5c5c68;
+  --line-3: #80808e;
+  --ink: #ffffff;
+  --ink-2: #ececf0;
+  --ink-3: #d0d0d8;
+  --ink-4: #b4b4c0;
+  --s-comment: #b0b0bc;
+  --s-punct: #d0d0d8;
+}
+:root[data-sharp][data-theme="light"] {
+  --bg: #ffffff;
+  --line: #a6a6b0;
+  --line-2: #7c7c88;
+  --line-3: #5c5c68;
+  --ink: #000000;
+  --ink-2: #17171b;
+  --ink-3: #2c2c34;
+  --ink-4: #43434d;
+  --s-comment: #45454f;
+  --s-punct: #2c2c34;
+  --ok: #03543f;
+  --warn: #7a3505;
+  --bad: #9b1313;
+  --info: #163f9e;
+}
+
 /* --path is the color of the line you are on. Set data-path on any element to change it below that element. */
 :root,
 [data-path="core"] {

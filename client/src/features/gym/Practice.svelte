@@ -16,6 +16,7 @@
   import type { Hunt } from "../../../../shared/hunts";
   import { loadProgress, mark, progress, roadmap, standingOf } from "../../core/atlas.svelte";
   import { api } from "../../core/api";
+  import { prefs, setPref } from "../../core/prefs.svelte";
   import { route } from "../../core/router.svelte";
   import { fail } from "../../core/toast.svelte";
   import { ago } from "../../ui/ago";
@@ -34,6 +35,8 @@
   let q = $state(route.query.get("q") ?? "");
   let kind = $state<"all" | "lab" | "set" | "project" | "mistake">(route.query.get("kind") === "lab" ? "lab" : "all");
   let level = $state("");
+  /** Only what is still to be solved. */
+  const open_ = $derived(!!prefs.practiceOpen);
   let box = $state<HTMLInputElement>();
   let page = $state<HTMLElement>();
   const kinds = $derived([
@@ -49,7 +52,8 @@
   const fits = (s: Set) =>
     (kind === "all" || (kind === "lab" ? !!s.labs : !s.labs && (kind === "project") === s.project)) &&
     kind !== "mistake" &&
-    (!level || s.items.some((x) => x.level === level));
+    s.items.some(wanted);
+  const wanted = (x: Item) => (!level || x.level === level) && !(open_ && isMade(x));
 
   // The stations, line by line, each with its sets.
   const lines = $derived.by(() => {
@@ -94,7 +98,7 @@
     return {
       sets: best(all, (s) => [s.title, s.topic.title], 12),
       items: best(
-        all.flatMap((s) => s.items).filter((x) => !level || x.level === level),
+        all.flatMap((s) => s.items).filter(wanted),
         (x) => [x.title, `${x.name ?? ""} ${x.set.title} ${x.set.topic.title}`],
         24,
       ),
@@ -196,7 +200,7 @@
     </button>
   </div>
   {#if wide}<div class="in">
-      {#each s.items.filter((x) => !level || x.level === level) as x (x.ref)}{@render one(x, "")}{/each}
+      {#each s.items.filter(wanted) as x (x.ref)}{@render one(x, "")}{/each}
     </div>{/if}{/snippet}
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->
@@ -233,6 +237,14 @@
                   {level || "Any level"}<ChevronDown size={13} strokeWidth={1.75} />
                 </Button>{/snippet}
             </Menu>{/if}
+          {#if gym.done && kind !== "mistake"}<Button
+              look="quiet"
+              pressed={open_}
+              about="Leave out what you have solved"
+              onclick={() => setPref("practiceOpen", !open_)}
+            >
+              Only open ones
+            </Button>{/if}
           <Button icon={Dices} label="One that you have not solved" keys="Alt+Shift+S" onclick={surprise}>
             Surprise me
           </Button>

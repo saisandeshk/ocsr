@@ -3,6 +3,8 @@
   import { onMount } from "svelte";
   import { api } from "../../core/api";
   import { emit } from "../../core/events.svelte";
+  import { sure } from "../../core/sure";
+  import { fail } from "../../core/toast.svelte";
   import { tip } from "../../ui/tip";
   let { id, ref }: { id: string; ref: string } = $props();
   let grade = $state(0);
@@ -20,6 +22,13 @@
     );
   });
   export function give(n: number) {
+    // The same one once more takes it back.
+    if (n === grade) {
+      grade = 0;
+      back = "";
+      void sure("del", "/review/given?id=" + encodeURIComponent(id)).catch(fail);
+      return;
+    }
     grade = n;
     back = "";
     emit("graded", { id, ref, grade: n, told: (r: { in: string }) => (back = r.in) });
@@ -32,7 +41,7 @@
   </span>{#each names as n, i}<button
       aria-pressed={grade === i + 1}
       onclick={() => give(i + 1)}
-      {@attach tip("", String(i + 1))}
+      {@attach tip(grade === i + 1 ? "Take it back" : "", String(i + 1))}
     >
       {n}
     </button>{/each}

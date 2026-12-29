@@ -5,6 +5,12 @@ import { fail } from "./toast.svelte";
 export type Prefs = {
   theme: "dark" | "light" | "system";
   fontSize: number;
+  /** The letters of a page: "sans" or "serif". And more room between lines, letters and words. */
+  letters: "sans" | "serif";
+  airy: boolean;
+  /** Text and lines that stand out more, and nothing that moves; else as the laptop is set. */
+  contrast: boolean;
+  calm: boolean;
   readSize: number;
   vim: boolean;
   minimap: boolean;
@@ -32,6 +38,10 @@ export type Prefs = {
 export const prefs = $state<Prefs>({
   theme: "dark",
   fontSize: 13.5,
+  letters: "sans",
+  airy: false,
+  contrast: false,
+  calm: false,
   readSize: 15.5,
   vim: false,
   minimap: false,
@@ -53,11 +63,18 @@ export const prefs = $state<Prefs>({
   keys: {},
 });
 const light = matchMedia("(prefers-color-scheme: light)");
-export const look = $state({ dark: true });
+const sharp = matchMedia("(prefers-contrast: more)");
+export const look = $state({ dark: true, sharp: false });
 export function paint() {
   const t = prefs.theme === "system" ? (light.matches ? "light" : "dark") : prefs.theme;
   document.documentElement.dataset.theme = t;
   look.dark = t === "dark";
+  look.sharp = prefs.contrast || sharp.matches;
+  const root = document.documentElement;
+  root.toggleAttribute("data-sharp", look.sharp);
+  root.toggleAttribute("data-calm", !!prefs.calm);
+  root.toggleAttribute("data-airy", !!prefs.airy);
+  root.dataset.letters = prefs.letters;
   // The bar of a window that the browser has made of the desk.
   document.querySelector('meta[name="theme-color"]')?.setAttribute("content", look.dark ? "#09090b" : "#fafafa");
   try {
@@ -68,6 +85,7 @@ export function paint() {
   } catch {}
 }
 light.addEventListener("change", paint);
+sharp.addEventListener("change", paint);
 export async function loadPrefs() {
   Object.assign(prefs, await api.get("/prefs"));
   paint();
@@ -99,7 +117,7 @@ export const settled = () => send();
 export function setPref<K extends keyof Prefs>(key: K, value: Prefs[K]) {
   prefs[key] = value;
   queued[key as string] = $state.snapshot(value);
-  if (key === "theme") paint();
+  if (/^(theme|letters|airy|contrast|calm)$/.test(key as string)) paint();
   clearTimeout(timer);
   timer = window.setTimeout(send, 250);
 }

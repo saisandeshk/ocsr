@@ -11,6 +11,25 @@
   overflow-wrap: break-word;
   counter-reset: q;
 }
+/* As the reader likes it (Settings, Look). The desk's own buttons in a page keep their letters. */
+[data-letters="serif"] .lesson {
+  --sans: Charter, "Bitstream Charter", "Iowan Old Style", Georgia, "Noto Serif", serif;
+}
+[data-letters="serif"] .lesson [data-ours] {
+  --sans: "Inter Variable", "Inter", system-ui, sans-serif;
+}
+[data-airy] .lesson {
+  line-height: 1.95;
+  --gap: 1.35em;
+}
+[data-airy] .lesson :is(p, li, h2, h3, h4, td, th, summary) {
+  letter-spacing: 0.022em;
+  word-spacing: 0.09em;
+}
+[data-airy] .lesson .katex {
+  letter-spacing: normal;
+  word-spacing: normal;
+}
 .lesson > :first-child,
 .lesson > .sec:first-child > h2 {
   margin-top: 0;
@@ -956,6 +975,9 @@
 }
 ::highlight(lesson-picked) {
   background-color: color-mix(in srgb, var(--path) 40%, transparent);
+}
+::highlight(lesson-said) {
+  background-color: color-mix(in srgb, var(--path) 26%, transparent);
 }
 ::highlight(lesson-found) {
   background-color: color-mix(in srgb, var(--warn) 26%, transparent);

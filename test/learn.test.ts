@@ -57,6 +57,20 @@ test("a button says the same however often it is pressed, and only the last answ
   assert.deepEqual(await get("/given?id=" + encodeURIComponent(id)), {});
   await d.api("DELETE", "/review/cards?id=" + encodeURIComponent(id));
 });
+test("an answer can be withdrawn, and the coming days say how much they bring", async (t) => {
+  if (!here) return t.skip();
+  const id = ids[4];
+  const { total } = await get("");
+  const count = async () => ((await get("/ahead")) as number[]).reduce((a, b) => a + b, 0);
+  const n = await count();
+  const { in: when } = await grade(id, 1);
+  assert.equal(await count(), n + 1, when);
+  assert.equal((await get("/ahead")).length, 14);
+  await d.api("DELETE", "/review/given?id=" + encodeURIComponent(id));
+  assert.equal(await count(), n);
+  assert.equal((await get("")).total, total, "what came in with the answer went with it");
+  assert.deepEqual(await get("/given?id=" + encodeURIComponent(id)), {});
+});
 test("reading a lesson brings its questions, from tomorrow and a few a day", async (t) => {
   if (!here) return t.skip();
   await d.api("PATCH", "/progress", { "computer-systems/structures": { read: true } });

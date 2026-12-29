@@ -1,4 +1,5 @@
 <script lang="ts" module>
+  import { calm } from "../../core/calm";
   import type { Hit, Shown } from "./chart";
   /** What the map shows: every line, one line, or the way to a goal through these stations. */
   export type View = { kind: "system" } | { kind: "line"; path: string } | { kind: "way"; goal: string; ids: string[] };
@@ -49,7 +50,6 @@
   let held = $state(false);
   let cursor = $state("");
   let keys = $state(false);
-  const calm = matchMedia("(prefers-reduced-motion: reduce)");
   const id = $props.id();
 
   const build = (): Scene => {
@@ -73,7 +73,7 @@
   const start = $derived(cursor || selected || !keys ? "" : home || (names[0] ?? ""));
   onMount(() => {
     chart = new Chart(canvas, atlas);
-    chart.still = calm.matches;
+    chart.still = calm();
     chart.state = (t) => standingOf(t).state;
     let gone = false;
     const from = left;
@@ -135,6 +135,7 @@
   });
   $effect(() => {
     look.dark;
+    look.sharp;
     if (ready) requestAnimationFrame(() => chart.paint());
   });
   $effect(() => {

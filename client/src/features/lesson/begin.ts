@@ -4,6 +4,7 @@ import type { Doc, Lang } from "../../../../shared/types";
 import { api, enc } from "../../core/api";
 import { desk } from "../../core/desk.svelte";
 import { prefs } from "../../core/prefs.svelte";
+import { fail, toast } from "../../core/toast.svelte";
 import { ide } from "../../ide/ide.svelte";
 import { blank, starters } from "../../ide/starters";
 
@@ -101,6 +102,28 @@ export async function begin(d: Doc, lang?: Lang) {
   if (d.data) await api.post("/given/" + desk.ws.id, { ref: d.ref });
   await ide.write({ [path]: given ?? s?.text ?? "" }, { open: false });
   await ide.open(path, given ? place(given) : s?.at ? { line: s.at[0], column: s.at[1] } : {});
+}
+
+/** What its file held before anything was written in it. */
+function empty(d: Doc, path: string) {
+  const own =
+    d.kind === "problem"
+      ? d.files?.find((f) => f.role === "starter")
+      : d.files?.find((f) => f.path === "start." + path.split(".").pop());
+  return own?.text ?? starters[langOf(path) as Lang]?.text ?? "";
+}
+/** From the beginning once more. What was there stays in the history of the file, and one press brings it back. */
+export async function startOver(d: Doc) {
+  const path = begun(d);
+  if (!path) return begin(d);
+  const old = (await ide.text(path)) ?? "";
+  const text = empty(d, path);
+  if (old === text) return ide.open(path, place(text));
+  await ide.write({ [path]: text }, { over: true, open: path, why: "Before it was started over" });
+  await ide.open(path, place(text));
+  toast("It begins again from the empty file", {
+    action: { label: "Undo", run: () => void ide.write({ [path]: old }, { over: true, open: path }).catch(fail) },
+  });
 }
 
 export type Begun = { workspace: string; name: string; path: string; at: number };

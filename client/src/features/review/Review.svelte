@@ -2,6 +2,7 @@
   // One question at a time, large and quiet. Space turns it over, 1 to 4 say how it went, and it comes back when it is about to fade.
   // Who would rather write begins to type; then Enter turns it over.
   import Again from "./Again.svelte";
+  import Ahead from "./Ahead.svelte";
   import "katex/dist/katex.min.css";
   import "../lesson/lesson.css";
   import { untrack } from "svelte";
@@ -282,7 +283,7 @@
               <span class="cut">{c.no ? `${c.no} ` : ""}{c.title}</span><ArrowRight size={14} />
             </button>{/each}
         </div>{/if}
-      {#if !check}<Again large />{/if}
+      {#if !check}<Ahead /><Again large />{/if}
     </div>{/if}
 </div>
 

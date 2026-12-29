@@ -195,6 +195,7 @@
   });
   $effect(() => {
     look.dark;
+    look.sharp;
     if (ready) void import("./monaco").then((m) => m.repaint());
   });
   // Its line for modes and commands sits in the status bar.

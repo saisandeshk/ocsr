@@ -12,7 +12,7 @@ import {
   type Session,
   type Summary,
 } from "../../../shared/review.ts";
-import { morning } from "../../../shared/days.ts";
+import { days, morning } from "../../../shared/days.ts";
 import { readable } from "../../../shared/tex.ts";
 import type { App } from "../../app.ts";
 import { Fail } from "../../http.ts";
@@ -191,6 +191,32 @@ export class Learn {
     const last = this.answers(id).at(-1);
     const r = this.row(id);
     return last && r ? { grade: last.grade, in: span(r.due - last.at) } : {};
+  }
+
+  /** Takes back what was answered on it today. The question is where it was before, or gone if it came in with that answer. */
+  withdraw(id: string) {
+    const all = this.answers(id);
+    const r = this.row(id);
+    if (!all.length || !r) return;
+    const s = revive(all[0].before);
+    this.db.prepare("delete from reviews where card=? and n>=?").run(id, all[0].n);
+    if (!s.reps && r.front === null && r.added >= morning()) this.db.prepare("delete from cards where id=?").run(id);
+    else
+      this.db
+        .prepare("update cards set state=?, due=?, reps=?, lapses=? where id=?")
+        .run(all[0].before, s.due.getTime(), s.reps, s.lapses, id);
+    this.mark(r.ref);
+  }
+  /** How many questions fall due on each of the coming days, today first. What is late counts for today. */
+  ahead(n = 14): number[] {
+    const out = Array.from({ length: n }, () => 0);
+    const first = morning();
+    const ends = out.map((_, i) => days(first, i + 1));
+    for (const { due } of this.db
+      .prepare("select due from cards where suspended=0 and reps>0 and due<?")
+      .all(ends.at(-1)!) as { due: number }[])
+      out[ends.findIndex((e) => due < e)]++;
+    return out;
   }
 
   /** One question has one answer a day: another one on the same day takes the place of the first, as if that had never been given. */
@@ -540,6 +566,11 @@ export default function (app: App) {
   }));
   app.route("GET", "/api/review/ask", (c) => learn.ask(c.query("id")));
   app.route("GET", "/api/review/given", (c) => learn.given(c.query("id")));
+  app.route("DELETE", "/api/review/given", (c) => {
+    learn.withdraw(c.query("id"));
+    return { ok: true };
+  });
+  app.route("GET", "/api/review/ahead", () => learn.ahead());
   app.route("POST", "/api/review/grade", async (c) => {
     const { id, grade, ms } = await c.json();
     if (typeof id !== "string" || id.length > 300 || ![1, 2, 3, 4].includes(grade))

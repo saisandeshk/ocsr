@@ -461,6 +461,13 @@ dialog::backdrop {
       transform var(--fast) var(--ease);
   }
 }
+[data-calm] *,
+[data-calm] *::before,
+[data-calm] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+}
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-group(*),
   ::view-transition-old(*),

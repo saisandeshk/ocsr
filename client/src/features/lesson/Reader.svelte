@@ -5,7 +5,18 @@
   import "katex/dist/katex.min.css";
   import "./lesson.css";
   import { mount, onMount, tick, unmount, untrack } from "svelte";
-  import { ArrowLeft, ArrowRight, Check, ChevronLeft, ChevronRight, ListTree, PencilLine, Play } from "@lucide/svelte";
+  import {
+    ArrowLeft,
+    ArrowRight,
+    Check,
+    ChevronLeft,
+    ChevronRight,
+    ListTree,
+    PencilLine,
+    Play,
+    RotateCcw,
+    Volume2,
+  } from "@lucide/svelte";
   import { langName } from "../../../../shared/syntax";
   import { finished, made } from "../../../../shared/progress";
   import type { Doc, Source } from "../../../../shared/types";
@@ -29,7 +40,9 @@
   import Station from "../topic/Station.svelte";
   import { today } from "../today/today.svelte";
   import { alive, copied } from "./alive";
-  import { begin, begun, elsewhere, langsOf, takeOver, tongue, type Begun } from "./begin";
+  import Aloud from "./Aloud.svelte";
+  import { aloud } from "./aloud.svelte";
+  import { begin, begun, elsewhere, langsOf, startOver, takeOver, tongue, type Begun } from "./begin";
   import { Copy } from "./copy.svelte";
   import { fetchDoc, have, kindOf, said, title, turnBack, turnTo } from "./docs";
   import { Lab } from "./lab.svelte";
@@ -575,6 +588,23 @@
           run: () => pick?.write(),
         },
         {
+          id: "read.over",
+          title: "Start this exercise over",
+          group: "Lesson",
+          also: "reset restart again empty starter",
+          when: () => here() && d!.kind !== "lesson" && d!.kind !== "lab" && !!begun(d!),
+          run: () => startOver(d!).catch(fail),
+        },
+        {
+          id: "read.aloud",
+          title: "Read this page aloud",
+          group: "Lesson",
+          also: "listen voice speak text to speech",
+          keys: "Alt+Shift+L",
+          when: () => here() && aloud.can,
+          run: () => (aloud.page === ref ? aloud.toggle() : aloud.start(ref, body!, view!)),
+        },
+        {
           id: "read.begin",
           title: "Start this exercise",
           group: "Lesson",
@@ -597,6 +627,13 @@
     if (q && /^[1-4]$/.test(e.key) && !e.ctrlKey && !e.altKey)
       q.querySelectorAll<HTMLButtonElement>(".grade button")[+e.key - 1]?.click();
   }
+  // The voice stops with its page.
+  $effect(() => {
+    const of = ref;
+    return () => {
+      if (aloud.page === of) aloud.stop();
+    };
+  });
   // Whoever begins to write beside it writes in its language.
   $effect(() => {
     if (!active || !d) return;
@@ -661,6 +698,14 @@
         disabled={!d.next}
         onclick={() => go(d!.next!.ref)}
       />{/if}
+    {#if d && aloud.can && aloud.page !== ref}<Button
+        look="quiet"
+        size="s"
+        icon={Volume2}
+        label="Read aloud from here"
+        keys="Alt+Shift+L"
+        onclick={() => aloud.start(ref, body!, view!)}
+      />{/if}
     {#if d?.toc.length}<Button
         look="quiet"
         size="s"
@@ -673,6 +718,7 @@
     <i class="line" style:scale="{share} 1"></i>
   </div>
   <div class="stage">
+    {#if aloud.page === ref}<Aloud />{/if}
     <!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
     <div
       bind:this={view}
@@ -770,7 +816,13 @@
                     }}
                   >
                     Check
-                  </Button>{/if}
+                  </Button><Button
+                    look="quiet"
+                    size="l"
+                    icon={RotateCcw}
+                    label="Start over from the empty file"
+                    onclick={() => startOver(d!).catch(fail)}
+                  />{/if}
               </div>{/if}
           </header>
           <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->

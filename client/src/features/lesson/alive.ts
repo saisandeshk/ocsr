@@ -92,12 +92,33 @@ export function alive(body: HTMLElement, d: Doc, lab: Lab, copy?: Copy): () => v
     put(Grade, x, { id: `${d.ref}#${q.id}`, ref: d.ref });
   };
   body.addEventListener("toggle", opened, true);
+  // What is wider than the page can be moved sideways with the arrow keys as well: it is reached with Tab, as long as it is too wide.
+  const names: [string, string][] = [
+    [".code-text", "Program"],
+    [".out pre", "Output"],
+    [".table", "Table"],
+    [".math-block", "Formula"],
+    [".diagram", "Diagram"],
+  ];
+  const wide = new ResizeObserver((l) => {
+    for (const { target: e } of l) {
+      const over = e.scrollWidth > e.clientWidth + 1;
+      if (over === e.hasAttribute("tabindex")) continue;
+      if (over) {
+        e.setAttribute("tabindex", "0");
+        e.setAttribute("role", "region");
+        e.setAttribute("aria-label", `${names.find(([s]) => e.matches(s))![1]}, wider than the page`);
+      } else for (const a of ["tabindex", "role", "aria-label"]) e.removeAttribute(a);
+    }
+  });
+  for (const e of body.querySelectorAll(names.map(([s]) => s).join())) wide.observe(e);
   for (const li of body.querySelectorAll<HTMLElement>(".needs li, .steps li")) {
     const ref = li.querySelector<HTMLElement>("a.ref")?.dataset.ref?.split("#")[0];
     if (ref) li.classList.toggle("known", finished(progress.marks[ref]));
   }
   return () => {
     body.removeEventListener("toggle", opened, true);
+    wide.disconnect();
     for (const m of made) void unmount(m);
   };
 }
