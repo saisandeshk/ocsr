@@ -173,7 +173,9 @@ def test_everything_arrives_whatever_the_line_does(seed):
     )
     assert got == data
     assert len(sent) < 3 * (len(data) // size + 1)
-    assert mod.transfer(Sender(data, size, 5000), loss / 2, 0.05, jitter, seed)[0] == data
+    assert (
+        mod.transfer(Sender(data, size, 5000), loss / 2, 0.05, jitter, seed)[0] == data
+    )
 
 
 def test_the_speed_follows_from_the_loss():

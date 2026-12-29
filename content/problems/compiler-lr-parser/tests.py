@@ -39,20 +39,26 @@ def sentences(grammar, start, longest):
                 texts = {()}
                 for symbol in body:
                     ends = found[symbol] if symbol in grammar else {(symbol,)}
-                    texts = {t + e for t in texts for e in ends if len(t + e) <= longest}
+                    texts = {
+                        t + e for t in texts for e in ends if len(t + e) <= longest
+                    }
                 found[name] |= texts
     return found[start]
 
 
 def words_of(tree):
-    return [tree] if isinstance(tree, str) else [w for c in tree[1:] for w in words_of(c)]
+    return (
+        [tree] if isinstance(tree, str) else [w for c in tree[1:] for w in words_of(c)]
+    )
 
 
 def follows_the_rules(tree, grammar):
     if isinstance(tree, str):
         return tree not in grammar
     body = tuple(c if isinstance(c, str) else c[0] for c in tree[1:])
-    return body in grammar[tree[0]] and all(follows_the_rules(c, grammar) for c in tree[1:])
+    return body in grammar[tree[0]] and all(
+        follows_the_rules(c, grammar) for c in tree[1:]
+    )
 
 
 def test_first_words_with_rules_that_begin_with_themselves():
@@ -112,7 +118,9 @@ def test_exactly_the_texts_of_the_grammar_are_accepted(grammar, start, longest):
     table = build(grammar, start)
     assert conflict(table) is None
     right = sentences(grammar, start, longest)
-    known = sorted({s for bodies in grammar.values() for b in bodies for s in b} - {*grammar})
+    known = sorted(
+        {s for bodies in grammar.values() for b in bodies for s in b} - {*grammar}
+    )
     begins = {text[:i] for text in right for i in range(len(text) + 1)}
     for length in range(5):
         for text in product(known, repeat=length):
@@ -136,7 +144,12 @@ def test_the_if_that_an_else_belongs_to():
     table = build(IFS, "do")
     assert conflict(table) == (["if", "x", "if", "x", "do"], "else")
     tree = parse(table, "if x if x y else y".split())
-    assert tree == ("do", "if", "x", ("do", "if", "x", ("do", "y"), "else", ("do", "y")))
+    assert tree == (
+        "do",
+        "if",
+        "x",
+        ("do", "if", "x", ("do", "y"), "else", ("do", "y")),
+    )
 
 
 def test_the_shortest_way_to_each_kind_of_conflict():

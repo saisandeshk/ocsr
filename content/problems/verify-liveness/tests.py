@@ -69,7 +69,12 @@ def is_right(steps, start, found, bad, fairness):
 
 def random_system(rng, n, threads):
     return {
-        s: list({(rng.randrange(threads), rng.randrange(n)) for _ in range(rng.randrange(4))})
+        s: list(
+            {
+                (rng.randrange(threads), rng.randrange(n))
+                for _ in range(rng.randrange(4))
+            }
+        )
         for s in range(n)
     }
 
@@ -94,7 +99,10 @@ def test_a_trap_is_a_loop_or_an_end():
 def test_weak_and_strong_fairness_on_the_smallest_graphs():
     always = {0: [(0, 1), (1, 9)], 1: [(0, 0), (1, 9)], 9: []}
     now_and_then = {0: [(0, 1), (1, 9)], 1: [(0, 0)], 9: []}
-    for steps, right in ((always, (True, False, False)), (now_and_then, (True, True, False))):
+    for steps, right in (
+        (always, (True, False, False)),
+        (now_and_then, (True, True, False)),
+    ):
         for fairness, found in zip(KINDS, right):
             assert trap(steps, {0, 1}, fairness) == ({0, 1} if found else None)
 
