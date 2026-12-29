@@ -5,3 +5,18 @@ cryptography-foundations:
   title: Secrets, and what a proof says
   problems: [crypto-perfect-secrecy, crypto-cpa-game, crypto-schnorr]
 
+web-security:
+  title: What a page must not believe
+  problems: [web-origin-cookies, web-signed-session, web-escape-by-place]
+
+systems-security:
+  title: Who may do what
+  problems: [syssec-file-permissions, syssec-information-flow, syssec-syscall-filter]
+
+hardware-security:
+  title: What time and caches give away
+  problems: [hwsec-constant-time, hwsec-masking, hwsec-cache-partition]
+
+fuzzing-and-vuln-discovery:
+  title: Finding what nobody tested
+  problems: [fuzz-new-coverage, fuzz-shrink-input, fuzz-coverage-guided]
