@@ -849,6 +849,12 @@ mathematics-from-scratch:
   solving-differential-equations-numerically: [ode-order-of-a-method]
   why-the-fourier-coefficients-work-orthogonality: [math-fourier-series-transforms]
   convolution: [vision-gaussian-blur]
+  the-group-axioms: [group-check-a-table]
+  subgroups-cosets-and-lagranges-theorem: [group-shuffles]
+  homomorphisms-and-isomorphisms: [group-same-in-disguise]
+  quotient-groups-building-by-identifying: [code-seven-bits]
+  rings-and-fields: [field-share-a-secret, field-of-bytes]
+  group-actions-and-symmetry-in-science: [group-painted-cube]
   recurrences-and-generating-functions: [math-generating-functions]
   automatic-differentiation: [dl-core-minimal-autograd-engine]
   monte-carlo-methods:

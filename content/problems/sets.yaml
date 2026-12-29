@@ -26,7 +26,7 @@ advanced-algorithms:
   problems: [algorithms-matching-cover, algorithms-count-distinct, algorithms-expert-weights]
 cryptography-foundations:
   title: Secrets, and what a proof says
-  problems: [crypto-perfect-secrecy, crypto-cpa-game, crypto-schnorr]
+  problems: [crypto-perfect-secrecy, crypto-cpa-game, crypto-schnorr, field-share-a-secret, field-of-bytes]
 
 web-security:
   title: What a page must not believe
@@ -80,7 +80,8 @@ discrete-math:
     [pattern-circle-regions, pattern-one-program, formula-bound-names, logic-cards-to-turn, logic-one-gate,
     logic-opposite, logic-check-a-proof, logic-proof-by-remainders, logic-board-with-a-hole,
     sets-number-every-fraction, numbers-from-empty-sets, numbers-weights-on-both-sides, numbers-well-defined,
-    numbers-repeating-digits, numbers-root-as-fractions, numbers-real-as-promise]
+    numbers-repeating-digits, numbers-root-as-fractions, numbers-real-as-promise,
+    group-check-a-table, group-shuffles, group-same-in-disguise, group-painted-cube, code-seven-bits]
 calculus-single-variable:
   title: Geometry, circles, functions, limits and integrals
   problems:
