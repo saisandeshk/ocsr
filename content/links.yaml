@@ -1379,7 +1379,9 @@ topics:
       - deep-learning/performance-optimization: [perf-loop-unrolling, perf-vectorization]
   type-systems: {}
   program-verification: {}
-  program-analysis: {}
+  program-analysis:
+    problems:
+      - desk/program-analysis
   language-runtimes:
     lessons:
       computer-systems: [15]
