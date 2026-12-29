@@ -48,7 +48,7 @@ LLRLLRRLLLRRLRR (-4, 0)
 <details>
 <summary>Hint 1: the second half of the strip</summary>
 
-Compare the two halves of the strip after the first fold. They lie on top of each other when the later folds are made, one of them upside down. So if you walk along the second half from its end to the middle, what do you see in place of an `L`?
+After the first fold the two halves lie on top of each other, so all later folds shape both in the same way, one from its beginning and the other from its end. In which order do you come to the folds of the second half? And what is a left turn if you walk it backward?
 
 </details>
 
@@ -70,7 +70,9 @@ Print the first few ends, and divide each one by the one before.
 
 ### How the folds follow from each other
 
-The first fold makes two layers. All later folds go through both. Walk along the first half from the beginning, and somebody else walks along the second half from the end: both come to the same folds at the same time, since they walk on top of each other. But for the other walker, the paper lies upside down. After opening, each fold that is a left turn for you is a right turn for you when you come to it later in the second half, because it is then passed in the opposite direction and from the other side of the crease. So
+The first fold makes two layers, and all later folds go through both. So, seen from the side, both halves get the same shape. If one walker goes along the first half from the beginning, and another one along the second half from the end, they make the same turns. Opening the first fold turns the second half as a whole, and changes nothing in it.
+
+But you come through the second half from the middle to the end, against the direction of the second walker. So you meet the turns in the opposite order, and a left turn that is walked backward is a right turn:
 
 $$T_n = T_{n-1}\; L\; \overline{T_{n-1}}$$
 
