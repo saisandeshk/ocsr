@@ -185,8 +185,8 @@ computer-systems:
     sys-x86-call, sys-backtrace]
 
 compiler-construction:
-  title: From object files to a running program
-  problems: [sys-symbol-rules, sys-archive-order, sys-relocate, sys-lazy-binding]
+  title: From a grammar to a running program
+  problems: [compiler-lr-parser, sys-symbol-rules, sys-archive-order, sys-relocate, sys-lazy-binding]
 
 operating-systems:
   title: Processes, signals and files

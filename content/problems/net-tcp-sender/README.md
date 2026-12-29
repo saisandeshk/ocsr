@@ -34,14 +34,14 @@ for loss in (0, 0.001, 0.01, 0.1):
     got, seconds, sent = transfer(Sender(text, size=10, room=2**20), loss)
     print(loss, got == text, sent, "segments", round(seconds, 1), "s", end=" ")
     speed = len(text) / 10 / (seconds / 0.1)
-    print(round(speed, 1), round((1.5 / loss) ** 0.5, 1) if loss else "")
+    print(round(speed, 1), round((1.5 / loss) ** 0.5, 1) if loss else "-")
 ```
 
 ```text output
-0 True 15050 segments 1.1 seconds 1368.2 
-0.001 True 15095 segments 31.9 seconds 47.2 38.7
-0.01 True 15265 segments 133.9 seconds 11.2 12.2
-0.1 True 17454 segments 805.1 seconds 1.9 3.9
+0 True 15050 segments 1.1 s 1368.2 -
+0.001 True 15095 segments 31.9 s 47.2 38.7
+0.01 True 15265 segments 133.9 s 11.2 12.2
+0.1 True 17454 segments 805.1 s 1.9 3.9
 ```
 
 A loss of one percent makes 134 seconds out of one, on a line that could carry any amount.
