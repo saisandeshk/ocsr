@@ -23,7 +23,7 @@ approximation-algorithms:
 
 advanced-algorithms:
   title: Matchings, streams and online decisions
-  problems: [algorithms-matching-cover, algorithms-count-distinct, algorithms-expert-weights]
+  problems: [algorithms-matching-cover, algorithms-count-distinct, algorithms-expert-weights, sketch-count-min]
 cryptography-foundations:
   title: Secrets, and what a proof says
   problems: [crypto-perfect-secrecy, crypto-cpa-game, crypto-schnorr, field-share-a-secret, field-of-bytes]
@@ -58,7 +58,9 @@ program-verification:
   problems: [verify-loop-invariant, verify-interleavings, verify-weakest-precondition, verify-dpll]
 software-construction:
   title: Specifications, tests and changes
-  problems: [construction-spec-strength, construction-pairwise, construction-mutation-testing, construction-three-way-merge]
+  problems:
+    [construction-spec-strength, construction-pairwise, construction-mutation-testing, construction-three-way-merge,
+    arch-coupling, arch-take-apart, team-change-coupling, pattern-injector, pattern-contract, pattern-observer, pattern-undo]
 multi-view-geometry:
   title: Cameras and depth
   problems: [mvg-pinhole-camera, mvg-homography, mvg-triangulation, mvg-eight-point, shape-turns-in-space]
@@ -74,6 +76,46 @@ distributed-transactions:
 advanced-operating-systems:
   title: Schedulers, queues and isolation
   problems: [aos-fair-shares, aos-priority-inheritance, aos-capabilities, aos-one-queue]
+databases-intro:
+  title: Rules, keys and tables
+  problems:
+    [dbstore-log-file, dbstore-log-index, dbdesign-data-says-no, dbdesign-closure-keys, dbdesign-minimal-cover,
+    dbdesign-lossless-split]
+db-storage-and-indexing:
+  title: Pages, trees and logs
+  problems: [dbstore-slotted-page, dbstore-scan-resistant, dbstore-page-splits, dbstore-lsm-compaction]
+transactions-and-recovery:
+  title: What a crash leaves behind
+  problems: [dbwal-torn-page, dbwal-two-rules, dbwal-group-commit, dbwal-aries-analysis, dbwal-aries-undo, txn-interleavings]
+advanced-database-systems:
+  title: Old versions, and data for reports
+  problems:
+    [pg-visible-version, pg-vacuum-horizon, pg-hot-chain, pg-lock-queue, ts-gorilla, search-bm25, col-zone-maps, col-star-join,
+    dw-slowly-changing, lake-table-commits]
+large-scale-system-design:
+  title: From an estimate to a design
+  problems:
+    [design-break-even, design-cache-ttl, cap-little, rel-availability, tail-hedged-requests, arch-shuffle-sharding,
+    arch-pipeline-pace, arch-lost-updates, risk-cut-sets, decision-flip, enc-wire-format, enc-schema-evolution,
+    api-batch-loader, case-content-chunks, case-erasure, geo-nearby]
+replication-and-consistency:
+  title: Copies that drift apart, and how they meet again
+  problems: [repl-read-your-writes, repl-quorum, repl-version-vectors, repl-merkle-sync, repl-geo-quorum]
+batch-and-stream-processing:
+  title: Messages that must not get lost
+  problems: [msg-sticky-group, msg-outbox, msg-event-store]
+computer-networking:
+  title: On the way through the network
+  problems: [net-longest-prefix, net-tcp-receiver, net-slow-start]
+concurrent-programming:
+  title: One thread that never stands still
+  problems: [sys-event-loop]
+distributed-systems-fundamentals:
+  title: Silence, clocks and late messages
+  problems: [dist-phi-accrual, dist-clock-offset, dist-fencing, clock-causal-delivery, clock-hybrid]
+consensus-protocols:
+  title: One order for all
+  problems: [cons-linearizable, raft-vote, raft-append, raft-leader]
 discrete-math:
   title: Logic, numbers, groups and shapes, made by programs
   problems:

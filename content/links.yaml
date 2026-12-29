@@ -382,6 +382,8 @@ topics:
       computer-systems: [18]
       building-ml-software: [7]
     projects: [broker, parallel-search]
+    problems:
+      - desk/concurrent-programming
     tests:
       - systems/concurrency-bounded-work
       - programming/concurrency-profiling-operations: [concurrency-models-gil, synchronization-hazards, cancellation-timeouts-retries, backpressure-graceful-shutdown]
@@ -1225,6 +1227,8 @@ topics:
       computer-systems: [17]
       system-design: [1]
     projects: [tcp, udp, packets, http, desk/words/serve, desk/service/chat, desk/machine/web]
+    problems:
+      - desk/computer-networking
     tests:
       - systems/networking-rpc: {not: [rpc-schemas-tracing, rpc-deadlines-retries-idempotency]}
       - distributed-systems/protocols-rpc: [message-framing-partial-io, message-limits-checksums, connections-load-balancing-quic]
@@ -1238,6 +1242,7 @@ topics:
       - data-science/sql/intermediate
       - data-science/sql/advanced
       - data-science/data-storage-retrieval/databases: [data-storage-joins, data-storage-group-by, data-storage-window-functions, data-storage-query-pipeline]
+      - desk/databases-intro
     tests:
       - programming/interfaces-data-apis: [relational-sql-queries, transactions-isolation, indexes-query-plans]
       - systems/databases-durable-storage: [relational-algebra-sql, windows-nulls-point-in-time]
@@ -1246,6 +1251,8 @@ topics:
       system-design: [2, 11]
       databases: [why-distribute-and-what-changes, time-and-order]
     projects: [replication, distributed-testing]
+    problems:
+      - desk/distributed-systems-fundamentals
     tests:
       - distributed-systems/protocols-rpc
       - distributed-systems/time-identity-membership-failure
@@ -1256,6 +1263,8 @@ topics:
       system-design: [9, 12]
       databases: [replication-1-leader-and-followers, replication-2-multi-leader-and-leaderless, consistency-models-and-cap]
     projects: [replication, distributed-testing/linearizability]
+    problems:
+      - desk/replication-and-consistency
     tests:
       - distributed-systems/replication-consistency
       - systems/distributed-state-streams: [replication-quorums, consistency-models-conflicts]
@@ -1266,6 +1275,8 @@ topics:
       system-design: [12]
       databases: [consensus-and-raft-part-1-the-problem-and-leader-election, consensus-and-raft-part-2-log-replication-safety-and-paxos]
     projects: [raft, desk/service/leader]
+    problems:
+      - desk/consensus-protocols
     tests:
       - distributed-systems/consensus-coordination
     builds: [raft-c]
@@ -1295,6 +1306,7 @@ topics:
     projects: [broker]
     problems:
       - production-reliability/production-ml/deployment-and-serving: [production-ml-training-pipelines-dag]
+      - desk/batch-and-stream-processing
     tests:
       - distributed-systems/logs-queues-stream-processing
       - systems/distributed-state-streams: [logs-delivery-semantics, stream-lag-watermarks-state, mapreduce-execution]
@@ -1311,6 +1323,7 @@ topics:
       - data-science/dsa/advanced: [dsa-rate-limiter, dsa-consistent-hashing, dsa-kv-store]
       - agentic-systems/safety-and-evaluation/guardrails: [agentic-circuit-breaker, agentic-token-bucket-rate-limit]
       - agentic-systems/orchestration/planning-and-workflows: [agentic-retry-with-backoff]
+      - desk/large-scale-system-design
     tests:
       - systems/observability-reliability-design
       - programming/interfaces-data-apis: [service-boundaries-cli, http-apis-idempotency]
@@ -1326,6 +1339,7 @@ topics:
     problems:
       - data-science/data-storage-retrieval/databases: [data-storage-btree-index, data-storage-columnar-storage]
       - data-science/sql/performance: [db-sql-perf-indexing-basics]
+      - desk/db-storage-and-indexing
     tests:
       - systems/databases-durable-storage: [pages-buffer-pools-layouts, btree-hash-indexes, storage-evolution-amplification]
       - distributed-systems/storage-engines-recovery
@@ -1347,6 +1361,7 @@ topics:
     projects: [transactions, journal]
     problems:
       - data-science/data-storage-retrieval/databases: [data-storage-transactions]
+      - desk/transactions-and-recovery
     tests:
       - systems/databases-durable-storage: [acid-isolation-anomalies, concurrency-control-mvcc, wal-recovery-durability]
       - distributed-systems/partitioning-transactions-workflows: [transaction-anomalies, serializability-two-phase-locking, occ-mvcc-snapshots]
@@ -1359,6 +1374,7 @@ topics:
     problems:
       - data-science/data-storage-retrieval/databases: [data-storage-columnar-storage]
       - data-science/sql/performance: [db-sql-perf-materialized-view, db-sql-perf-partition-pruning, db-sql-perf-query-cache]
+      - desk/advanced-database-systems
     tests:
       - distributed-systems/storage-engines-recovery: [columnar-layout-table-metadata, compression-caching-io-patterns]
       - distributed-systems/logs-queues-stream-processing: [batch-stream-table-formats]

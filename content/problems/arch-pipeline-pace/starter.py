@@ -1,0 +1,3 @@
+def leave(times: list[list[float]], room: list[int]) -> list[list[float]]:
+    """When each piece leaves each step."""
+    ...
