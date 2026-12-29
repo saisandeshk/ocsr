@@ -437,7 +437,9 @@ topics:
       - systems/machine-process-memory-io: [files-fsync-durability, io-patterns-storage-devices]
       - distributed-systems/storage-engines-recovery: [durability-states-fsync, torn-writes-metadata-publication, recovery-scan-tail-repair, compression-caching-io-patterns]
     builds: [filesystem-c]
-  advanced-operating-systems: {}
+  advanced-operating-systems:
+    problems:
+      - desk/advanced-operating-systems
 
   # ── Machine learning foundations ───────────────────────────────────────────
   intro-ai:

@@ -13,3 +13,6 @@ hdl-and-fpga:
 distributed-transactions:
   title: All or nothing, on several machines
   problems: [dtx-saga, dtx-two-phase-commit, dtx-commit-wait, dtx-percolator]
+advanced-operating-systems:
+  title: Schedulers, queues and isolation
+  problems: [aos-fair-shares, aos-priority-inheritance, aos-capabilities, aos-one-queue]
