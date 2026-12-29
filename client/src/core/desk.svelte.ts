@@ -104,6 +104,17 @@ class Desk {
   /** Change fields of the workspace. They are written a moment later, together. */
   set(change: Partial<Workspace>) {
     if (!this.ws) return;
+    // What takes the place of one of the two, such as the page of a video that does not play here, stands where that one stood.
+    if (change.sources && this.ws.pair && !("pair" in change)) {
+      const next = change.sources;
+      const old = this.sources;
+      const now = this.ws.pair.map((id) =>
+        next.some((s) => s.id === id) || next.length !== old.length
+          ? id
+          : (next[old.findIndex((s) => s.id === id)]?.id ?? id),
+      ) as [string, string];
+      if (now.some((id, i) => id !== this.ws!.pair![i])) change = { ...change, pair: now };
+    }
     if ("active" in change && change.active !== this.ws.active) {
       this.came = "";
       // Of two that stand beside each other, the one in front gives its place to whatever comes to the front.

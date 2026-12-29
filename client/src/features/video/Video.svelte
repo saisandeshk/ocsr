@@ -487,7 +487,8 @@
       url: here(reel.at),
       at: {},
     };
-    desk.set({ sources: desk.sources.map((x) => (x.id === id ? s : x)), active: s.id });
+    // Beside the one in front it stays there.
+    desk.set({ sources: desk.sources.map((x) => (x.id === id ? s : x)), ...(active ? { active: s.id } : {}) });
   };
   const tab = () => {
     player?.pause();

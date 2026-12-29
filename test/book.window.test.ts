@@ -53,7 +53,7 @@ const read = async () =>
 
 test("a book shows its chapters, and is followed", async () => {
   await a.go("/library");
-  await a.page.getByText("Shapes of Data").first().click({ button: "right" });
+  await a.page.locator(".title", { hasText: "Shapes of Data" }).first().click({ button: "right" });
   await a.page.getByRole("menuitem", { name: "Follow it, chapter by chapter" }).click();
   await shown(a.page, a.page.getByText("5 sections, in 3 stages"));
   await a.page.getByRole("button", { name: /^Follow it/ }).click();
