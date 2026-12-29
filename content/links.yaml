@@ -1234,6 +1234,7 @@ topics:
       - data-science/sql/intermediate
       - data-science/sql/advanced
       - data-science/data-storage-retrieval/databases: [data-storage-joins, data-storage-group-by, data-storage-window-functions, data-storage-query-pipeline]
+      - desk/databases-intro
     tests:
       - programming/interfaces-data-apis: [relational-sql-queries, transactions-isolation, indexes-query-plans]
       - systems/databases-durable-storage: [relational-algebra-sql, windows-nulls-point-in-time]

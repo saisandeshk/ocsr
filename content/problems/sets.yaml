@@ -74,3 +74,6 @@ distributed-transactions:
 advanced-operating-systems:
   title: Schedulers, queues and isolation
   problems: [aos-fair-shares, aos-priority-inheritance, aos-capabilities, aos-one-queue]
+databases-intro:
+  title: Rules, keys and tables
+  problems: [dbdesign-data-says-no, dbdesign-closure-keys, dbdesign-minimal-cover, dbdesign-lossless-split]
