@@ -119,6 +119,14 @@
           ? `${c.lines} lines, `
           : ""}{c.selected.toLocaleString("en")} selected{:else}{c.line}:{c.column}{/if}
     </button>
+    <button
+      class="wide"
+      aria-pressed={prefs.wrap}
+      onclick={() => run("ide.wrap")}
+      {@attach tip([prefs.wrap ? "Long lines go on below" : "Long lines run out of the window", "Alt+Z"])}
+    >
+      Wrap {prefs.wrap ? "on" : "off"}
+    </button>
     <span class="wide">
       <Menu items={indents} align="end" width={220}>
         {#snippet button({ toggle })}<button onclick={toggle} {@attach tip("Indentation")}>

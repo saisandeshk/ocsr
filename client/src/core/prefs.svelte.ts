@@ -8,7 +8,7 @@ export type Prefs = {
   readSize: number;
   vim: boolean;
   minimap: boolean;
-  wrap: boolean;
+  /** A long line goes on below itself, and nothing runs out of the window. */ wrap: boolean;
   /** Types and names of parameters in the code, always. Else they are there while Ctrl and Alt are held. */
   inlay: boolean;
   /** After a run: what each line made, and the numbers it printed as curves. */
@@ -35,7 +35,7 @@ export const prefs = $state<Prefs>({
   readSize: 15.5,
   vim: false,
   minimap: false,
-  wrap: false,
+  wrap: true,
   inlay: false,
   shapes: true,
   curves: true,

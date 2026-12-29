@@ -1,7 +1,7 @@
 // Remembering. Questions from lessons, exercises and self-tests come back just before they would be forgotten (FSRS).
 // A question enters when it is graded in a lesson, or, a few a day, after its lesson has been read. Everything is in the desk's
 // database: `cards` is where each question stands, `reviews` every answer ever given, with the state before it, for undo.
-import { randomUUID } from "node:crypto";
+import { createHash, randomUUID } from "node:crypto";
 import { createEmptyCard, fsrs, type Card as State, type FSRS } from "ts-fsrs";
 import {
   span,
@@ -59,6 +59,7 @@ export class Learn {
     if (!app.store.db.prepare("select 1 from pragma_table_info('cards') where name='about'").get())
       app.store.db.exec("alter table cards add column about text");
     this.engine = this.tuned();
+    this.settle();
   }
   private get db() {
     return this.app.store.db;
@@ -81,7 +82,7 @@ export class Learn {
     this.kept = r;
     return (this.engine = fsrs({
       request_retention: r,
-      enable_fuzz: true,
+      enable_fuzz: false, // see next()
       enable_short_term: false,
       maximum_interval: 3650,
     }));
@@ -140,6 +141,59 @@ export class Learn {
     this.app.emit("reviews", this.summary());
   }
 
+  /** What was answered on this question on the day of `now`, the first answer first. */
+  private answers(id: string, now = Date.now()) {
+    return this.db
+      .prepare("select n, at, grade, before from reviews where card=? and at>=? and at<=? order by n")
+      .all(id, morning(now), now) as { n: number; at: number; grade: Grade; before: string }[];
+  }
+  private next(id: string, state: string, at: Date, grade: Grade): State {
+    const s = revive(state);
+    const { card } = this.engine.next(s, at, grade as any);
+    // A little earlier or later, so that the questions of one lesson do not all come on one day. How much is told by the question
+    // itself: one button always says the same, and a better answer never comes back sooner than a worse one.
+    const days = card.scheduled_days;
+    if (days < 3) return card;
+    const room =
+      1 + 0.15 * (Math.min(days, 7) - 2.5) + 0.1 * Math.max(0, Math.min(days, 20) - 7) + 0.05 * Math.max(0, days - 20);
+    const dice = createHash("sha256").update(`${id} ${s.reps}`).digest().readUInt32BE() / 2 ** 31 - 1;
+    const most = Math.min(3650, Math.max(2, Math.round(days + dice * room)));
+    return { ...card, scheduled_days: most, due: new Date(card.due.getTime() + (most - days) * DAY) };
+  }
+  /** Until 29 December 2026 each press of a button under an answer was a review of its own, one on top of the other. Of those of one day
+   *  the last one counts, as it does since then. */
+  private settle() {
+    const many = this.db.prepare("select card, max(at) as at from reviews group by card having count(*) > 1").all() as {
+      card: string;
+      at: number;
+    }[];
+    for (const { card, at } of many) {
+      const all = this.answers(card, at);
+      if (all.length < 2 || !this.row(card)) continue;
+      const last = all.at(-1)!;
+      const s = this.next(card, all[0].before, new Date(last.at), last.grade);
+      this.db.exec("begin");
+      try {
+        this.db.prepare("delete from reviews where card=? and n>=? and n<?").run(card, all[0].n, last.n);
+        this.db.prepare("update reviews set before=? where n=?").run(all[0].before, last.n);
+        this.db
+          .prepare("update cards set state=?, due=?, reps=?, lapses=? where id=?")
+          .run(JSON.stringify(s), s.due.getTime(), s.reps, s.lapses, card);
+        this.db.exec("commit");
+      } catch (e) {
+        this.db.exec("rollback");
+        throw e;
+      }
+    }
+  }
+  /** What was answered on it today, and when it comes back. */
+  given(id: string): { grade?: Grade; in?: string } {
+    const last = this.answers(id).at(-1);
+    const r = this.row(id);
+    return last && r ? { grade: last.grade, in: span(r.due - last.at) } : {};
+  }
+
+  /** One question has one answer a day: another one on the same day takes the place of the first, as if that had never been given. */
   grade(id: string, grade: Grade, ms?: number): { due: number; in: string } {
     this.tuned();
     let r = this.row(id);
@@ -148,10 +202,12 @@ export class Learn {
       r = this.row(id)!;
     }
     const now = new Date();
-    const { card } = this.engine.next(revive(r.state), now, grade as any);
+    const before = this.answers(id, now.getTime())[0]?.before ?? r.state;
+    const card = this.next(id, before, now, grade);
+    this.db.prepare("delete from reviews where card=? and at>=?").run(id, morning(now.getTime()));
     this.db
       .prepare("insert into reviews (card, at, grade, ms, before) values (?,?,?,?,?)")
-      .run(id, now.getTime(), grade, ms ?? null, r.state);
+      .run(id, now.getTime(), grade, ms ?? null, before);
     this.db
       .prepare("update cards set state=?, due=?, reps=?, lapses=?, suspended=0 where id=?")
       .run(JSON.stringify(card), card.due.getTime(), card.reps, card.lapses, id);
@@ -319,8 +375,10 @@ export class Learn {
         front: null,
       } as unknown as Row);
     const now = new Date();
-    const s = this.engine.repeat(revive(r.state), now) as any;
-    const next = [1, 2, 3, 4].map((g) => span(s[g].card.due.getTime() - now.getTime())) as Asked["next"];
+    const before = this.answers(id, now.getTime())[0]?.before ?? r.state;
+    const next = ([1, 2, 3, 4] as Grade[]).map((g) =>
+      span(this.next(id, before, now, g).due.getTime() - now.getTime()),
+    ) as Asked["next"];
     if (r.front !== null) {
       const at = this.at(r.ref);
       const d = at ? await this.lib.doc(at).catch(() => null) : null;
@@ -481,6 +539,7 @@ export default function (app: App) {
     done: 0,
   }));
   app.route("GET", "/api/review/ask", (c) => learn.ask(c.query("id")));
+  app.route("GET", "/api/review/given", (c) => learn.given(c.query("id")));
   app.route("POST", "/api/review/grade", async (c) => {
     const { id, grade, ms } = await c.json();
     if (typeof id !== "string" || id.length > 300 || ![1, 2, 3, 4].includes(grade))

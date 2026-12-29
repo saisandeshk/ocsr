@@ -1,11 +1,24 @@
 <script lang="ts">
   // After an answer: how well did you know it? The reviews bring it back when it is about to fade.
+  import { onMount } from "svelte";
+  import { api } from "../../core/api";
   import { emit } from "../../core/events.svelte";
   import { tip } from "../../ui/tip";
   let { id, ref }: { id: string; ref: string } = $props();
   let grade = $state(0);
   let back = $state("");
   const names = ["Missed", "Hard", "Good", "Easy"];
+  // Whoever comes back to the lesson finds what they said today, and can still change it.
+  onMount(() => {
+    void api.get<{ grade?: number; in?: string }>("/review/given?id=" + encodeURIComponent(id)).then(
+      (r) => {
+        if (grade || !r.grade) return;
+        grade = r.grade;
+        back = r.in ?? "";
+      },
+      () => {},
+    );
+  });
   export function give(n: number) {
     grade = n;
     back = "";

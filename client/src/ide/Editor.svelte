@@ -70,6 +70,7 @@
     fontLigatures: prefs.ligatures,
     letterSpacing: 0,
     wordWrap: prefs.wrap ? "on" : "off",
+    wrappingIndent: "indent", // what goes on below is set in further than what stands there by itself
     minimap: { enabled: prefs.minimap, renderCharacters: false, maxColumn: 90 },
     inlayHints: { enabled: prefs.inlay || hints.held ? "on" : "off", fontSize: 11.5, padding: true },
     lineNumbers: prefs.relative ? "relative" : "on",

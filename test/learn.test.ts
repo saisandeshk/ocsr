@@ -39,6 +39,24 @@ test("an answer decides when a question comes back, and can be taken back", asyn
   assert.equal((await get("")).done, 2);
   assert.equal((await d.api("POST", "/review/grade", { id: ids[0], grade: 7 })).status, 400);
 });
+test("a button says the same however often it is pressed, and only the last answer of a day counts", async (t) => {
+  if (!here) return t.skip();
+  const { id } = (await d.api("POST", "/review/cards", { front: "Two and two?", back: "4", ref: "" })).data;
+  const { done } = await get("");
+  const { next } = await get("/ask?id=" + encodeURIComponent(id));
+  const said: string[] = [];
+  for (const g of [4, 4, 4, 1, 4, 2, 3, 4]) said.push((await grade(id, g)).in);
+  assert.deepEqual(
+    said,
+    [4, 4, 4, 1, 4, 2, 3, 4].map((g) => next[g - 1]),
+    "as if each were the only one",
+  );
+  assert.equal((await get("")).done, done + 1);
+  assert.deepEqual(await get("/given?id=" + encodeURIComponent(id)), { grade: 4, in: next[3] });
+  assert.equal((await d.api("POST", "/review/undo")).data.id, id);
+  assert.deepEqual(await get("/given?id=" + encodeURIComponent(id)), {});
+  await d.api("DELETE", "/review/cards?id=" + encodeURIComponent(id));
+});
 test("reading a lesson brings its questions, from tomorrow and a few a day", async (t) => {
   if (!here) return t.skip();
   await d.api("PATCH", "/progress", { "computer-systems/structures": { read: true } });

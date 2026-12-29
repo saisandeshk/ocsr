@@ -34,7 +34,7 @@
     ],
     ["shapes", "Shapes of arrays", "After a run, what each line of a Python program made", ""],
     ["minimap", "Minimap", "A small view of the whole file", "mini map"],
-    ["wrap", "Wrap long lines", "", "word wrap"],
+    ["wrap", "Wrap long lines", "They go on below, and nothing runs out of the window", "word wrap fold"],
     ["ligatures", "Ligatures", "Draw != and -> as one sign", "font"],
     ["formatOnSave", "Format when saving", "With the language's own formatter", "format on save"],
     ["tidy", "Tidy when saving", "Removes spaces at line ends, never while you type", "trailing whitespace on save"],
