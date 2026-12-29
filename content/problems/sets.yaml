@@ -23,7 +23,7 @@ approximation-algorithms:
 
 advanced-algorithms:
   title: Matchings, streams and online decisions
-  problems: [algorithms-matching-cover, algorithms-count-distinct, algorithms-expert-weights]
+  problems: [algorithms-matching-cover, algorithms-count-distinct, algorithms-expert-weights, sketch-count-min]
 cryptography-foundations:
   title: Secrets, and what a proof says
   problems: [crypto-perfect-secrecy, crypto-cpa-game, crypto-schnorr]
@@ -96,7 +96,8 @@ large-scale-system-design:
   title: From an estimate to a design
   problems:
     [design-break-even, design-cache-ttl, cap-little, rel-availability, tail-hedged-requests, arch-shuffle-sharding,
-    arch-pipeline-pace, risk-cut-sets, decision-flip, enc-wire-format, enc-schema-evolution, api-batch-loader]
+    arch-pipeline-pace, risk-cut-sets, decision-flip, enc-wire-format, enc-schema-evolution, api-batch-loader,
+    case-content-chunks, case-erasure, geo-nearby]
 replication-and-consistency:
   title: Copies that drift apart, and how they meet again
   problems: [repl-read-your-writes, repl-quorum, repl-version-vectors, repl-merkle-sync, repl-geo-quorum]
