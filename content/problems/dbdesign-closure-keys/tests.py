@@ -34,7 +34,10 @@ def by_tables(names, start, rules):
 
 def random_rules(rng, names):
     return [
-        (set(rng.sample(names, rng.randint(1, 3))), set(rng.sample(names, rng.randint(1, 2))))
+        (
+            set(rng.sample(names, rng.randint(1, 3))),
+            set(rng.sample(names, rng.randint(1, 2))),
+        )
         for _ in range(rng.randint(0, 5))
     ]
 

@@ -109,7 +109,10 @@ def test_the_chase_agrees_with_all_small_tables():
     good = 0
     for _ in range(100):
         rules = random_rules(rng, list("abcd"), 6)
-        parts = [set(rng.sample("abcd", rng.randint(2, 3))) for _ in range(rng.choice([2, 3]))]
+        parts = [
+            set(rng.sample("abcd", rng.randint(2, 3)))
+            for _ in range(rng.choice([2, 3]))
+        ]
         if set().union(*parts) != set("abcd"):
             continue
         want = by_all_tables("abcd", parts, rules)

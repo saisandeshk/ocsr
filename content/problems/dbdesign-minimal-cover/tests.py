@@ -43,12 +43,12 @@ def nothing_superfluous(cover):
 
 def is_third_normal(table, rules):
     """The definition, for every set of columns in the table and all that it determines."""
-    subsets = [set(s) for n in range(len(table) + 1) for s in combinations(sorted(table), n)]
+    subsets = [
+        set(s) for n in range(len(table) + 1) for s in combinations(sorted(table), n)
+    ]
     whole = [s for s in subsets if reach(s, rules) >= table]
     in_a_key = set().union(*(s for s in whole if not any(t < s for t in whole)))
-    return all(
-        s in whole or (reach(s, rules) & table) - s <= in_a_key for s in subsets
-    )
+    return all(s in whole or (reach(s, rules) & table) - s <= in_a_key for s in subsets)
 
 
 def random_rules(rng, names):
