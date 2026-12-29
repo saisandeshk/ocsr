@@ -102,7 +102,7 @@ computer-networking:
   problems: [sys-http-pieces, sys-accept-queue]
 concurrent-programming:
   title: Locks, orders and what can go wrong
-  problems: [sys-fair-rwlock, sys-lock-order, sys-store-buffer]
+  problems: [sys-fair-rwlock, sys-lock-order, sys-store-buffer, sys-lock-free-queue]
 advanced-data-structures:
   title: Trees that forget nothing, and a graph of all substrings
   problems: [ads-persistent-tree, ads-rope, ads-suffix-automaton]
@@ -118,3 +118,12 @@ kernel-dsls:
 nlp-foundations:
   title: From sound to letters
   problems: [seq-ctc]
+query-processing:
+  title: How a database chooses its way
+  problems: [db-join-search]
+advanced-microarchitecture:
+  title: More than one thing at a time
+  problems: [cpu-out-of-order]
+storage-and-file-systems:
+  title: Data that survive
+  problems: [storage-reed-solomon]

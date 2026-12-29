@@ -529,7 +529,7 @@ databases:
   aggregation-distinct-and-set-operations: [db-sql-union]
   statistics: [db-sql-perf-statistics, db-sql-perf-histogram-stats]
   cost-models: [db-sql-perf-cost-model]
-  choosing-a-join-order: [db-sql-perf-join-order]
+  choosing-a-join-order: [db-sql-perf-join-order, db-join-search]
   reading-explain: [db-sql-perf-explain-plan]
   when-the-optimizer-gets-it-wrong: [db-sql-perf-query-hints]
   what-a-transaction-is: [data-storage-transactions]
@@ -843,6 +843,7 @@ system-design:
   file-storage-and-sync-service: [python-content-hash-and-cache-path]
   maps-and-navigation: [sheet-dijkstra-shortest-paths]
   stock-exchange: [dsa-order-book]
+  object-storage-and-erasure-coding: [storage-reed-solomon]
 
 computer-systems:
   information-is-bits-plus-context: [bin-hexdump, sys-utf8]
@@ -910,3 +911,5 @@ computer-systems:
   sockets-the-server-side: [sys-accept-queue]
   semaphores: [sys-fair-rwlock]
   atomics-and-memory-ordering: [sys-store-buffer]
+  contention-and-concurrent-data-structures: [sys-lock-free-queue]
+  inside-a-modern-processor: [cpu-out-of-order]

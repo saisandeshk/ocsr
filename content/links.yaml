@@ -457,6 +457,8 @@ topics:
       computer-systems: [16]
       databases: [5]
     projects: [filesystem]
+    problems:
+      - desk/storage-and-file-systems
     tests:
       - systems/machine-process-memory-io: [files-fsync-durability, io-patterns-storage-devices]
       - distributed-systems/storage-engines-recovery: [durability-states-fsync, torn-writes-metadata-publication, recovery-scan-tail-repair, compression-caching-io-patterns]
@@ -1347,6 +1349,7 @@ topics:
     problems:
       - data-science/sql/performance
       - data-science/data-storage-retrieval/databases: [data-storage-joins, data-storage-group-by, data-storage-query-pipeline]
+      - desk/query-processing
     tests:
       - systems/databases-durable-storage: [query-execution-plans]
       - programming/interfaces-data-apis: [indexes-query-plans]
@@ -1387,6 +1390,8 @@ topics:
       - systems/machine-process-memory-io: [pipelines-simd]
   advanced-microarchitecture:
     projects: [pipeline]
+    problems:
+      - desk/advanced-microarchitecture
   memory-systems:
     lessons:
       computer-systems: [11]
