@@ -337,7 +337,9 @@ topics:
       - research-papers/classical-ml-learning-theory/lottery-ticket
     tests:
       - deep-learning/training-dynamics: [init-signal-scale, unit-health-residual-paths]
-  quantum-computing: {}
+  quantum-computing:
+    problems:
+      - desk/quantum-computing
 
   # ── The machine and the operating system ───────────────────────────────────
   computer-systems:

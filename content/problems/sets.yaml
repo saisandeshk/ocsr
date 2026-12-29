@@ -12,3 +12,7 @@ computational-complexity:
 advanced-complexity:
   title: Proofs that are checked by chance
   problems: [proofs-freivalds, proofs-linearity-test, proofs-sumcheck]
+
+quantum-computing:
+  title: Qubits by hand
+  problems: [quantum-gates-by-hand, quantum-grover, quantum-shor]
