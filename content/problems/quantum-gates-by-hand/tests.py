@@ -34,7 +34,9 @@ def some_state(n, seed):
 
 def some_gate(k, seed):
     rng = np.random.default_rng(seed)
-    q, _ = np.linalg.qr(rng.normal(size=(2**k,) * 2) + 1j * rng.normal(size=(2**k,) * 2))
+    q, _ = np.linalg.qr(
+        rng.normal(size=(2**k,) * 2) + 1j * rng.normal(size=(2**k,) * 2)
+    )
     return q
 
 

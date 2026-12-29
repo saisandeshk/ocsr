@@ -28,7 +28,8 @@ def catalan(n):
 
 
 def by_rewriting(rules, start, words):
-    """Always replace the first symbol, in every way: one such derivation for each tree."""
+    """Always replace the first symbol, in every way:
+    one such derivation for each tree."""
     n = len(words)
     forms = Counter({(0, (start,)): 1})  # (words made already, symbols left)
     for _ in range(2 * n - 1):
