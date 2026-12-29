@@ -1358,6 +1358,7 @@ topics:
     problems:
       - data-science/data-storage-retrieval/databases: [data-storage-columnar-storage]
       - data-science/sql/performance: [db-sql-perf-materialized-view, db-sql-perf-partition-pruning, db-sql-perf-query-cache]
+      - desk/advanced-database-systems
     tests:
       - distributed-systems/storage-engines-recovery: [columnar-layout-table-metadata, compression-caching-io-patterns]
       - distributed-systems/logs-queues-stream-processing: [batch-stream-table-formats]

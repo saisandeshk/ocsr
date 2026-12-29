@@ -85,3 +85,6 @@ db-storage-and-indexing:
 transactions-and-recovery:
   title: What a crash leaves behind
   problems: [dbwal-torn-page, dbwal-two-rules, dbwal-group-commit, dbwal-aries-analysis, dbwal-aries-undo]
+advanced-database-systems:
+  title: Old versions, fast reports, and the long way of a change
+  problems: [pg-visible-version, pg-vacuum-horizon, pg-hot-chain, pg-lock-queue]

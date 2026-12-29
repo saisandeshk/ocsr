@@ -116,7 +116,7 @@ Three mistakes are frequent. The first: to append the CLR after the page has bee
 
 The method was published in 1992 by C. Mohan and others at IBM. SQL Server and Db2 work in this way. Pages would be written later in a real system, not at each change. Any moment is allowed once the log is on the disk.
 
-PostgreSQL has a redo pass and no undo pass. A row that an open transaction has written stays where it is, and nobody can see it, because the transaction never committed. The price comes later, when somebody has to clean up.
+PostgreSQL has a redo pass and no undo pass. A row that an open transaction has written stays where it is, and nobody can see it, because the transaction never committed. The price comes later: [somebody has to clean up](pg-vacuum-horizon).
 
 ## Afterwards
 
