@@ -92,10 +92,16 @@ advanced-database-systems:
     dw-slowly-changing, lake-table-commits]
 large-scale-system-design:
   title: Decide with numbers
-  problems: [design-break-even, design-cache-ttl]
+  problems: [design-break-even, design-cache-ttl, enc-wire-format, enc-schema-evolution, api-batch-loader]
 replication-and-consistency:
   title: Copies that drift apart, and how they meet again
   problems: [repl-geo-quorum]
 batch-and-stream-processing:
   title: Messages that must not get lost
   problems: [msg-outbox]
+computer-networking:
+  title: On the way through the network
+  problems: [net-longest-prefix, net-tcp-receiver, net-slow-start]
+concurrent-programming:
+  title: One thread that never stands still
+  problems: [sys-event-loop]
