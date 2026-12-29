@@ -4,3 +4,7 @@
 theory-of-computation:
   title: Automata, grammars and machines
   problems: [theory-nfa-subset, theory-cyk, theory-busy-beaver]
+
+computational-complexity:
+  title: Reductions, space and circuits
+  problems: [complexity-sat-to-graph, complexity-savitch, complexity-circuit-to-sat]

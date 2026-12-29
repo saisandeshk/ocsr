@@ -311,6 +311,8 @@ topics:
   computational-complexity:
     lessons:
       data-structures-and-algorithms: [21]
+    problems:
+      - desk/computational-complexity
   advanced-complexity: {}
   learning-theory:
     lessons:
