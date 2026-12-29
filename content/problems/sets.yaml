@@ -1,3 +1,6 @@
 # Sets of problems that TrenTorch has nothing like, by the station of the map that they belong to. Their pages lie in
 # content/problems/<name>/ like all others, and stand in this order.
 
+multi-view-geometry:
+  title: Cameras and depth
+  problems: [mvg-pinhole-camera, mvg-homography, mvg-triangulation, mvg-eight-point]

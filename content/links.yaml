@@ -654,6 +654,8 @@ topics:
   multi-view-geometry:
     lessons:
       mathematics-from-scratch: [rotations-in-three-dimensions, homogeneous-coordinates-and-projective-geometry, graphics-and-vision, robotics-ii-estimating-the-state-of-the-world]
+    problems:
+      - desk/multi-view-geometry
   neural-3d: {}
   vision-language-models:
     lessons:
