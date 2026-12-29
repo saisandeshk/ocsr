@@ -76,4 +76,12 @@ advanced-operating-systems:
   problems: [aos-fair-shares, aos-priority-inheritance, aos-capabilities, aos-one-queue]
 databases-intro:
   title: Rules, keys and tables
-  problems: [dbdesign-data-says-no, dbdesign-closure-keys, dbdesign-minimal-cover, dbdesign-lossless-split]
+  problems:
+    [dbstore-log-file, dbstore-log-index, dbdesign-data-says-no, dbdesign-closure-keys, dbdesign-minimal-cover,
+    dbdesign-lossless-split]
+db-storage-and-indexing:
+  title: Pages, trees and logs
+  problems: [dbstore-slotted-page, dbstore-scan-resistant, dbstore-page-splits, dbstore-lsm-compaction]
+transactions-and-recovery:
+  title: What a crash leaves behind
+  problems: [dbwal-torn-page, dbwal-two-rules, dbwal-group-commit, dbwal-aries-analysis, dbwal-aries-undo]

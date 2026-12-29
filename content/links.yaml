@@ -1323,6 +1323,7 @@ topics:
     problems:
       - data-science/data-storage-retrieval/databases: [data-storage-btree-index, data-storage-columnar-storage]
       - data-science/sql/performance: [db-sql-perf-indexing-basics]
+      - desk/db-storage-and-indexing
     tests:
       - systems/databases-durable-storage: [pages-buffer-pools-layouts, btree-hash-indexes, storage-evolution-amplification]
       - distributed-systems/storage-engines-recovery
@@ -1344,6 +1345,7 @@ topics:
     projects: [transactions, journal]
     problems:
       - data-science/data-storage-retrieval/databases: [data-storage-transactions]
+      - desk/transactions-and-recovery
     tests:
       - systems/databases-durable-storage: [acid-isolation-anomalies, concurrency-control-mvcc, wal-recovery-durability]
       - distributed-systems/partitioning-transactions-workflows: [transaction-anomalies, serializability-two-phase-locking, occ-mvcc-snapshots]

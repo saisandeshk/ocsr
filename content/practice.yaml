@@ -493,6 +493,8 @@ databases:
     [sheet-count-halving-steps, sheet-count-doubling-steps]
   the-math-and-computer-science-toolkit-part-2-hashing-searching-trees-and-sorting:
     [data-storage-binary-search, data-storage-hash-tables]
+  build-your-first-database-part-1-an-append-only-log-file: [dbstore-log-file]
+  build-your-first-database-part-2-adding-an-index: [dbstore-log-index]
   integrity-constraints: [db-sql-perf-execution-context]
   null-and-three-valued-logic: [db-sql-is-null]
   sql-as-a-language:
@@ -515,10 +517,13 @@ databases:
   reasoning-with-dependencies: [dbdesign-closure-keys]
   bcnf-and-lossless-decompositions: [dbdesign-lossless-split]
   dependency-preservation-when-3nf-and-bcnf-disagree: [dbdesign-minimal-cover]
+  slotted-pages-step-by-step: [dbstore-slotted-page]
   rows-versus-columns: [data-storage-columnar-storage]
   choosing-a-victim-lru-and-clock: [data-storage-lru-cache, sheet-lru-cache]
+  smarter-replacement: [dbstore-scan-resistant]
   the-btree-and-searching-it: [data-storage-btree-index]
   composite-indexes-and-column-order: [db-sql-perf-indexing-basics]
+  log-structured-merge-trees: [dbstore-lsm-compaction]
   bloom-filters: [data-storage-bloom-filter]
   plans-are-trees-of-operators: [data-storage-query-pipeline]
   sorting-more-data-than-fits-in-memory: [sheet-merge-k-sorted-arrays]
@@ -533,6 +538,11 @@ databases:
   serializability: [sheet-course-schedule-order]
   deadlocks: [sheet-detect-cycle-directed]
   multiversion-concurrency-control: [sheet-snapshot-array, sheet-time-based-key-value-store]
+  write-ahead-logging: [dbwal-two-rules]
+  lsns-pagelsn-and-group-commit: [dbwal-group-commit]
+  checkpoints: [dbwal-torn-page]
+  recovery-with-aries-part-1-the-analysis-pass: [dbwal-aries-analysis]
+  recovery-with-aries-part-2-redo-and-undo: [dbwal-aries-undo]
   partitioning-sharding: [db-sql-perf-partition-pruning]
   distributed-transactions-part-1-two-phase-commit: [dtx-two-phase-commit]
   distributed-transactions-part-2-failures-blocking-and-sagas: [dtx-saga]
@@ -540,6 +550,7 @@ databases:
   key-value-stores-and-caches: [dsa-kv-store]
   search-engines-and-inverted-indexes: [python-sets-operations]
   vector-databases-and-similarity-search: [linear-algebra-cosine-similarity]
+  choosing-primary-keys: [dbstore-page-splits]
   caches-dual-writes-and-the-outbox-pattern: [db-sql-perf-query-cache]
 
 building-ml-software:
@@ -802,9 +813,13 @@ mathematics-from-scratch:
 
 system-design:
   relational-databases-tables-keys-sql-joins: [db-sql-join, db-sql-group-by]
+  data-modeling-normalization-denormalization-relationships: [dbdesign-data-says-no, dbdesign-lossless-split]
+  the-simplest-database-an-append-only-log-with-a-hash-index: [dbstore-log-file, dbstore-log-index]
+  sstables-and-lsm-trees-step-by-step: [dbstore-lsm-compaction]
   bloom-filters-with-false-positive-math: [data-storage-bloom-filter]
-  b-trees-in-depth: [data-storage-btree-index]
+  b-trees-in-depth: [data-storage-btree-index, dbstore-page-splits]
   secondary-clustered-and-covering-indexes: [db-sql-perf-indexing-basics]
+  durability-fsync-write-ahead-logs-and-crash-recovery: [dbwal-two-rules]
   row-stores-versus-column-stores-oltp-versus-olap-and-compression: [data-storage-columnar-storage]
   what-a-transaction-is-acid-explained-precisely: [data-storage-transactions]
   read-committed-snapshot-isolation-and-mvcc-step-by-step: [sheet-snapshot-array, sheet-time-based-key-value-store]
