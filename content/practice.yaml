@@ -370,7 +370,7 @@ mathematics-for-llms:
   forward-mode-differentiation: [problem-11-finite-difference-derivative]
   reverse-mode-differentiation-and-backpropagation:
     [dl-core-backward-addition, dl-core-backward-multiplication, dl-core-minimal-autograd-engine, mlc-reverse-autodiff-graph-ir]
-  checkpointing-and-higher-order-derivatives: [math-hessian, systems-distributed-gradient-checkpointing]
+  checkpointing-and-higher-order-derivatives: [math-hessian, systems-distributed-gradient-checkpointing, autodiff-double-backward]
   softmax-and-logits: [dl-activation-softmax, problem-133-softmax-temperature]
   maximum-likelihood: [math-likelihood-estimation, problem-20-mle-of-gaussian-mean]
   entropy-as-average-surprise: [math-entropy]
@@ -424,6 +424,7 @@ mathematics-for-llms:
   sharding-matrix-multiplication: [research-megatron-tp-matmul, systems-distributed-tensor-parallel-matmul]
   tiling-and-data-reuse: [mlc-loop-tiling-interchange, compiler-cache-oblivious, mlc-register-blocking-intensity]
   reliability-arithmetic: [dist-fault-tolerance]
+  milestone-4-backpropagating-a-transformer-block: [txf-backward-by-hand]
 
 scaling-llms:
   counting-the-cost-of-training: [lm-parameter-and-flop-counting, systems-perf-flops-estimation]
@@ -492,6 +493,7 @@ scaling-llms:
   semantic-caching-and-model-routing: [production-inference-pick-model-under-budget]
   observability-and-reliability: [agentic-observability-latency-breakdown]
   cost-engineering: [inference-cost-per-inference]
+  flashattention-the-backward-pass: [flash-attention-backward]
 
 databases:
   the-math-and-computer-science-toolkit-part-1-numbers-logarithms-and-growth:

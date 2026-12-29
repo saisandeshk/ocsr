@@ -109,3 +109,12 @@ advanced-data-structures:
 compiler-optimization:
   title: What a compiler knows about your variables
   problems: [compiler-ssa, compiler-register-coloring]
+matrix-calculus:
+  title: Gradients by hand, and gradients of gradients
+  problems: [autodiff-double-backward, txf-backward-by-hand]
+kernel-dsls:
+  title: Attention in blocks, both ways
+  problems: [flash-attention-backward]
+nlp-foundations:
+  title: From sound to letters
+  problems: [seq-ctc]

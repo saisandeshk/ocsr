@@ -189,6 +189,7 @@ topics:
     problems:
       - mathematics/calculus/derivatives: [math-chain-rule, math-jacobian, math-hessian]
       - deep-learning/core-mechanics/autograd: [dl-core-backward-addition, dl-core-backward-multiplication, dl-core-backward-matmul, dl-core-numerical-gradient-checking]
+      - desk/matrix-calculus
     tests:
       - math-foundations/calculus-autodiff
       - deep-learning/neural-autodiff: [graphs-reverse-accumulation, branches-broadcast-backward, finite-difference-checks]
@@ -744,6 +745,7 @@ topics:
       - research-papers/transformers-llms/bert
       - research-papers/sequence-models-attention/listen-attend-spell
       - research-papers/sequence-models-attention/memory-networks
+      - desk/nlp-foundations
     tests:
       - deep-learning/conv-recurrent-architectures: [recurrent-cells-bptt, recurrent-gradients-gates, hidden-state-seq2seq, decoding-variable-length-leaks]
       - llm-foundations/tokenization-corpus-data: [text-bytes-normalization, byte-level-bpe, tokenizer-design-choices]
@@ -1102,6 +1104,7 @@ topics:
       - distributed-systems/performance-and-efficiency/kernels: [systems-perf-kernel-fusion, systems-perf-real-kernels-cuda-triton]
       - research-papers/inference-distributed-production/flashattention
       - research-papers/inference-distributed-production/flashattention-2
+      - desk/kernel-dsls
     tests:
       - gpu/gpu-triton-cute-compilers
       - gpu/gpu-attention-transformer-fusion
