@@ -1423,6 +1423,8 @@ topics:
       computer-systems: [15]
       data-structures-and-algorithms: [memory-allocators-and-garbage-collectors-as-data-structures]
     projects: [collector, bytecode]
+    problems:
+      - desk/language-runtimes
     tests:
       - programming/python-execution-model: [refcounting-gc-weakrefs]
     builds: [bytecode-vm-c, memory-allocator-c]

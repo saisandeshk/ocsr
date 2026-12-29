@@ -89,4 +89,9 @@ compiler-construction:
   problems: [sys-symbol-rules, sys-archive-order, sys-relocate, sys-lazy-binding]
 operating-systems:
   title: Processes, signals and files
-  problems: [sys-fork-outputs, sys-zombies, sys-signals, sys-pipeline]
+  problems:
+    [sys-fork-outputs, sys-zombies, sys-signals, sys-pipeline, sys-page-walk, sys-copy-on-write, sys-short-reads,
+    sys-fork-buffer]
+language-runtimes:
+  title: Who gives memory, and who takes it back
+  problems: [sys-best-fit-loses, sys-conservative-gc]
