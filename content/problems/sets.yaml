@@ -59,3 +59,18 @@ program-verification:
 software-construction:
   title: Specifications, tests and changes
   problems: [construction-spec-strength, construction-pairwise, construction-mutation-testing, construction-three-way-merge]
+multi-view-geometry:
+  title: Cameras and depth
+  problems: [mvg-pinhole-camera, mvg-homography, mvg-triangulation, mvg-eight-point]
+neural-3d:
+  title: Rays, densities and splats
+  problems: [nerf-volume-rendering, nerf-importance-sampling, splat-project-gaussian, splat-draw-picture]
+hdl-and-fpga:
+  title: Gates, clocks and registers
+  problems: [hdl-critical-path, hdl-clock-edge, hdl-fifo, hdl-async-fifo]
+distributed-transactions:
+  title: All or nothing, on several machines
+  problems: [dtx-saga, dtx-two-phase-commit, dtx-commit-wait, dtx-percolator]
+advanced-operating-systems:
+  title: Schedulers, queues and isolation
+  problems: [aos-fair-shares, aos-priority-inheritance, aos-capabilities, aos-one-queue]

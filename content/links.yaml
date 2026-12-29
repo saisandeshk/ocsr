@@ -451,7 +451,9 @@ topics:
       - systems/machine-process-memory-io: [files-fsync-durability, io-patterns-storage-devices]
       - distributed-systems/storage-engines-recovery: [durability-states-fsync, torn-writes-metadata-publication, recovery-scan-tail-repair, compression-caching-io-patterns]
     builds: [filesystem-c]
-  advanced-operating-systems: {}
+  advanced-operating-systems:
+    problems:
+      - desk/advanced-operating-systems
 
   # ── Machine learning foundations ───────────────────────────────────────────
   intro-ai:
@@ -668,7 +670,11 @@ topics:
   multi-view-geometry:
     lessons:
       mathematics-from-scratch: [rotations-in-three-dimensions, homogeneous-coordinates-and-projective-geometry, graphics-and-vision, robotics-ii-estimating-the-state-of-the-world]
-  neural-3d: {}
+    problems:
+      - desk/multi-view-geometry
+  neural-3d:
+    problems:
+      - desk/neural-3d
   vision-language-models:
     lessons:
       llms-from-scratch: [vision-encoders-and-image-tokens, multimodal-training]
@@ -1274,6 +1280,8 @@ topics:
     lessons:
       system-design: [13]
       databases: [distributed-transactions-part-1-two-phase-commit, distributed-transactions-part-2-failures-blocking-and-sagas, how-modern-distributed-sql-databases-work]
+    problems:
+      - desk/distributed-transactions
     tests:
       - distributed-systems/partitioning-transactions-workflows: [transaction-anomalies, serializability-two-phase-locking, occ-mvcc-snapshots, two-phase-commit-recovery, sagas-compensation, outbox-idempotent-effects, durable-workflow-reconciliation, skew-movement-abort-recovery-measurement]
   batch-and-stream-processing:
@@ -1356,7 +1364,9 @@ topics:
     projects: [cpu/adder, cpu]
     tests:
       - systems/machine-process-memory-io: [nand2tetris-logic-machine]
-  hdl-and-fpga: {}
+  hdl-and-fpga:
+    problems:
+      - desk/hdl-and-fpga
   processor-design:
     projects: [cpu, pipeline]
     tests:
