@@ -9,14 +9,14 @@ difficulty: Beginner
 
 "I do not want the raise, it would put me into a higher bracket and I would take home less." Many people believe this, and the graph of the function shows that it is wrong. You write this function, and then the question the other way around: how much does one have to earn to take home a certain sum?
 
-The tax is given by a list of steps `(start, rate)`. Each rate applies only to the part of the income between its own start and the next one. With the steps `[(0, 0), (10_000, 20%), (50_000, 40%)]`, whoever earns 60 000 pays nothing for the first 10 000, 20% of the next 40 000, and 40% of the last 10 000. Write two functions.
+The tax is given by a list of steps `(start, rate)`. Each rate applies only to the part of the income between its own start and the next one. With the steps `[(0, 0), (10_000, 20%), (50_000, 40%)]`, whoever earns 60,000 pays nothing for the first 10,000, 20% of the next 40,000, and 40% of the last 10,000. Write two functions.
 
 - `take_home(income, steps)` returns what is left of the income after the tax.
 - `income_for(net, steps)` returns the income of which `net` is left. It is the inverse function: `take_home(income_for(net, steps), steps) == net`.
 
 ### Example
 
-With these steps, 60 000 leaves 48 000. A raise of 1000 leaves 600 more.
+With these steps, 60,000 leaves 48,000. A raise of 1000 leaves 600 more.
 
 ```python
 from fractions import Fraction

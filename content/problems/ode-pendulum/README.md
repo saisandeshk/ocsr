@@ -21,7 +21,7 @@ $$T = 2\pi \sqrt{\frac{\ell}{g}} \cdot \frac{1}{M\!\left(1, \cos\frac{\theta_0}{
 
   $M(a, b)$ is the *arithmetic-geometric mean*: replace $a$ and $b$ by $\frac{a+b}{2}$ and $\sqrt{ab}$, again and again, until both are equal.
 - `measured_period(length, angle)` finds the period by letting the pendulum swing: solve the equation in small steps and take the time.
-- `seconds_lost(angle)` returns how many seconds a clock loses in a day of 86 400 seconds, if it was built for tiny swings and its pendulum swings with this angle.
+- `seconds_lost(angle)` returns how many seconds a clock loses in a day of 86,400 seconds, if it was built for tiny swings and its pendulum swings with this angle.
 
 ### Example
 
@@ -68,7 +68,7 @@ Follow the pair $(\theta, \omega)$ with $\theta' = \omega$ and $\omega' = -\frac
 <details>
 <summary>Hint 3: the clock</summary>
 
-In a day the slow clock makes fewer swings: 86 400 divided by the real period. For each of them it counts the period for which it was built.
+In a day the slow clock makes fewer swings: 86,400 divided by the real period. For each of them it counts the period for which it was built.
 
 </details>
 

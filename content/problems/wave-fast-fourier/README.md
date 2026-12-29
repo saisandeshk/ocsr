@@ -43,9 +43,9 @@ True
 ### Rules
 
 - `fast` and `back` get lists or arrays with real or complex numbers, of length $1, 2, 4, 8, \dots$, and return arrays of complex numbers.
-- `product` returns a list of `int` with `len(p) + len(q) - 1` entries. The two lists are not empty, and may have different lengths. The coefficients lie between $-1000$ and $1000$, and the lists have at most 100 000 of them.
+- `product` returns a list of `int` with `len(p) + len(q) - 1` entries. The two lists are not empty, and may have different lengths. The coefficients lie between $-1000$ and $1000$, and the lists have at most 100,000 of them.
 - Do not use `np.fft`, `np.convolve` or their relatives: the tests switch them off.
-- `fast` takes less than a second for $2^{17}$ numbers, and `product` less than two for two lists of 50 000.
+- `fast` takes less than a second for $2^{17}$ numbers, and `product` less than two for two lists of 50,000.
 
 ### Hints
 

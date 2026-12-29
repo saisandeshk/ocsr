@@ -43,7 +43,7 @@ True
 - `slope` is never 0 at the points that are visited.
 - In `reciprocal`, `a` and `x` are of the same kind, or whole numbers: with a `Fraction` as start, all results are exact.
 - `quotient` may use `+`, `-`, `*`, comparisons, shifts with `<<` and `>>`, and `int.bit_length`. The tests give it whole numbers that refuse `/`, `//`, `%` and `divmod`.
-- `n` and `d` can have thousands of digits, and `n` can be smaller than `d`. One call with 10 000 digits takes less than a second. Subtracting `d` again and again takes too long.
+- `n` and `d` can have thousands of digits, and `n` can be smaller than `d`. One call with 10,000 digits takes less than a second. Subtracting `d` again and again takes too long.
 
 ### Hints
 
@@ -88,7 +88,7 @@ For other functions the same happens near a solution, with a factor: the new err
 
 ## Explanation
 
-In the example, 7 times the tries misses 1 by $\frac{3}{10}$, then by $\frac{9}{100}$, then by $\frac{81}{10\,000}$: each time the square of the number before.
+In the example, 7 times the tries misses 1 by $\frac{3}{10}$, then by $\frac{9}{100}$, then by $\frac{81}{10{,}000}$: each time the square of the number before.
 
 `quotient` computes with whole numbers, scaled by $2^k$. The start is off by less than a half, and the loop runs until nothing changes any more or the error is below one unit. Cutting off the last digits in a shift does no lasting harm, because each step corrects the errors of the last one. At the end the remainder tells whether $q$ is right, and it is moved by a few units if not.
 

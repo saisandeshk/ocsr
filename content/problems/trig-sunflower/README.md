@@ -74,7 +74,7 @@ The best fractions of the golden angle are $\frac13, \frac25, \frac38, \frac{5}{
 
 ## Explanation
 
-`seed` turns polar coordinates into $x$ and $y$: distance times cosine and distance times sine. `closest` compares all pairs, which are about 180 000 for 600 seeds. For more seeds one would sort them into the squares of a grid and look only at neighboring squares.
+`seed` turns polar coordinates into $x$ and $y$: distance times cosine and distance times sine. `closest` compares all pairs, which are about 180,000 for 600 seeds. For more seeds one would sort them into the squares of a grid and look only at neighboring squares.
 
 Compare the results: with the golden angle, the closest two seeds keep a distance of 1.6. The densest arrangement of all, in which every seed has six neighbors, would allow about 1.9 with an area of $\pi$ for each. So the simple rule loses little.
 

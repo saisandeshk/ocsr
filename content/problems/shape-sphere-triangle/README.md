@@ -84,11 +84,11 @@ and therefore $A = \alpha + \beta + \gamma - \pi$.
 
 Suppose a map of a country showed all distances correctly. Then straight lines on the map would be shortest ways on the sphere, and all triangles would keep their sides and their angles. But on the paper the sum of the angles is $\pi$, and on the sphere it is more. So there is no such map, not even for a small country.
 
-A small triangle has a small surplus. In a triangle with sides of about 100 km on the Earth it is about $\frac{1}{10\,000}$ of a radian, and one does not notice that the Earth is round.
+A small triangle has a small surplus. In a triangle with sides of about 100 km on the Earth it is about $\frac{1}{10{,}000}$ of a radian, and one does not notice that the Earth is round.
 
 ## Explanation
 
-The flight from Berlin to Tokyo passes north of 66 degrees, much farther north than both cities. On the usual world map this looks like a detour. The straight line on that map, with the compass always at the same angle, would be 10 154 km long in place of 8917 km.
+The flight from Berlin to Tokyo passes north of 66 degrees, much farther north than both cities. On the usual world map this looks like a detour. The straight line on that map, with the compass always at the same angle, would be 10,154 km long in place of 8917 km.
 
 With `np.arccos` of the dot product, the distance of two points on the Earth that are one meter apart is wrong from the third digit on: the cosine differs from 1 by about $10^{-14}$, and a float near 1 has steps of $10^{-16}$. For a distance of a few centimeters one gets 0.
 

@@ -47,7 +47,7 @@ print(total(points, faces), density(points, faces)[[6, 4, 2, 0]].round(2))
 - The surface is closed, each corner belongs to at least three triangles, and no triangle has the area 0.
 - `triangles` is a list of tuples or an integer array of shape $(F, 3)$. The order of the corners in a triangle does not matter.
 - `defects` and `density` are exact to $10^{-9}$. `total` returns an `int`.
-- 20 000 triangles take less than two seconds.
+- 20,000 triangles take less than two seconds.
 
 ### Hints
 

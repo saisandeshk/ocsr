@@ -85,7 +85,7 @@ and this goes to 0. So in this distance the sum has the value $-1$. It is the fo
 
 The eight digits of $-1$ are eight ones. A computer with 8 bits stores $-1$ as `11111111`, for exactly this reason: when 1 is added, all digits turn to 0, and the carry falls off at the end. A computer counts modulo $2^{8}$, and that is to say, it knows numbers up to a distance of $2^{-8}$.
 
-The digits of $\frac{1}{3}$ are of use too. Read as a number with 32 bits, they are $2\,863\,311\,531$. Multiply it by 3, and modulo $2^{32}$ you get 1. When a compiler knows that a number is divisible by 3, it multiplies by this number, as that is faster than a division.
+The digits of $\frac{1}{3}$ are of use too. Read as a number with 32 bits, they are $2{,}863{,}311{,}531$. Multiply it by 3, and modulo $2^{32}$ you get 1. When a compiler knows that a number is divisible by 3, it multiplies by this number, as that is faster than a division.
 
 For every prime there is such a distance. If one fills the gaps between the fractions, as one does with the usual distance to get the real numbers, one gets the $p$-adic numbers. Kurt Hensel described them in 1897. A theorem of Alexander Ostrowski says that these and the usual size, together with powers of them, are the only ones for fractions in which $|x y| = |x| |y|$ holds, apart from the one that gives every number except 0 the size 1.
 

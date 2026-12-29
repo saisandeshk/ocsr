@@ -7,7 +7,7 @@ difficulty: Intermediate
 
 ## Statement
 
-In a film the wheels of a carriage often turn slowly backward, although it drives forward. The camera takes 24 pictures per second, and between two of them it is blind. A microphone has the same problem: it notes a number 44 100 times per second, and a tone that is too high comes back as a lower one that nobody has played. How high may a tone be, so that nothing goes wrong? And if it is low enough, do the numbers tell everything that happened between them?
+In a film the wheels of a carriage often turn slowly backward, although it drives forward. The camera takes 24 pictures per second, and between two of them it is blind. A microphone has the same problem: it notes a number 44,100 times per second, and a tone that is too high comes back as a lower one that nobody has played. How high may a tone be, so that nothing goes wrong? And if it is low enough, do the numbers tell everything that happened between them?
 
 Write three functions.
 
@@ -17,7 +17,7 @@ Write three functions.
 
 ### Example
 
-A tone of 30 000 turns per second at 44 100 measurements. A wheel with 12 spokes at 1.9 turns per second. Then five measurements of a wave, and its value half way between two of them.
+A tone of 30,000 turns per second at 44,100 measurements. A wheel with 12 spokes at 1.9 turns per second. Then five measurements of a wave, and its value half way between two of them.
 
 ```python
 from fractions import Fraction
@@ -91,7 +91,7 @@ So the measurements determine the signal at every time in between, exactly. This
 
 ## Explanation
 
-The tone with 30 000 turns comes back as 14 100, which everybody can hear, although nobody can hear the first one. Once the numbers are written down, it is too late: there is no difference left between the two. That is why every device has a filter in front of the measurement that removes everything above half of the rate. Music on a disc has 44 100 measurements per second because people hear up to about 20 000 turns, and the rest is room for the filter.
+The tone with 30,000 turns comes back as 14,100, which everybody can hear, although nobody can hear the first one. Once the numbers are written down, it is too late: there is no difference left between the two. That is why every device has a filter in front of the measurement that removes everything above half of the rate. Music on a disc has 44,100 measurements per second because people hear up to about 20,000 turns, and the rest is room for the filter.
 
 The wheel with 12 spokes moves by $\frac{1.9}{24}$ of a turn from picture to picture. That is $0.95$ of the distance between two spokes, so it seems to have moved back by $0.05$ of this distance. One sees $-0.1$ turns per second.
 

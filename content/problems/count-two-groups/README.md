@@ -39,7 +39,7 @@ True
 ### Rules
 
 - There are at least two people. Every pair appears at most once in the list, and nobody shakes their own hand.
-- `block` gets at least one number, and they can be negative or 0. 100 000 numbers take less than a second.
+- `block` gets at least one number, and they can be negative or 0. 100,000 numbers take less than a second.
 - In `two_groups`, the $n$ numbers are positive, and their sum is less than $2^n - 1$. This makes sure that there is a solution. A number that is twice in the list can be used twice.
 - `two_groups` gets at most 30 numbers and takes less than a second. $2^{30}$ choices are too many to look at all of them.
 - If there are several answers, any of them is accepted.

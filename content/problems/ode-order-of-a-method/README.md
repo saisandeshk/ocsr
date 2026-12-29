@@ -86,7 +86,7 @@ which is Simpson's rule for an area. The weights are chosen such that also for f
 
 ## Explanation
 
-Euler with 80 steps calls $f$ 80 times and has an error of 0.019. Runge-Kutta with 20 steps also makes 80 calls and has an error of 0.000 001. That is the gain of a high order: with the same work, almost twenty thousand times more exact.
+Euler with 80 steps calls $f$ 80 times and has an error of 0.019. Runge-Kutta with 20 steps also makes 80 calls and has an error of 0.000001. That is the gain of a high order: with the same work, almost twenty thousand times more exact.
 
 The measured order is the best test for such a program. A wrong weight or a wrong time in one of the $k$ still gives results that look right. But the order falls to 1 or 2, and one sees it at once.
 

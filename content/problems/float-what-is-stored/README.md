@@ -113,6 +113,6 @@ At most 2⁻⁵³, about 1.1 · 10⁻¹⁶.
 <details>
 <summary>What is the first positive whole number that a 64-bit float cannot hold?</summary>
 
-2⁵³ + 1, that is 9 007 199 254 740 993. From 2⁵³ on, the distance of neighbors is 2.
+2⁵³ + 1, that is 9,007,199,254,740,993. From 2⁵³ on, the distance of neighbors is 2.
 
 </details>

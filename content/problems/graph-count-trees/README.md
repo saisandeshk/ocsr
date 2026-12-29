@@ -7,7 +7,7 @@ difficulty: Advanced
 
 ## Statement
 
-Ten villages are to be connected by nine roads, so that one can get from each to each. There are exactly 100 000 000 ways to choose the roads. Nobody counts them one by one: a table with ten rows is enough, and a determinant. The same table tells what an ohmmeter shows between two points of a net of wires.
+Ten villages are to be connected by nine roads, so that one can get from each to each. There are exactly 100,000,000 ways to choose the roads. Nobody counts them one by one: a table with ten rows is enough, and a determinant. The same table tells what an ohmmeter shows between two points of a net of wires.
 
 A graph has the nodes $0, \dots, n - 1$ and a list of edges, pairs of nodes. A *spanning tree* is a choice of $n - 1$ edges that connects all nodes. The *Laplacian* of the graph is the matrix $L$ with the number of edges at node $i$ in the place $L_{ii}$, and minus the number of edges between $i$ and $j$ in the place $L_{ij}$. Cross out the row and the column of one node, and the determinant of the rest is the number of spanning trees. Write two functions.
 

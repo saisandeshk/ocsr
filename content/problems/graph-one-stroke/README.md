@@ -41,7 +41,7 @@ None
 - A line has two different corners. The names of the corners are numbers or strings. A line can be drawn in both directions. Two corners can be connected by several lines, and each of these has to be drawn. The list has at least one line.
 - Any correct way is accepted, and any correct string.
 - In `all_codes`, the symbols are different from each other, there are at least two of them, and `length` is at least 1.
-- 100 000 lines take less than two seconds. A recursion as deep as the number of lines is not possible in Python.
+- 100,000 lines take less than two seconds. A recursion as deep as the number of lines is not possible in Python.
 
 ### Hints
 
@@ -84,7 +84,7 @@ For arrows the argument is the same, with as many arrows into each corner as out
 
 The program keeps the way in a stack. From the last corner it draws on. When a corner has no line left, it is taken from the stack and written down. What is written down is the way from its end to its beginning, with all detours at the right place. Each line is touched a fixed number of times, so the time grows like the number of lines.
 
-A lock with four digits and no enter key opens as soon as the last four digits are right. Trying all codes one after the other takes 40 000 keys, but `all_codes` needs only 10 003. Such strings are named after Nicolaas de Bruijn, who described them in 1946.
+A lock with four digits and no enter key opens as soon as the last four digits are right. Trying all codes one after the other takes 40,000 keys, but `all_codes` needs only 10,003. Such strings are named after Nicolaas de Bruijn, who described them in 1946.
 
 Leonhard Euler solved the question of the bridges in 1736, and it is seen as the beginning of graph theory. There a walk over each of seven bridges is impossible: all four parts of the city have an odd number of bridges. If one asks for a walk that visits each *corner* once, in place of each line, no fast method is known.
 

@@ -76,7 +76,7 @@ So $G$ is cut into pieces of the same size, and $|H|$ divides $|G|$. In particul
 
 ## Explanation
 
-The two perfect shuffles of 8 cards generate a group with 24 elements, out of the $8! = 40\,320$ possible orders of the cards. The smaller group has 3 elements, and there are 8 cosets with 3 elements each.
+The two perfect shuffles of 8 cards generate a group with 24 elements, out of the $8! = 40{,}320$ possible orders of the cards. The smaller group has 3 elements, and there are 8 cosets with 3 elements each.
 
 `group` needs no inverses. In a finite group, the inverse of $p$ is one of its powers, and appears by itself.
 

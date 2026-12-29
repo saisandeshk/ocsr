@@ -43,7 +43,7 @@ print(euler(ball[:3]), is_closed(ball[:3]))
 
 - Each triangle has three different corners and appears once in the list. The order of its corners has no meaning, and the list is not empty.
 - `euler` and `is_closed` work for every list of triangles. `kind` is only called for closed surfaces in one piece.
-- Up to 20 000 triangles take less than two seconds.
+- Up to 20,000 triangles take less than two seconds.
 
 ### Hints
 

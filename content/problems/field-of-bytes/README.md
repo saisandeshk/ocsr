@@ -37,7 +37,7 @@ None True
 - `m` has a degree from 1 to 16. In `times` and `reciprocal`, the degrees of `a` and `b` are smaller than that of `m`, and so is that of the result.
 - In `factor`, any factor is accepted that fulfills the conditions.
 - `a` is not 0 in `reciprocal`.
-- A thousand calls of `reciprocal` with a polynomial of degree 16 take less than a second. Trying out all 65 535 candidates is too slow.
+- A thousand calls of `reciprocal` with a polynomial of degree 16 take less than a second. Trying out all 65,535 candidates is too slow.
 
 ### Hints
 

@@ -17,7 +17,7 @@ A function $x \mapsto a x + b$ is stored as the pair `(a, b)`. One month of a lo
 
 ### Example
 
-First "double, then add 3" and "add 3, then double", which differ. Then 200 000 for 30 years, with 4% a year, which is $\frac{4}{1200}$ a month.
+First "double, then add 3" and "add 3, then double", which differ. Then 200,000 for 30 years, with 4% a year, which is $\frac{4}{1200}$ a month.
 
 ```python
 from fractions import Fraction
@@ -87,7 +87,7 @@ If one works out $A = (1 + r)^n$ and $B = -\frac{(1 + r)^n - 1}{r}$ with the geo
 
 `repeat` works like a fast power: `result` collects the factors, and `f` is composed with itself in each round. It needs nothing from `f` but that composition has no brackets, so the same program computes powers of numbers, of matrices and of permutations.
 
-After 10 of the 30 years in the example, 157 568 of the 200 000 are still to be paid, although a third of all payments has been made. In the beginning, most of each payment is interest. The interest on 200 000 is 667 in the first month, and the payment is 955.
+After 10 of the 30 years in the example, 157,568 of the 200,000 are still to be paid, although a third of all payments has been made. In the beginning, most of each payment is interest. The interest on 200,000 is 667 in the first month, and the payment is 955.
 
 Exact fractions with 360 months have numerators with more than a thousand digits. That is no problem for a program, and the final debt is exactly 0. A real bank rounds each month to cents, and the last payment is a little different.
 
