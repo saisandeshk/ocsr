@@ -1,3 +1,6 @@
 # Sets of problems that TrenTorch has nothing like, by the station of the map that they belong to. Their pages lie in
 # content/problems/<name>/ like all others, and stand in this order.
 
+theory-of-computation:
+  title: Automata, grammars and machines
+  problems: [theory-nfa-subset, theory-cyk, theory-busy-beaver]
