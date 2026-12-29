@@ -7,3 +7,6 @@ program-analysis:
 type-systems:
   title: What a type checker does
   problems: [types-checker, types-subtyping, types-unification, types-inference]
+program-verification:
+  title: Programs with a proof
+  problems: [verify-loop-invariant, verify-interleavings, verify-weakest-precondition, verify-dpll]

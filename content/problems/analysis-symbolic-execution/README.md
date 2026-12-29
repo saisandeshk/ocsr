@@ -97,7 +97,7 @@ The state of a way is never changed, but copied with one new entry. Two ways tha
 
 The two places for mistakes are the border and the signs. For $3x < 10$ the last $x$ is 3, and for $3x < 9$ it is 2, so $m // k$ is wrong in the second case and $(m - 1) // k$ is right in both. With a negative $k$, the inputs lie on the other side of the border.
 
-Tools such as KLEE do this with real programs, with many inputs at once and with memory. The conditions of a way are then no interval, but a formula over bits, and a solver looks for an input that fulfills it. Such solvers are built around the search for an assignment that makes a formula true. From each way comes one concrete input, so a found crash is always a test that one can run.
+Tools such as KLEE do this with real programs, with many inputs at once and with memory. The conditions of a way are then no interval, but a formula over bits, and a solver looks for an input that fulfills it. Such solvers are built around the search for [values that make a formula true](verify-dpll). From each way comes one concrete input, so a found crash is always a test that one can run.
 
 Fuzzers go another way: they run the program a million times with inputs that they change at random, and keep those that reach new places. That is far faster for each run, and stuck at a condition such as `y == 61720`. Many tools do both in turn.
 
