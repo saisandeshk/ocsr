@@ -4,3 +4,6 @@
 program-analysis:
   title: What a program can do, without running it
   problems: [analysis-live-variables, analysis-points-to, analysis-intervals, analysis-symbolic-execution]
+type-systems:
+  title: What a type checker does
+  problems: [types-checker, types-subtyping, types-unification, types-inference]
