@@ -1327,6 +1327,8 @@ topics:
       - systems/distributed-state-streams: [logs-delivery-semantics, stream-lag-watermarks-state, mapreduce-execution]
   formal-methods-for-systems:
     projects: [distributed-testing]
+    problems:
+      - desk/formal-methods-for-systems
     tests:
       - distributed-systems/formal-validation-real-system-extension: [tla-state-machine-specs, safety-liveness-properties, refinement-nondeterminism, tlc-model-checking-two-phase-commit, replicated-log-specification, property-based-schedule-exploration, history-normalization-linearizability-checking, jepsen-roles-fault-coverage]
       - distributed-systems/consensus-coordination: [deterministic-scheduler-seeded-schedules, invariant-checks-history-minimization]

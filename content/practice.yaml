@@ -1020,6 +1020,7 @@ system-design:
   file-storage-and-sync-service: [python-content-hash-and-cache-path, case-content-chunks]
   maps-and-navigation: [sheet-dijkstra-shortest-paths]
   stock-exchange: [dsa-order-book]
+  system-models-safety-and-liveness-byzantine-faults: [verify-liveness]
 
 computer-systems:
   information-is-bits-plus-context: [bin-hexdump, sys-utf8]

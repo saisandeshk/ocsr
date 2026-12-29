@@ -238,3 +238,6 @@ convex-optimization:
 bayesian-inference:
   title: A ball that finds the likely places
   problems: [bayes-hamiltonian]
+formal-methods-for-systems:
+  title: Something good, in the end
+  problems: [verify-liveness]
