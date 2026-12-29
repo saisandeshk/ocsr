@@ -60,7 +60,7 @@ software-construction:
   title: Specifications, tests and changes
   problems:
     [construction-spec-strength, construction-pairwise, construction-mutation-testing, construction-three-way-merge,
-    arch-coupling, team-change-coupling, pattern-injector, pattern-contract, pattern-observer, pattern-undo]
+    arch-coupling, arch-take-apart, team-change-coupling, pattern-injector, pattern-contract, pattern-observer, pattern-undo]
 multi-view-geometry:
   title: Cameras and depth
   problems: [mvg-pinhole-camera, mvg-homography, mvg-triangulation, mvg-eight-point]
@@ -96,8 +96,8 @@ large-scale-system-design:
   title: From an estimate to a design
   problems:
     [design-break-even, design-cache-ttl, cap-little, rel-availability, tail-hedged-requests, arch-shuffle-sharding,
-    arch-pipeline-pace, risk-cut-sets, decision-flip, enc-wire-format, enc-schema-evolution, api-batch-loader,
-    case-content-chunks, case-erasure, geo-nearby]
+    arch-pipeline-pace, arch-lost-updates, risk-cut-sets, decision-flip, enc-wire-format, enc-schema-evolution,
+    api-batch-loader, case-content-chunks, case-erasure, geo-nearby]
 replication-and-consistency:
   title: Copies that drift apart, and how they meet again
   problems: [repl-read-your-writes, repl-quorum, repl-version-vectors, repl-merkle-sync, repl-geo-quorum]

@@ -38,7 +38,7 @@ b'Four of these twelve pieces may be lost.'
 1.5 times the space, lost: 7.5e-08
 ```
 
-Half of the original pieces are gone, and nothing is missing. With half the space of three copies, a loss is even more than ten times less likely.
+Half of the original pieces are gone, and nothing is missing. It takes half the space of three copies, and a loss is still more than ten times less likely.
 
 ### Rules
 
