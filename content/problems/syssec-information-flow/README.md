@@ -22,6 +22,8 @@ Each of the three returns `True` if the step is allowed, and `False` if not. A s
 
 ### Example
 
+Follow the word `salary` from the list of salaries through two processes.
+
 ```python
 labels = {
     "salaries": {"salary"},

@@ -20,3 +20,7 @@ hardware-security:
 fuzzing-and-vuln-discovery:
   title: Finding what nobody tested
   problems: [fuzz-new-coverage, fuzz-shrink-input, fuzz-coverage-guided]
+
+binary-exploitation:
+  title: Reading memory and binaries
+  problems: [bin-hexdump, bin-elf-protections, bin-stack-canary]

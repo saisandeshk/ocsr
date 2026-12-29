@@ -19,6 +19,8 @@ A `User` has a `name` and a set of `groups`. A `tree` is a dictionary from absol
 
 ### Example
 
+Bo is in the group `staff`, and tries to use two files that belong to Ada.
+
 ```python
 tree = {
     "/": Node("root", "root", 0o755),

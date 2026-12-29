@@ -22,6 +22,19 @@ def test_the_longest_unused_line_goes():
     assert hits(c, "a", [0, 1, 0, 2, 0, 1]) == [False, False, True, False, True, False]
 
 
+def test_a_line_that_is_there_pushes_nothing_out():
+    c = Cache(sets=1, ways=3, width=1)
+    assert hits(c, "a", [0, 1, 2, 2, 1, 0]) == [False] * 3 + [True] * 3
+    # Compared with a list for each set, the oldest line in front.
+    rng, c, rows = random.Random(1), Cache(sets=2, ways=3, width=4), {0: [], 1: []}
+    for _ in range(2000):
+        address = rng.randrange(40)
+        line = address // 4
+        row = rows[line % 2]
+        assert c.access("a", address) == (line in row)
+        rows[line % 2] = [n for n in row if n != line][-2:] + [line]
+
+
 def test_lines_of_different_sets_do_not_compete():
     c = Cache(sets=3, ways=1, width=4)
     assert hits(c, "a", [0, 4, 8, 0, 4, 8]) == [False] * 3 + [True] * 3

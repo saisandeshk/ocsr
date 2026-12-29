@@ -1403,6 +1403,8 @@ topics:
   binary-exploitation:
     lessons:
       computer-systems: [9, capstone-reverse-engineering-a-binary, capstone-a-buffer-overflow-attack]
+    problems:
+      - desk/binary-exploitation
     builds: [debugger-c]
   fuzzing-and-vuln-discovery:
     problems:

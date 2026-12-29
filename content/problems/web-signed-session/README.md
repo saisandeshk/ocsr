@@ -23,6 +23,8 @@ For base64, `b64(raw)` is given. It uses only letters that can stand in a cookie
 
 ### Example
 
+A ticket is signed with last year's key, and read with both keys. Then somebody changes the 7 in it to a 1.
+
 ```python
 old, new = b"last year's key", b"this year's key"
 ticket = issue({"user": 7}, [old], now=1000, lifetime=60)

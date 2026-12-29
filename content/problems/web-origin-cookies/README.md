@@ -20,6 +20,8 @@ A `Cookie` is given in the starter. It has a `name`, the `host` that set it, and
 
 ### Example
 
+Three cookies of one shop, and four addresses. Look at which cookies go along with each.
+
 ```python
 jar = [
     Cookie("login", host="shop.example"),
@@ -90,7 +92,7 @@ The second address has another origin than the first, and gets the same login. T
 | port | must be equal | ignored |
 | path | ignored | must lie below that of the cookie |
 
-Cookies came first, in 1994, and were made for shopping carts. The origin came a year later, together with scripts. Neither could be changed afterwards without breaking the pages that relied on it.
+Cookies came first, in 1994, and were made for shopping carts. The origin came soon after, together with scripts. Neither could be changed afterwards without breaking the pages that relied on it.
 
 The table has practical consequences. Two programs on one machine at the ports 80 and 8080 cannot read each other's pages, but both get all cookies of that host. A path does not protect a cookie either: a page under `/blog` cannot see the cookie for `/shop` directly, but it has the same origin, so it can open a page under `/shop` and read what is in there.
 

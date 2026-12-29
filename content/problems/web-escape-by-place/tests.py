@@ -87,6 +87,11 @@ def test_addresses_with_a_known_scheme_stay():
         assert escape(url, "url") == url
 
 
+def test_spaces_do_not_hide_a_known_scheme():
+    for url in (" https://a.example", "ht\ntps://a.example", "\tmailto:bo@a.example"):
+        assert escape(url, "url") == url
+
+
 def test_addresses_with_another_scheme_are_blocked():
     for url in ("javascript:f()", "JavaScript:f()", "data:text/html,x", "x:", ":x"):
         assert escape(url, "url") == "#"
