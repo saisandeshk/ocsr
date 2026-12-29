@@ -88,7 +88,7 @@ Picture it: from the corner with the angle $\alpha$ go the distance $b$ along on
 
 The law of sines, $\frac{a}{\sin\alpha} = \frac{b}{\sin\beta}$, looks shorter for `third_sides`. It gives $\sin\beta$, and there are two angles with this sine, $\beta$ and $180° - \beta$. `math.asin` returns only the first. This is how the second answer gets lost. In the quadratic equation both are plain to see.
 
-For a triangle as thin as a needle, the cosine is close to 1, and the arccosine loses half of the digits. Then one needs another formula.
+For a triangle as thin as a needle, the cosine is close to 1, and the arccosine loses half of the digits. Then one needs [another formula](float-lost-digits).
 
 A GPS receiver knows only distances, and finds its place from them. Maps are made this way today, with satellites as lighthouses.
 

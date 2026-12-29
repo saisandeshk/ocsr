@@ -82,6 +82,7 @@ discrete-math:
     sets-number-every-fraction, numbers-from-empty-sets, numbers-weights-on-both-sides, numbers-well-defined,
     numbers-repeating-digits, numbers-root-as-fractions, numbers-real-as-promise,
     group-check-a-table, group-shuffles, group-same-in-disguise, group-painted-cube, code-seven-bits,
+    count-two-groups, graph-one-stroke, graph-count-trees,
     shape-euler-number, shape-finite-topology, shape-two-adic]
 calculus-single-variable:
   title: Geometry, circles, functions, limits and integrals
@@ -89,7 +90,7 @@ calculus-single-variable:
     [geometry-tiles-at-a-corner, geometry-snowflake, geometry-area-by-counting, geometry-ruler-and-compass,
     geometry-pi-between, geometry-three-mirrors, trig-sunflower, trig-waves-to-silence, trig-solve-a-triangle,
     trig-sine-by-halving, trig-cordic, functions-tax-and-back, functions-loan, functions-digits-of-e,
-    functions-log-paper, functions-bezier, limits-beyond-the-table, limits-epsilon-delta, limits-opposite-places,
+    functions-log-paper, functions-bezier, derivative-divide-by-multiplying, limits-beyond-the-table, limits-epsilon-delta, limits-opposite-places,
     limits-slow-one-wins, limits-takagi, integral-between-two-sums, integral-by-parts, integral-length-of-a-curve,
     integral-adaptive, integral-to-infinity, shape-sphere-triangle, shape-corners-add-up]
 linear-algebra:
@@ -97,6 +98,7 @@ linear-algebra:
   problems:
     [complex-paper-dragon, complex-cubic-detour, complex-count-with-a-wheel, complex-gaussian-primes, complex-roots-in-a-circle]
 numerical-methods:
-  title: Equations that move, followed by programs
+  title: Equations that move, waves, and the digits of a computer
   problems:
-    [ode-milk-now-or-later, ode-order-of-a-method, ode-stiff, ode-pendulum, ode-predator-prey, ode-stability, ode-chaos, ode-cellar]
+    [ode-milk-now-or-later, ode-order-of-a-method, ode-stiff, ode-pendulum, ode-predator-prey, ode-stability, ode-chaos, ode-cellar,
+    wave-wrong-tone, wave-fast-fourier, float-what-is-stored, float-lost-digits]
