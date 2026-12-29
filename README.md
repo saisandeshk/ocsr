@@ -134,6 +134,7 @@ Click the icon. The app opens the way to your machine, and closes it again when 
 | `Alt+1` `Alt+2` `Alt+3` | the page, both, the code |
 | `Ctrl+Shift+N` | notes |
 | `F1` | every command, with its keys |
+| `Alt+Shift+L` | have the page read aloud |
 | hold `Alt` | every button shows its key; on the front page, `Alt` and a number opens a line |
 
 When there is a new version, an **Update** button appears on the front page. The new version is built and tried beside the one you are using, and if it does not work here you keep the one you had.
