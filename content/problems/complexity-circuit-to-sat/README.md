@@ -92,7 +92,7 @@ Each row of a gate's table gives one clause. The usual lists are shorter: for `a
 
 The renumbering is where mistakes hide. If the wires of the second circuit keep their numbers, one variable stands for two wires, and the clauses contradict each other. Then the solver says `None`, which looks like a proof that the circuits are the same. So test such a tool with circuits that do differ.
 
-`solve` sets one variable after the other and draws all conclusions before it guesses again. Modern solvers also learn a new clause from each dead end, and handle millions of clauses. Two adders are a pleasant case, since they have many wires in common that can be shown to be equal one after the other. Two multipliers of different design are still hard, for the best of them too.
+`solve` sets one variable after the other and draws all conclusions before it guesses again. You can [write one yourself](verify-dpll). Modern solvers also learn a new clause from each dead end, and handle millions of clauses. Two adders are a pleasant case, since they have many wires in common that can be shown to be equal one after the other. Two multipliers of different design are still hard, for the best of them too.
 
 ## Afterwards
 

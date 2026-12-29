@@ -110,7 +110,7 @@ The solution guesses a variable from a shortest clause. With two literals left, 
 
 Solvers of today go through every clause only when one of two chosen literals in it becomes false. And from each contradiction they learn a new clause that says which guesses together were the reason, so that the same mistake is not made in another branch. With that they solve formulas with millions of clauses from chips and programs, though nobody knows a method that is fast for all formulas. Whether there is one is the question of P and NP.
 
-To prove something with a solver, one asks for the opposite. The formulas that a program gives by [weakest preconditions](verify-weakest-precondition) are treated in the same way: "is there a state in which this is false?" If the answer is no, it is proved. For numbers, a solver of this kind works together with one that knows arithmetic. This is called SMT.
+To prove something with a solver, one asks for the opposite. Whether [two circuits compute the same](complexity-circuit-to-sat) is asked in this way. The formulas that a program gives by [weakest preconditions](verify-weakest-precondition) are treated in the same way: "is there a state in which this is false?" If the answer is no, it is proved. For numbers, a solver of this kind works together with one that knows arithmetic. This is called SMT.
 
 ## Afterwards
 

@@ -460,7 +460,7 @@ export class Library {
     }
     const t = this.index.trentorch;
     const q = t?.problems[ref];
-    if (q) return { ...(await problemDoc(t!, q, this.trees.trentorch!, this.own, topics)), ...credit("trentorch") };
+    if (q) return { ...(await problemDoc(t!, q, this.trees.trentorch!, this.own, topics)), ...(q.ours ? {} : credit("trentorch")) };
     const id = ref.split("/")[0];
     const lost = this.specs.find(
       (s) => !this.trees[s.id] && (s.id === id || (s.id === "courses" && !["oser", "desk", "trentorch"].includes(id))),
