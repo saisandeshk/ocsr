@@ -16,3 +16,7 @@ advanced-complexity:
 quantum-computing:
   title: Qubits by hand
   problems: [quantum-gates-by-hand, quantum-grover, quantum-shor]
+
+approximation-algorithms:
+  title: Good enough, with a proof
+  problems: [approx-set-cover, approx-tour-bound, approx-max-cut]

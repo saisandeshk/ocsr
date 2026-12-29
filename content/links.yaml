@@ -308,6 +308,8 @@ topics:
   approximation-algorithms:
     lessons:
       data-structures-and-algorithms: [21]
+    problems:
+      - desk/approximation-algorithms
   computational-complexity:
     lessons:
       data-structures-and-algorithms: [21]
