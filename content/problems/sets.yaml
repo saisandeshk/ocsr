@@ -76,7 +76,9 @@ advanced-operating-systems:
   problems: [aos-fair-shares, aos-priority-inheritance, aos-capabilities, aos-one-queue]
 c-programming:
   title: What C does with a line
-  problems: [sys-utf8, sys-word-count, sys-printf, sys-c-precedence]
+  problems:
+    [sys-utf8, sys-word-count, sys-printf, sys-c-precedence, sys-usual-conversions, sys-typed-pointers, sys-macro-expansion,
+    sys-c-declarations, sys-overflow-check, sys-shadow-memory]
 computer-systems:
   title: The machine under a program
   problems: [sys-stored-program]
