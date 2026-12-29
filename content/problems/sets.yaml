@@ -84,9 +84,18 @@ db-storage-and-indexing:
   problems: [dbstore-slotted-page, dbstore-scan-resistant, dbstore-page-splits, dbstore-lsm-compaction]
 transactions-and-recovery:
   title: What a crash leaves behind
-  problems: [dbwal-torn-page, dbwal-two-rules, dbwal-group-commit, dbwal-aries-analysis, dbwal-aries-undo]
+  problems: [dbwal-torn-page, dbwal-two-rules, dbwal-group-commit, dbwal-aries-analysis, dbwal-aries-undo, txn-interleavings]
 advanced-database-systems:
   title: Old versions, and data for reports
   problems:
     [pg-visible-version, pg-vacuum-horizon, pg-hot-chain, pg-lock-queue, ts-gorilla, search-bm25, col-zone-maps, col-star-join,
     dw-slowly-changing, lake-table-commits]
+large-scale-system-design:
+  title: Decide with numbers
+  problems: [design-break-even, design-cache-ttl]
+replication-and-consistency:
+  title: Copies that drift apart, and how they meet again
+  problems: [repl-geo-quorum]
+batch-and-stream-processing:
+  title: Messages that must not get lost
+  problems: [msg-outbox]

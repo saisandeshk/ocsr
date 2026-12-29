@@ -551,7 +551,7 @@ databases:
   distributed-transactions-part-1-two-phase-commit: [dtx-two-phase-commit]
   distributed-transactions-part-2-failures-blocking-and-sagas: [dtx-saga]
   how-modern-distributed-sql-databases-work: [dtx-commit-wait, dtx-percolator]
-  key-value-stores-and-caches: [dsa-kv-store]
+  key-value-stores-and-caches: [dsa-kv-store, design-cache-ttl]
   search-engines-and-inverted-indexes: [python-sets-operations, search-bm25]
   time-series-databases: [ts-gorilla]
   vector-databases-and-similarity-search: [linear-algebra-cosine-similarity]
@@ -560,7 +560,9 @@ databases:
   slowly-changing-dimensions-and-other-patterns: [dw-slowly-changing]
   files-lakes-and-lakehouses: [lake-table-commits]
   choosing-primary-keys: [dbstore-page-splits]
-  caches-dual-writes-and-the-outbox-pattern: [db-sql-perf-query-cache]
+  caches-dual-writes-and-the-outbox-pattern: [db-sql-perf-query-cache, msg-outbox]
+  the-last-copy-end-to-end: [txn-interleavings]
+  going-global-end-to-end: [repl-geo-quorum]
 
 building-ml-software:
   the-course-environment-uv-and-a-lock-file:
@@ -821,6 +823,9 @@ mathematics-from-scratch:
   graphics-and-vision: [vision-sobel-edge-detection, vision-image-rotation]
 
 system-design:
+  meet-lumen-the-application-we-will-build-and-grow: [design-cache-ttl]
+  thinking-in-trade-offs-the-most-important-habit: [design-break-even, agentic-cost-per-success-pareto]
+  designing-rest-apis: [db-sql-limit]
   relational-databases-tables-keys-sql-joins: [db-sql-join, db-sql-group-by]
   data-modeling-normalization-denormalization-relationships: [dbdesign-data-says-no, dbdesign-lossless-split]
   the-simplest-database-an-append-only-log-with-a-hash-index: [dbstore-log-file, dbstore-log-index]
@@ -831,6 +836,7 @@ system-design:
   durability-fsync-write-ahead-logs-and-crash-recovery: [dbwal-two-rules]
   row-stores-versus-column-stores-oltp-versus-olap-and-compression: [data-storage-columnar-storage, col-zone-maps]
   what-a-transaction-is-acid-explained-precisely: [data-storage-transactions]
+  concurrency-anomalies-dirty-reads-dirty-writes-lost-updates: [txn-interleavings]
   read-committed-snapshot-isolation-and-mvcc-step-by-step:
     [sheet-snapshot-array, sheet-time-based-key-value-store, pg-visible-version]
   queueing-intuition-utilization-littles-law-why-latency-explodes-near-full-load: [aos-one-queue]
@@ -844,6 +850,7 @@ system-design:
   cross-partition-queries-and-operations: [data-storage-group-by]
   two-phase-commit-step-by-step-and-its-blocking-problem: [dtx-two-phase-commit]
   idempotency-and-idempotency-keys: [agentic-state-idempotent-execution]
+  the-dual-write-problem-and-the-transactional-outbox: [msg-outbox]
   sagas-orchestration-choreography-compensation: [dtx-saga]
   distributed-concurrency-control-spanner-percolator-and-calvin: [dtx-commit-wait, dtx-percolator]
   durable-execution-and-workflow-engines: [agentic-state-pause-resume-run]
@@ -860,6 +867,7 @@ system-design:
   observability-metrics-logs-traces-slis-slos-error-budgets:
     [inf-batch-latency-percentiles, agentic-observability-latency-breakdown]
   safe-deployments-blue-green-canary-feature-flags-schema-migrations: [production-ml-canary-deployment, pg-lock-queue]
+  multi-region-architecture-and-disaster-recovery-rpo-and-rto: [repl-geo-quorum]
   authorization-rbac-abac-oauth-20-and-openid-connect: [agentic-tool-permission-policy]
   encryption-hashing-and-key-management: [agentic-security-audit-log]
   privacy-deletion-and-data-protection-law: [agentic-pii-redaction]

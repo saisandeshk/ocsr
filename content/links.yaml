@@ -1253,6 +1253,8 @@ topics:
       system-design: [9, 12]
       databases: [replication-1-leader-and-followers, replication-2-multi-leader-and-leaderless, consistency-models-and-cap]
     projects: [replication, distributed-testing/linearizability]
+    problems:
+      - desk/replication-and-consistency
     tests:
       - distributed-systems/replication-consistency
       - systems/distributed-state-streams: [replication-quorums, consistency-models-conflicts]
@@ -1292,6 +1294,7 @@ topics:
     projects: [broker]
     problems:
       - production-reliability/production-ml/deployment-and-serving: [production-ml-training-pipelines-dag]
+      - desk/batch-and-stream-processing
     tests:
       - distributed-systems/logs-queues-stream-processing
       - systems/distributed-state-streams: [logs-delivery-semantics, stream-lag-watermarks-state, mapreduce-execution]
@@ -1308,6 +1311,7 @@ topics:
       - data-science/dsa/advanced: [dsa-rate-limiter, dsa-consistent-hashing, dsa-kv-store]
       - agentic-systems/safety-and-evaluation/guardrails: [agentic-circuit-breaker, agentic-token-bucket-rate-limit]
       - agentic-systems/orchestration/planning-and-workflows: [agentic-retry-with-backoff]
+      - desk/large-scale-system-design
     tests:
       - systems/observability-reliability-design
       - programming/interfaces-data-apis: [service-boundaries-cli, http-apis-idempotency]
