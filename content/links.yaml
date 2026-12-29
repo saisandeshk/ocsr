@@ -370,6 +370,8 @@ topics:
     lessons:
       computer-systems: [13, 14, 16]
     projects: [shell, virtual-memory, broker, scheduling]
+    problems:
+      - desk/operating-systems
     tests:
       - systems/machine-process-memory-io: [processes-syscalls-fork-exec, file-descriptors-signals, virtual-memory-paging, resident-memory-allocators, files-fsync-durability, io-patterns-storage-devices]
       - systems/concurrency-bounded-work: [locks-condition-variables, deadlock-liveness]
@@ -1400,6 +1402,8 @@ topics:
     lessons:
       computer-systems: [12]
     projects: [linker, bytecode]
+    problems:
+      - desk/compiler-construction
     builds: [compiler-c, bytecode-vm-c]
   compiler-optimization:
     problems:

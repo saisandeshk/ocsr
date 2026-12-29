@@ -82,5 +82,11 @@ c-programming:
 computer-systems:
   title: The machine under a program
   problems:
-    [sys-stored-program, sys-float-fields, sys-magic-division, sys-condition-codes, sys-x86-loop, sys-jump-table, sys-x86-call,
-    sys-backtrace, sys-symbol-rules, sys-archive-order, sys-relocate, sys-lazy-binding]
+    [sys-stored-program, sys-float-fields, sys-magic-division, sys-condition-codes, sys-x86-loop, sys-jump-table,
+    sys-x86-call, sys-backtrace]
+compiler-construction:
+  title: From object files to a running program
+  problems: [sys-symbol-rules, sys-archive-order, sys-relocate, sys-lazy-binding]
+operating-systems:
+  title: Processes, signals and files
+  problems: [sys-fork-outputs, sys-zombies, sys-signals, sys-pipeline]

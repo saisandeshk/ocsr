@@ -887,3 +887,8 @@ computer-systems:
   relocation: [sys-relocate]
   position-independent-code-the-got-and-the-plt: [sys-lazy-binding]
   executables-and-loading: [bin-elf-protections]
+  creating-processes-with-fork: [sys-fork-outputs]
+  reaping-children-with-wait: [sys-zombies]
+  signals: [sys-signals]
+  pipes-and-redirection: [sys-pipeline]
+  shared-variables-and-races: [verify-interleavings]
