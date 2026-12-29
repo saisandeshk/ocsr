@@ -61,7 +61,7 @@ type-systems:
 
 program-verification:
   title: Programs with a proof
-  problems: [verify-loop-invariant, verify-interleavings, verify-weakest-precondition, verify-dpll]
+  problems: [verify-loop-invariant, verify-interleavings, verify-weakest-precondition, verify-dpll, verify-clause-learning]
 
 software-construction:
   title: Specifications, tests and changes
@@ -229,3 +229,12 @@ advanced-microarchitecture:
 storage-and-file-systems:
   title: Data that survive
   problems: [code-reed-solomon]
+statistics:
+  title: Promises without assumptions
+  problems: [stats-full-conformal]
+convex-optimization:
+  title: The best plan, and its proof
+  problems: [opt-interior-point]
+bayesian-inference:
+  title: A ball that finds the likely places
+  problems: [bayes-hamiltonian]

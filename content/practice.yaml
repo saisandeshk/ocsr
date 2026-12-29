@@ -766,6 +766,7 @@ building-ml-software:
     [production-ml-shadow-deployment, production-ml-canary-deployment, production-ml-ci-cd-for-ml]
   retraining-when-on-what-and-did-it-help: [production-ml-model-degradation-retrain-trigger, production-ml-retraining-strategies]
   reproducing-a-result-networks-that-memorize-random-labels: [research-generalization-shuffle-labels, research-generalization-error-rate]
+  honest-intervals-conformal-prediction: [stats-full-conformal]
 
 mathematics-from-scratch:
   what-mathematics-actually-is: [pattern-circle-regions]
@@ -880,7 +881,7 @@ mathematics-from-scratch:
   momentum-and-adaptive-methods: [dl-training-sgd-momentum, dl-training-adam-full-update]
   stochastic-gradient-descent: [math-stochastic-gradient-descent, math-mini-batch-gradient-descent]
   duality-two-views-of-one-problem: [svm-dual-objective]
-  linear-programming: [support-vector-machines-svr-gradient-descent, linear-regression-l1-loss-mae]
+  linear-programming: [opt-interior-point, support-vector-machines-svr-gradient-descent, linear-regression-l1-loss-mae]
   exponential-growth-and-decay: [ode-milk-now-or-later]
   slope-fields-and-eulers-method: [ode-stiff]
   the-harmonic-oscillator: [ode-pendulum]
@@ -921,7 +922,7 @@ mathematics-from-scratch:
   automatic-differentiation: [dl-core-minimal-autograd-engine]
   monte-carlo-methods:
     [problem-16-monte-carlo-expectation, data-science-monte-carlo-estimation, data-science-importance-sampling,
-    data-science-mcmc-metropolis-hastings]
+    data-science-mcmc-metropolis-hastings, bayes-hamiltonian]
   a-neural-network-from-first-principles: [problem-118-two-layer-mlp-forward, problem-119-two-layer-mlp-backward]
   attention-and-transformers: [seq-attention-scaled-dot-product]
   probabilistic-machine-learning-and-generative-models: [research-vae-reparameterize, dl-generative-vae, vision-forward-diffusion]

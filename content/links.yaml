@@ -183,6 +183,7 @@ topics:
       - problemset/mathematics/probability: [problem-32-bootstrap-mean]
       - problemset/mathematics/probability-statistics: [problem-20-mle-of-gaussian-mean, problem-33-two-sample-difference-in-means, problem-34-welch-t-statistic, problem-35-confidence-interval-for-mean, problem-36-a-b-conversion-rate, problem-37-pooled-proportion-test-statistic, problem-38-sample-size-for-proportion, problem-44-inferential-regression-slope]
       - classical-ml/evaluation-and-model-selection/statistical-comparison
+      - desk/statistics
     tests:
       - math-foundations/statistics-experimentation-causality: {not: [causal-graphs-identification]}
       - applied-science/measurement-and-uncertainty: [sampling-unit-pseudoreplication, estimand-estimator-standard-error, confidence-credible-interpretation, resampling-tests-correct-unit, test-statistics-power-mde, sequential-looks-multiplicity]
@@ -202,6 +203,7 @@ topics:
     problems:
       - classical-ml/supervised-models/support-vector-machines: [support-vector-machines-margin-maximization, svm-dual-objective]
       - problemset/classical-ml/optimization
+      - desk/convex-optimization
     tests:
       - math-foundations/optimization-numerics: [convexity-optimality-conditioning, gradient-descent-momentum, constraints-kkt-proximal, newton-quasi-newton]
   optimization-for-ml:
@@ -611,6 +613,7 @@ topics:
       - classical-ml/evaluation-and-model-selection/evaluation: [evaluation-bayesian-optimization]
       - classical-ml/sequence-and-topic-models/topic-models
       - research-papers/classical-ml-learning-theory/bayesian-optimization
+      - desk/bayesian-inference
     tests:
       - math-foundations/probability-information-bayes: [joint-conditional-independence, bayes-conjugacy, limits-concentration-monte-carlo]
       - math-foundations/statistics-experimentation-causality: [mle-map]

@@ -23,32 +23,32 @@ Write three functions.
 
 ### Example
 
-Five tables of a shop, and all orders of some customers for the books of one publisher. Then the reason why databases still choose badly: a condition on the city and one on the postal code are treated as independent, and the 40,000 customers that are really there are estimated as 200. The search is perfect, and the plan is 12 times as expensive as it could be.
+Five tables of a health service, and a question about the patients of one town and the drugs of one maker. Then the reason why databases still choose badly: a condition on the city and one on the postal code are treated as independent, and the 40,000 patients that are really there are estimated as 200. The search is perfect, and the plan is 12 times as expensive as it could be.
 
 ```python
 tables = {
-    "customers": 200, "orders": 5_000_000, "items": 20_000_000,
-    "books": 100_000, "publishers": 1,
+    "patients": 200, "visits": 5_000_000, "scripts": 20_000_000,
+    "drugs": 100_000, "makers": 1,
 }
 joins = {
-    ("customers", "orders"): 1 / 1_000_000, ("orders", "items"): 1 / 5_000_000,
-    ("items", "books"): 1 / 100_000, ("books", "publishers"): 1 / 500,
+    ("patients", "visits"): 1 / 1_000_000, ("visits", "scripts"): 1 / 5_000_000,
+    ("scripts", "drugs"): 1 / 100_000, ("drugs", "makers"): 1 / 500,
 }
 cost, plan = best_plan(tables, joins)
 print(round(cost), plan)
 print(round(best_plan(tables, joins, left_deep=True)[0]))
 
-truth = tables | {"customers": 40_000}
+truth = tables | {"patients": 40_000}
 print(round(price(truth, joins, plan)))
 cost, plan = best_plan(truth, joins)
 print(round(cost), plan)
 ```
 
 ```text output
-5208 ((('customers', 'orders'), 'items'), ('books', 'publishers'))
+5208 ((('patients', 'visits'), 'scripts'), ('drugs', 'makers'))
 9008
 1001800
-81800 ('customers', ('orders', ('items', ('books', 'publishers'))))
+81800 ('patients', ('visits', ('scripts', ('drugs', 'makers'))))
 ```
 
 ### Rules
@@ -79,7 +79,7 @@ Number the tables, and write a group as an integer with one bit for each table. 
 <details>
 <summary>Hint 3: groups without a plan</summary>
 
-If you never allow a cross product, some groups have no plan at all, like customers and books. They are not in your table of best plans. What does it mean if both parts have a plan, and there is a condition between them?
+If you never allow a cross product, some groups have no plan at all, like patients and drugs. They are not in your table of best plans. What does it mean if both parts have a plan, and there is a condition between them?
 
 </details>
 
