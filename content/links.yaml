@@ -1247,6 +1247,8 @@ topics:
       system-design: [2, 11]
       databases: [why-distribute-and-what-changes, time-and-order]
     projects: [replication, distributed-testing]
+    problems:
+      - desk/distributed-systems-fundamentals
     tests:
       - distributed-systems/protocols-rpc
       - distributed-systems/time-identity-membership-failure
@@ -1269,6 +1271,8 @@ topics:
       system-design: [12]
       databases: [consensus-and-raft-part-1-the-problem-and-leader-election, consensus-and-raft-part-2-log-replication-safety-and-paxos]
     projects: [raft, desk/service/leader]
+    problems:
+      - desk/consensus-protocols
     tests:
       - distributed-systems/consensus-coordination
     builds: [raft-c]

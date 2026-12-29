@@ -91,11 +91,13 @@ advanced-database-systems:
     [pg-visible-version, pg-vacuum-horizon, pg-hot-chain, pg-lock-queue, ts-gorilla, search-bm25, col-zone-maps, col-star-join,
     dw-slowly-changing, lake-table-commits]
 large-scale-system-design:
-  title: Decide with numbers
-  problems: [design-break-even, design-cache-ttl, enc-wire-format, enc-schema-evolution, api-batch-loader]
+  title: From an estimate to a design
+  problems:
+    [design-break-even, design-cache-ttl, cap-little, rel-availability, tail-hedged-requests, enc-wire-format,
+    enc-schema-evolution, api-batch-loader]
 replication-and-consistency:
   title: Copies that drift apart, and how they meet again
-  problems: [repl-geo-quorum]
+  problems: [repl-read-your-writes, repl-quorum, repl-version-vectors, repl-merkle-sync, repl-geo-quorum]
 batch-and-stream-processing:
   title: Messages that must not get lost
   problems: [msg-outbox]
@@ -105,3 +107,9 @@ computer-networking:
 concurrent-programming:
   title: One thread that never stands still
   problems: [sys-event-loop]
+distributed-systems-fundamentals:
+  title: Silence, clocks and late messages
+  problems: [dist-phi-accrual, dist-clock-offset, dist-fencing, clock-causal-delivery, clock-hybrid]
+consensus-protocols:
+  title: One order for all
+  problems: [cons-linearizable, raft-vote, raft-append, raft-leader]
