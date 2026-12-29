@@ -78,4 +78,6 @@ discrete-math:
   title: Logic, numbers and patterns, made by programs
   problems:
     [pattern-circle-regions, pattern-one-program, formula-bound-names, logic-cards-to-turn, logic-one-gate,
-    logic-opposite, logic-check-a-proof, logic-proof-by-remainders, logic-board-with-a-hole]
+    logic-opposite, logic-check-a-proof, logic-proof-by-remainders, logic-board-with-a-hole,
+    sets-number-every-fraction, numbers-from-empty-sets, numbers-weights-on-both-sides, numbers-well-defined,
+    numbers-repeating-digits, numbers-root-as-fractions, numbers-real-as-promise]
