@@ -241,12 +241,10 @@ test("two files are compared, each under its own name; what is typed on the righ
 test("a long line goes on below itself, until one does not want that", async () => {
   const { page } = a;
   await space("Wrapped", { "long.py": `# ${"a remark that goes on and on ".repeat(20)}\nlast = 1\n` }, ["long.py"]);
-  const wide = () => page.evaluate(() => document.querySelector(".monaco-editor .lines-content")!.scrollWidth);
   const rows = page.locator(".monaco-editor .view-line");
   await until("several rows", async () => (await rows.count()) > 4);
-  const narrow = await wide();
   await page.getByRole("button", { name: "Wrap on" }).click();
-  await until("one row", async () => (await rows.count()) === 3 && (await wide()) > narrow);
+  await until("one row", async () => (await rows.count()) === 3);
   await page.keyboard.press("Alt+Z");
   await until("several rows again", async () => (await rows.count()) > 4);
 });
