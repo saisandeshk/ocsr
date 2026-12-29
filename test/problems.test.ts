@@ -180,6 +180,28 @@ test("a problem that only this desk has stands behind the one that its page name
   }
 });
 
+test("each set of our own has its problems, and each of them has all four files", (t) => {
+  const { trentorch, atlas } = lib.index;
+  if (!trentorch) return t.skip("TrenTorch is not on this machine");
+  const sets = (yaml(readFileSync(join(dir, "sets.yaml"), "utf8")) ?? {}) as Record<
+    string,
+    { title: string; problems: string[] }
+  >;
+  for (const [id, s] of Object.entries(sets)) {
+    assert.deepEqual(
+      trentorch.sections[`desk/${id}`]?.problems,
+      s.problems.map((n) => "trentorch/" + n),
+      id,
+    );
+    none(s.problems.flatMap((n) => FILES.slice(0, 4).flatMap((f) => (read(n, f) ? [] : [`${n} has no ${f}`]))));
+    if (Object.keys(atlas.topics).length)
+      assert.ok(
+        atlas.topics[id]?.practice.some((x) => x.ref === `trentorch/desk/${id}`),
+        `no station has ${id}`,
+      );
+  }
+});
+
 test("of several that ask for the same, one is offered, and the others lead to it", async (t) => {
   const { trentorch } = lib.index;
   const tree = lib.trees.trentorch;

@@ -145,6 +145,22 @@ export function readTrenTorch(tree: Tree, own: Tree): TrenTorch {
     const list = out.sections[s].problems;
     list.splice(list.indexOf(beside.ref) + 1, 0, ref);
   }
+  // And one in a set that TrenTorch has nothing like says which: the sets are named in sets.yaml, in the order of their problems.
+  const sets = own.has("content/problems/sets.yaml")
+    ? ((yaml(own.read("content/problems/sets.yaml")) ?? {}) as Record<string, { title: string; problems: string[] }>)
+    : {};
+  for (const [id, set] of Object.entries(sets)) {
+    const s = `desk/${id}`;
+    out.sections[s] = { ref: `trentorch/${s}`, title: set.title, under: ["More to solve"], problems: [] };
+    for (const name of set.problems) {
+      const ref = `trentorch/${name}`;
+      if (out.problems[ref] || !own.has(ours(ref) + "README.md")) continue;
+      const head = headOf(own.read(ours(ref) + "README.md"));
+      const title = valueOf(head, "title");
+      out.problems[ref] = { ref, dir: `${s}/${name}`, title, level: levelOf(head), kind: "python", ours: true };
+      out.sections[s].problems.push(ref);
+    }
+  }
   for (const [x, by] of doubles(own)) if (out.problems[x] && out.problems[by]) out.problems[x].better = by;
   for (const s of Object.values(out.sections)) s.problems = s.problems.filter((r) => !out.problems[r].better);
   return out;

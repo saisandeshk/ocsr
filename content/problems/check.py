@@ -71,7 +71,12 @@ def problems() -> dict[str, str]:
 
 
 def beside(name: str) -> str | None:
-    """Next to which problem one stands that TrenTorch does not have, as the head of its page says."""
+    """Next to which problem one stands that TrenTorch does not have, as the head of its page says, or in which set of ours."""
+    sets = HERE / "sets.yaml"
+    if name not in problems() and sets.is_file():
+        for part in re.split(r"^(?=[\w-]+:)", sets.read_text(), flags=re.M):
+            if re.search(rf"[\[\s,]{re.escape(name)}[\],\s]", part):
+                return part.split(":")[0]
     page = HERE / name / "README.md"
     m = re.search(r"^beside: *([\w-]+)$", page.read_text(), re.M) if name not in problems() and page.is_file() else None
     return m[1] if m and m[1] in problems() else None
@@ -221,7 +226,7 @@ def defs(program: str) -> set[str]:
 
 def check(name: str) -> list[str]:
     if name not in problems() and not beside(name):
-        return ["TrenTorch has no problem of this name, and the page does not say `beside:` which one it stands"]
+        return ["TrenTorch has no problem of this name, the page does not say `beside:` which one it stands, and no set in sets.yaml names it"]
     page, solution, starter, tests = (text(name, f) for f in ("README.md", "solution.py", "starter.py", "tests.py"))
     if not (HERE / name / "README.md").is_file():
         return ["there is no page for it here"]
