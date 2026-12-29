@@ -80,7 +80,7 @@ From `from a.b import c` alone, one cannot see if `c` is a file or a function in
 
 The rule behind `uphill` is: depend in the direction of stability. If all arrows go downhill, there can be no circle, since the number would have to become smaller all the way around and arrive where it began. The converse is useful: in every circle of dependencies, at least one arrow goes uphill or all parts in it have the same number. So the list often shows at which arrow a circle should be cut.
 
-How does one turn an arrow around? In the example, the prices need a number from the report. Instead of fetching it, they can say what they need, and somebody else hands it in: `season(rate)` in place of `import month`. If it is a whole service, one defines in the *stable* part what it looks like, and the other part supplies it.
+How does one turn an arrow around? In the example, the prices need a number from the report. Instead of fetching it, they can say what they need, and somebody else hands it in: `season(rate)` in place of `import month`. If it is a whole service, one defines in the *stable* part what it looks like, and [the other part supplies it](pattern-injector).
 
 A small number is not a grade. `base` has the instability 0, and this is right for something that rarely changes. It gets unpleasant if such a part is full of rules that change every month. Then every change concerns everybody. For this reason one looks at a second number as well, the share of pure interfaces in a part: what many depend on should say *what* is to be done and not *how*.
 

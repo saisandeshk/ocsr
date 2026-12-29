@@ -60,7 +60,7 @@ software-construction:
   title: Specifications, tests and changes
   problems:
     [construction-spec-strength, construction-pairwise, construction-mutation-testing, construction-three-way-merge,
-    arch-coupling, team-change-coupling]
+    arch-coupling, team-change-coupling, pattern-injector, pattern-contract, pattern-observer, pattern-undo]
 multi-view-geometry:
   title: Cameras and depth
   problems: [mvg-pinhole-camera, mvg-homography, mvg-triangulation, mvg-eight-point]
