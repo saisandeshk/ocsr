@@ -86,5 +86,7 @@ transactions-and-recovery:
   title: What a crash leaves behind
   problems: [dbwal-torn-page, dbwal-two-rules, dbwal-group-commit, dbwal-aries-analysis, dbwal-aries-undo]
 advanced-database-systems:
-  title: Old versions, fast reports, and the long way of a change
-  problems: [pg-visible-version, pg-vacuum-horizon, pg-hot-chain, pg-lock-queue]
+  title: Old versions, and data for reports
+  problems:
+    [pg-visible-version, pg-vacuum-horizon, pg-hot-chain, pg-lock-queue, ts-gorilla, search-bm25, col-zone-maps, col-star-join,
+    dw-slowly-changing, lake-table-commits]
