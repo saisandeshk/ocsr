@@ -271,17 +271,28 @@ static void follow(pid_t child) {
     struct stat ours, its; const int to = open_of(pid, "fd/1", O_RDONLY | O_NONBLOCK);
     if (to >= 0 && !fstat(to, &its) && S_ISREG(its.st_mode) && !fstat(output[0], &ours) && (its.st_ino != ours.st_ino || its.st_dev != ours.st_dev)) output[0] = to, output_apart = true, output_seen = 0; else if (to >= 0) close(to);
 }
+// A new process or thread begins with a stop that the kernel makes for us, and nobody has sent it. It can be here before its parent has
+// said that there is a child: then it waits. Handed on like any other signal, it would stop the child for good.
+static pid_t early[1024]; static int early_count;
+static bool newborn(int tid, int sig, int event) {
+    siginfo_t i; if (sig != SIGSTOP || event || early_count == sizeof early / sizeof *early || ptrace(PTRACE_GETSIGINFO, tid, 0, &i) || i.si_code != SI_USER || i.si_pid) return false;
+    early[early_count++] = tid; return true;
+}
+static void await_birth(pid_t child) {
+    for (int i = 0; i < early_count; i++) if (early[i] == child) { early[i] = early[--early_count]; return; }
+    int st; while (waitpid(child, &st, __WALL) < 0 && errno == EINTR) ;
+}
 // One of the others has stopped. It may have come to a mark of ours before that was taken out.
 static void leave(int tid, int sig, int event) {
     for (int i = 0; i < kin_count; i++) if (kin[i] == tid) kin[i--] = kin[--kin_count];
-    if (event == PTRACE_EVENT_FORK || event == PTRACE_EVENT_VFORK || event == PTRACE_EVENT_CLONE) { unsigned long child = 0; int st; ptrace(PTRACE_GETEVENTMSG, tid, 0, &child); while (waitpid(child, &st, __WALL) < 0 && errno == EINTR) ; ptrace(PTRACE_DETACH, child, 0, 0); }
+    if (event == PTRACE_EVENT_FORK || event == PTRACE_EVENT_VFORK || event == PTRACE_EVENT_CLONE) { unsigned long child = 0; ptrace(PTRACE_GETEVENTMSG, tid, 0, &child); await_birth(child); ptrace(PTRACE_DETACH, child, 0, 0); }
     regs_t r;
     if (sig == SIGTRAP && !event && !ptrace(PTRACE_GETREGS, tid, 0, &r)) { const uint64_t at = PC(&r) - TRAP_SIZE; if (at >= text_lo && at < text_hi && stop_at[at - text_lo] >= 0) PC(&r) = at, ptrace(PTRACE_SETREGS, tid, 0, &r); }
     ptrace(PTRACE_DETACH, tid, 0, event || (sig & 0x7f) == SIGTRAP ? 0 : sig);
 }
 // The process that began it all has its own work to end: it looks at what the program did, and takes away what it has made for it.
 static void wait_for_kin(void) {
-    int st; for (int i = 0; pid != first_pid && i < 100; i++) { const int tid = waitpid(-1, &st, __WALL | WNOHANG); if (tid > 0 && WIFSTOPPED(st)) leave(tid, WSTOPSIG(st), st >> 16); else if (tid == first_pid) return; else if (tid <= 0) usleep(20000); }
+    int st; for (int i = 0; pid != first_pid && i < 100; i++) { const int tid = waitpid(-1, &st, __WALL | WNOHANG); if (tid > 0 && WIFSTOPPED(st)) { if (!newborn(tid, WSTOPSIG(st), st >> 16)) leave(tid, WSTOPSIG(st), st >> 16); } else if (tid == first_pid) return; else if (tid <= 0) usleep(20000); }
 }
 
 /* ── What happened since the last stop ───────────────────────────────────── */
@@ -545,7 +556,7 @@ static void at_signal(int tid, int sig) {
 static void at_event(int tid, int event) {
     unsigned long child = 0; ptrace(PTRACE_GETEVENTMSG, tid, 0, &child);
     if (event == PTRACE_EVENT_CLONE || event == PTRACE_EVENT_FORK || event == PTRACE_EVENT_VFORK) {
-        int st; while (waitpid(child, &st, __WALL) < 0 && errno == EINTR) ;
+        await_birth(child);
         const bool thread = event == PTRACE_EVENT_CLONE;
         if (!finished && begun) { byte(&out, T_NOTE); byte(&out, thread ? NOTE_THREAD : NOTE_FORK); number(&out, thread ? (unsigned long)++thread_count : child); if (thread) tell_others(); }
         if (event == PTRACE_EVENT_FORK && !begun && kin_count < (int)(sizeof kin / sizeof *kin)) { kin[kin_count++] = child; ptrace(go, child, 0, 0); }
@@ -630,6 +641,7 @@ int main(int argc, char **argv) {
         if (tid < 0) { if (errno == EINTR) { if (begun) drain_output(); flush(); continue; } break; }
         if (!WIFSTOPPED(st)) { if (tid == pid) break; continue; }
         const int sig = WSTOPSIG(st), event = st >> 16;
+        if (newborn(tid, sig, event)) continue;
         if (begun && is_kin(tid)) leave(tid, sig, event);
         else if (sig == (SIGTRAP | 0x80)) at_syscall(tid);
         else if (event == PTRACE_EVENT_STOP) ptrace(go, tid, 0, 0);
