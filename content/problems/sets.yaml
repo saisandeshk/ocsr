@@ -61,7 +61,7 @@ software-construction:
   problems: [construction-spec-strength, construction-pairwise, construction-mutation-testing, construction-three-way-merge]
 multi-view-geometry:
   title: Cameras and depth
-  problems: [mvg-pinhole-camera, mvg-homography, mvg-triangulation, mvg-eight-point]
+  problems: [mvg-pinhole-camera, mvg-homography, mvg-triangulation, mvg-eight-point, shape-turns-in-space]
 neural-3d:
   title: Rays, densities and splats
   problems: [nerf-volume-rendering, nerf-importance-sampling, splat-project-gaussian, splat-draw-picture]
@@ -75,13 +75,14 @@ advanced-operating-systems:
   title: Schedulers, queues and isolation
   problems: [aos-fair-shares, aos-priority-inheritance, aos-capabilities, aos-one-queue]
 discrete-math:
-  title: Logic, numbers and patterns, made by programs
+  title: Logic, numbers, groups and shapes, made by programs
   problems:
     [pattern-circle-regions, pattern-one-program, formula-bound-names, logic-cards-to-turn, logic-one-gate,
     logic-opposite, logic-check-a-proof, logic-proof-by-remainders, logic-board-with-a-hole,
     sets-number-every-fraction, numbers-from-empty-sets, numbers-weights-on-both-sides, numbers-well-defined,
     numbers-repeating-digits, numbers-root-as-fractions, numbers-real-as-promise,
-    group-check-a-table, group-shuffles, group-same-in-disguise, group-painted-cube, code-seven-bits]
+    group-check-a-table, group-shuffles, group-same-in-disguise, group-painted-cube, code-seven-bits,
+    shape-euler-number, shape-finite-topology, shape-two-adic]
 calculus-single-variable:
   title: Geometry, circles, functions, limits and integrals
   problems:
@@ -90,7 +91,7 @@ calculus-single-variable:
     trig-sine-by-halving, trig-cordic, functions-tax-and-back, functions-loan, functions-digits-of-e,
     functions-log-paper, functions-bezier, limits-beyond-the-table, limits-epsilon-delta, limits-opposite-places,
     limits-slow-one-wins, limits-takagi, integral-between-two-sums, integral-by-parts, integral-length-of-a-curve,
-    integral-adaptive, integral-to-infinity]
+    integral-adaptive, integral-to-infinity, shape-sphere-triangle, shape-corners-add-up]
 linear-algebra:
   title: The complex plane
   problems:

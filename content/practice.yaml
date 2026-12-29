@@ -854,8 +854,23 @@ mathematics-from-scratch:
   homomorphisms-and-isomorphisms: [group-same-in-disguise]
   quotient-groups-building-by-identifying: [code-seven-bits]
   rings-and-fields: [field-share-a-secret, field-of-bytes]
+  number-theory-at-work-cryptography:
+    [sheet-euler-totient, sheet-chinese-remainder-theorem, sheet-miller-rabin-primality, crypto-schnorr]
   group-actions-and-symmetry-in-science: [group-painted-cube]
+  the-binomial-theorem-and-pascals-triangle: [sheet-pascal-row, sheet-unique-paths]
   recurrences-and-generating-functions: [math-generating-functions]
+  graphs-networks-of-connections: [sheet-is-graph-bipartite, sheet-graph-coloring]
+  paths-trees-and-shortest-routes: [sheet-is-graph-a-tree, sheet-dijkstra-shortest-paths, sheet-minimum-spanning-tree]
+  algorithms-and-complexity: [complexity-sat-to-graph]
+  the-limits-of-mathematics-and-computation: [theory-busy-beaver]
+  metric-spaces-distance-made-abstract: [shape-two-adic]
+  open-sets-and-continuity-revisited: [shape-finite-topology]
+  topology-what-survives-stretching: [shape-euler-number]
+  curvature: [shape-corners-add-up]
+  non-euclidean-geometry: [shape-sphere-triangle]
+  rotations-in-three-dimensions: [shape-turns-in-space]
+  homogeneous-coordinates-and-projective-geometry: [mvg-pinhole-camera, mvg-homography]
+  floating-point-in-depth: [problem-1-compute-a-stable-l2-norm, problem-155-stable-logsumexp]
   automatic-differentiation: [dl-core-minimal-autograd-engine]
   monte-carlo-methods:
     [problem-16-monte-carlo-expectation, data-science-monte-carlo-estimation, data-science-importance-sampling,
