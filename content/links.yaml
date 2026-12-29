@@ -1415,22 +1415,32 @@ topics:
   binary-exploitation:
     lessons:
       computer-systems: [9, capstone-reverse-engineering-a-binary, capstone-a-buffer-overflow-attack]
+    problems:
+      - desk/binary-exploitation
     builds: [debugger-c]
   fuzzing-and-vuln-discovery:
+    problems:
+      - desk/fuzzing-and-vuln-discovery
     tests:
       - programming/native-systems-literacy: [undefined-behavior-sanitizers]
       - programming/testing-debugging-reproducibility: [property-based-testing]
   web-security:
     lessons:
       system-design: [authentication-passwords-sessions-tokens-jwt, authorization-rbac-abac-oauth-20-and-openid-connect]
+    problems:
+      - desk/web-security
     tests:
       - systems/security-privacy-evolution: [identity-access-secrets, tenant-isolation-injection]
   systems-security:
+    problems:
+      - desk/systems-security
     tests:
       - systems/machine-process-memory-io: [namespaces-cgroups-containers]
       - systems/security-privacy-evolution: [threat-modeling, audit-fail-modes-supply-chain]
     builds: [container-runtime-c]
-  hardware-security: {}
+  hardware-security:
+    problems:
+      - desk/hardware-security
   network-security:
     lessons:
       system-design: [securing-distributed-systems-mtls-zero-trust-secrets-ddos-defense]
@@ -1446,3 +1456,5 @@ topics:
   cryptography-foundations:
     lessons:
       mathematics-from-scratch: [21]
+    problems:
+      - desk/cryptography-foundations
