@@ -139,6 +139,7 @@ topics:
     lessons:
       mathematics-from-scratch: [4, 5, 6, 8, 9, 10, 11, 12]
     problems:
+      - desk/calculus-single-variable
       - mathematics/calculus/sequences-series
       - mathematics/calculus/derivatives: [math-derivatives-first-principles, math-chain-rule]
       - problemset/mathematics/calculus: [problem-11-finite-difference-derivative]

@@ -81,3 +81,8 @@ discrete-math:
     logic-opposite, logic-check-a-proof, logic-proof-by-remainders, logic-board-with-a-hole,
     sets-number-every-fraction, numbers-from-empty-sets, numbers-weights-on-both-sides, numbers-well-defined,
     numbers-repeating-digits, numbers-root-as-fractions, numbers-real-as-promise]
+calculus-single-variable:
+  title: Geometry, circles, functions and limits
+  problems:
+    [geometry-tiles-at-a-corner, geometry-snowflake, geometry-area-by-counting, geometry-ruler-and-compass,
+    geometry-pi-between, geometry-three-mirrors]

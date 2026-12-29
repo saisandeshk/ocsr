@@ -11,18 +11,18 @@ Finding a proof can take years. Checking one takes no idea at all, if every line
 
 A formula is any text that stands for a claim, or `("not", a)`, `("and", a, b)`, `("or", a, b)` or `("if", a, b)`. A proof is a list of lines. A line is a tuple of a formula, the name of a reason, and the positions of the earlier lines on which it relies:
 
-| line | is right if |
-| --- | --- |
-| `(c, "given")` | `c` is one of the formulas that are given |
-| `(("and", a, b), "both", i, j)` | line `i` is `a` and line `j` is `b` |
-| `(c, "part", i)` | line `i` is an `"and"`, and `c` is one of its two parts |
-| `(("or", a, b), "either", i)` | line `i` is `a` or `b` |
-| `(b, "apply", i, j)` | line `i` is `("if", a, b)` and line `j` is `a` |
-| `(("not", a), "deny", i, j)` | line `i` is `("if", a, b)` and line `j` is `("not", b)` |
-| `(("if", a, c), "chain", i, j)` | line `i` is `("if", a, b)` and line `j` is `("if", b, c)` |
-| `(c, "cases", i, j, k)` | line `i` is `("or", a, b)`, line `j` is `("if", a, c)`, line `k` is `("if", b, c)` |
+| formula | reason | is right if |
+| --- | --- | --- |
+| `c` | `"given"` | `c` is one of the formulas that are given |
+| `("and", a, b)` | `"both", i, j` | line `i` is `a` and line `j` is `b` |
+| `c` | `"part", i` | line `i` is an `"and"`, and `c` is one of its parts |
+| `("or", a, b)` | `"either", i` | line `i` is `a` or `b` |
+| `b` | `"apply", i, j` | line `i` is `("if", a, b)`, line `j` is `a` |
+| `("not", a)` | `"deny", i, j` | line `i` is `("if", a, b)`, line `j` is `("not", b)` |
+| `("if", a, c)` | `"chain", i, j` | line `i` is `("if", a, b)`, line `j` is `("if", b, c)` |
+| `c` | `"cases", i, j, k` | line `i` is `("or", a, b)`, line `j` is `("if", a, c)`, line `k` is `("if", b, c)` |
 
-Write two functions.
+So a whole line is `(("and", a, b), "both", i, j)`, for example. Write two functions.
 
 - `first_fault(given, proof)` returns the position of the first line that is not right, or `None` if all are. `given` is a list of formulas.
 - `proves(given, proof, claim)` returns whether the proof has no fault and its last line is `claim`.
