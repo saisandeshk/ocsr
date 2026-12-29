@@ -129,6 +129,7 @@ topics:
     lessons:
       mathematics-from-scratch: [0, 1, 2, 3, 22]
     problems:
+      - desk/discrete-math
       - mathematics/notation
       - mathematics/statistics/probability: [math-combinatorics]
       - dsa-sheet/maths
@@ -138,6 +139,7 @@ topics:
     lessons:
       mathematics-from-scratch: [4, 5, 6, 8, 9, 10, 11, 12]
     problems:
+      - desk/calculus-single-variable
       - mathematics/calculus/sequences-series
       - mathematics/calculus/derivatives: [math-derivatives-first-principles, math-chain-rule]
       - problemset/mathematics/calculus: [problem-11-finite-difference-derivative]
@@ -156,6 +158,7 @@ topics:
       mathematics-from-scratch: [7, 13]
       mathematics-for-llms: [0, 1, 2]
     problems:
+      - desk/linear-algebra
       - mathematics/linear-algebra
       - problemset/mathematics/linear-algebra
     tests:
@@ -217,6 +220,7 @@ topics:
       mathematics-from-scratch: [19, 20, 24]
       mathematics-for-llms: [6]
     problems:
+      - desk/numerical-methods
       - mathematics/linear-algebra/linear-systems
       - mathematics/linear-algebra/orthogonalization
       - mathematics/calculus/sequences-series: [math-taylor-series, math-fourier-series-transforms]

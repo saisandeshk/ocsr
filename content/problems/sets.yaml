@@ -26,7 +26,7 @@ advanced-algorithms:
   problems: [algorithms-matching-cover, algorithms-count-distinct, algorithms-expert-weights, sketch-count-min]
 cryptography-foundations:
   title: Secrets, and what a proof says
-  problems: [crypto-perfect-secrecy, crypto-cpa-game, crypto-schnorr]
+  problems: [crypto-perfect-secrecy, crypto-cpa-game, crypto-schnorr, field-share-a-secret, field-of-bytes]
 
 web-security:
   title: What a page must not believe
@@ -63,7 +63,7 @@ software-construction:
     arch-coupling, arch-take-apart, team-change-coupling, pattern-injector, pattern-contract, pattern-observer, pattern-undo]
 multi-view-geometry:
   title: Cameras and depth
-  problems: [mvg-pinhole-camera, mvg-homography, mvg-triangulation, mvg-eight-point]
+  problems: [mvg-pinhole-camera, mvg-homography, mvg-triangulation, mvg-eight-point, shape-turns-in-space]
 neural-3d:
   title: Rays, densities and splats
   problems: [nerf-volume-rendering, nerf-importance-sampling, splat-project-gaussian, splat-draw-picture]
@@ -116,3 +116,31 @@ distributed-systems-fundamentals:
 consensus-protocols:
   title: One order for all
   problems: [cons-linearizable, raft-vote, raft-append, raft-leader]
+discrete-math:
+  title: Logic, numbers, groups and shapes, made by programs
+  problems:
+    [pattern-circle-regions, pattern-one-program, formula-bound-names, logic-cards-to-turn, logic-one-gate,
+    logic-opposite, logic-check-a-proof, logic-proof-by-remainders, logic-board-with-a-hole,
+    sets-number-every-fraction, numbers-from-empty-sets, numbers-weights-on-both-sides, numbers-well-defined,
+    numbers-repeating-digits, numbers-root-as-fractions, numbers-real-as-promise,
+    group-check-a-table, group-shuffles, group-same-in-disguise, group-painted-cube, code-seven-bits,
+    count-two-groups, graph-one-stroke, graph-count-trees,
+    shape-euler-number, shape-finite-topology, shape-two-adic]
+calculus-single-variable:
+  title: Geometry, circles, functions, limits and integrals
+  problems:
+    [geometry-tiles-at-a-corner, geometry-snowflake, geometry-area-by-counting, geometry-ruler-and-compass,
+    geometry-pi-between, geometry-three-mirrors, trig-sunflower, trig-waves-to-silence, trig-solve-a-triangle,
+    trig-sine-by-halving, trig-cordic, functions-tax-and-back, functions-loan, functions-digits-of-e,
+    functions-log-paper, functions-bezier, derivative-divide-by-multiplying, limits-beyond-the-table, limits-epsilon-delta, limits-opposite-places,
+    limits-slow-one-wins, limits-takagi, integral-between-two-sums, integral-by-parts, integral-length-of-a-curve,
+    integral-adaptive, integral-to-infinity, shape-sphere-triangle, shape-corners-add-up]
+linear-algebra:
+  title: The complex plane
+  problems:
+    [complex-paper-dragon, complex-cubic-detour, complex-count-with-a-wheel, complex-gaussian-primes, complex-roots-in-a-circle]
+numerical-methods:
+  title: Equations that move, waves, and the digits of a computer
+  problems:
+    [ode-milk-now-or-later, ode-order-of-a-method, ode-stiff, ode-pendulum, ode-predator-prey, ode-stability, ode-chaos, ode-cellar,
+    wave-wrong-tone, wave-fast-fourier, float-what-is-stored, float-lost-digits]
