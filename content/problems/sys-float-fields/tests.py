@@ -84,7 +84,8 @@ def test_small_numbers_have_fewer_digits():
 
 
 def test_too_large_becomes_infinite():
-    # The largest number is 14. The next one would be 16, and the middle 15 is even there.
+    # The largest number is 14.
+    # The next one would be 16, and the middle 15 is even there.
     values = [Fraction(14), Fraction(1499, 100), Fraction(15), Fraction(10**9)]
     assert [encode(v, 3, 2) for v in values] == [27, 27, 28, 28]
     assert decode(encode(Fraction(-100), 3, 2), 3, 2) == -math.inf

@@ -84,7 +84,9 @@ def test_a_proof_is_checked_step_by_step():
     assert not is_proof(clauses, [(1,)]) and is_proof(clauses, []) is False
     assert not is_proof(clauses[:3], [(1,), ()])
     chain = [(1, 2, 3), (1, 2, -3), (1, -2, 3), (1, -2, -3), (-1, 4), (-1, -4)]
-    assert is_proof(chain, [(1, 2), (1,), ()]) and not is_proof(chain, [(1,), (1, 2), ()])
+    assert is_proof(chain, [(1, 2), (1,), ()]) and not is_proof(
+        chain, [(1,), (1, 2), ()]
+    )
 
 
 def test_very_small_formulas_are_decided():

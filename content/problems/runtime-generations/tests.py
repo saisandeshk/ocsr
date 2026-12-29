@@ -112,7 +112,9 @@ def test_the_old_space_is_not_read_by_a_minor_collection():
         reads = 0
 
         def __getitem__(self, i):
-            self.reads += len(range(*i.indices(len(self)))) if isinstance(i, slice) else 1
+            self.reads += (
+                len(range(*i.indices(len(self)))) if isinstance(i, slice) else 1
+            )
             return super().__getitem__(i)
 
         def __iter__(self):

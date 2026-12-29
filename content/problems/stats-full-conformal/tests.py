@@ -46,13 +46,17 @@ def test_error_lines_agree_with_a_new_fit():
     a, b = error_lines(X, y, x_new, lam=0.5)
     assert a.shape == b.shape == (8,)
     for z in (0.0, 1.0, -30.0):
-        np.testing.assert_allclose(a + b * z, fit_errors(X, y, x_new, z, 0.5), atol=1e-9)
+        np.testing.assert_allclose(
+            a + b * z, fit_errors(X, y, x_new, z, 0.5), atol=1e-9
+        )
 
 
 def test_one_row_against_one():
     a, b = error_lines(np.array([[1.0]]), np.array([4.0]), np.array([1.0]), lam=1.0)
     np.testing.assert_allclose([a, b], [[8 / 3, -4 / 3], [-1 / 3, 2 / 3]], atol=1e-12)
-    found = prediction_set(np.array([[1.0]]), np.array([4.0]), np.array([1.0]), 1.0, 0.5)
+    found = prediction_set(
+        np.array([[1.0]]), np.array([4.0]), np.array([1.0]), 1.0, 0.5
+    )
     np.testing.assert_allclose(found, [(-4.0, 4.0)], atol=1e-6)
 
 
@@ -111,4 +115,6 @@ def test_nothing_that_is_passed_in_is_changed():
     x_new = np.array([1.0, 2.0])
     before = X.copy(), y.copy()
     prediction_set(X, y, x_new, 0.1, 0.3)
-    assert (X == before[0]).all() and (y == before[1]).all() and x_new.tolist() == [1, 2]
+    assert (
+        (X == before[0]).all() and (y == before[1]).all() and x_new.tolist() == [1, 2]
+    )

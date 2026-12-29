@@ -49,11 +49,17 @@ def test_a_newton_step_solves_the_three_equations():
     rng = np.random.default_rng(0)
     for m, n in ((4, 2), (9, 3), (12, 11)):
         A, b, c = random_program(rng, m, n)
-        x, s, prices = rng.normal(size=n), rng.uniform(0.1, 3, m), rng.uniform(0.1, 3, m)
+        x, s, prices = (
+            rng.normal(size=n),
+            rng.uniform(0.1, 3, m),
+            rng.uniform(0.1, 3, m),
+        )
         dx, ds, dprices = newton_step(A, b, c, x, s, prices, target=0.7)
         np.testing.assert_allclose(A.T @ (prices + dprices), c, atol=1e-8)
         np.testing.assert_allclose(A @ (x + dx) + s + ds, b, atol=1e-8)
-        np.testing.assert_allclose(s * prices + s * dprices + prices * ds, 0.7, atol=1e-8)
+        np.testing.assert_allclose(
+            s * prices + s * dprices + prices * ds, 0.7, atol=1e-8
+        )
 
 
 def test_the_bakery_makes_six_trays_and_five():
@@ -91,6 +97,10 @@ def test_random_programs_agree_with_scipy():
 def test_programs_without_a_best_plan_are_reported():
     with np.errstate(all="ignore"):
         with pytest.raises(ValueError):
-            solve(np.array([[-1.0, 1.0], [-1.0, 0.0], [0.0, -1.0]]), np.array([2.0, 0, 0]), np.ones(2))
+            solve(
+                np.array([[-1.0, 1.0], [-1.0, 0.0], [0.0, -1.0]]),
+                np.array([2.0, 0, 0]),
+                np.ones(2),
+            )
         with pytest.raises(ValueError):
             solve(np.array([[1.0], [-1.0]]), np.array([2.0, -4.0]), np.ones(1))

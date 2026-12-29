@@ -58,7 +58,9 @@ def test_half_the_step_gives_a_quarter_of_the_error():
     x, p = np.array([0.5, 1.0]), np.array([-1.0, 0.7])
     before, errors = energy(bent, x, p), []
     for step, count in ((0.04, 25), (0.02, 50), (0.01, 100)):
-        errors.append(abs(energy(bent, *leapfrog(bent_grad, x, p, step, count)) - before))
+        errors.append(
+            abs(energy(bent, *leapfrog(bent_grad, x, p, step, count)) - before)
+        )
     assert 3.5 < errors[0] / errors[1] < 4.5 and 3.5 < errors[1] / errors[2] < 4.5
 
 
@@ -79,7 +81,9 @@ def test_the_draws_come_in_the_order_of_the_page():
         return -0.5 * x @ P @ x
 
     start = np.array([1.0, -1.0])
-    places, accepted = sample(ridge, lambda x: -P @ x, start, 1.0, 4, 200, np.random.default_rng(3))
+    places, accepted = sample(
+        ridge, lambda x: -P @ x, start, 1.0, 4, 200, np.random.default_rng(3)
+    )
     rng, x, moved, right = np.random.default_rng(3), start, 0, []
     for _ in range(200):
         p = rng.normal(size=2)
@@ -103,7 +107,9 @@ def test_a_ball_that_flies_away_is_refused():
 
     start = np.array([1.0, 2.0])
     with np.errstate(all="ignore"):
-        places, accepted = sample(steep, lambda x: -4 * x**3, start, 5.0, 20, 10, np.random.default_rng(0))
+        places, accepted = sample(
+            steep, lambda x: -4 * x**3, start, 5.0, 20, 10, np.random.default_rng(0)
+        )
     assert accepted == 0 and (places == start).all() and start.tolist() == [1, 2]
 
 

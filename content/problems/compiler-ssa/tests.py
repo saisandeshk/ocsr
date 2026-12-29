@@ -35,17 +35,28 @@ def slow_frontiers(program):
     over = slow_dominators(program)
     edges = [(p, b) for p in program for b in successors(program[p])]
     return {
-        d: {b for p, b in edges if d in over[p] and d not in over[b] - {b}} for d in program
+        d: {b for p, b in edges if d in over[p] and d not in over[b] - {b}}
+        for d in program
     }
 
 
 def random_program(rng, blocks=10):
-    """Three variables with a value, and random steps and jumps. Only what can be reached."""
+    """Three variables with a value, and random steps and jumps.
+
+    Only what can be reached.
+    """
     names = [f"b{i}" for i in range(blocks)]
-    program = {"b0": Block([(v, "set", rng.randint(0, 5)) for v in "xyz"], ("jump", "b1"))}
+    program = {
+        "b0": Block([(v, "set", rng.randint(0, 5)) for v in "xyz"], ("jump", "b1"))
+    }
     for name in names[1:]:
         steps = [
-            (rng.choice("xyz"), rng.choice("+-<"), rng.choice("xyzp"), rng.choice(["x", 2]))
+            (
+                rng.choice("xyz"),
+                rng.choice("+-<"),
+                rng.choice("xyzp"),
+                rng.choice(["x", 2]),
+            )
             for _ in range(rng.randint(0, 2))
         ]
         targets = rng.choices(names[1:], k=2)
@@ -80,18 +91,24 @@ def check_form(program, ssa, params):
         assert all(step[1] != "phi" for step in rest)
         assert [old(s[0]) for s in phis] == sorted({old(s[0]) for s in phis})
         for _, _, sources in phis:
-            assert set(sources) == {p for p in program if name in successors(program[p])}
+            assert set(sources) == {
+                p for p in program if name in successors(program[p])
+            }
             assert all(s is None or visible(s, p, 10**9) for p, s in sources.items())
         for i, (_, _, *args) in enumerate(rest, len(phis)):
             assert all(visible(a, name, i) for a in args if isinstance(a, str))
-        same = [tuple(old(x) if isinstance(x, str) else x for x in step) for step in rest]
+        same = [
+            tuple(old(x) if isinstance(x, str) else x for x in step) for step in rest
+        ]
         assert same == program[name].steps
         assert block.end[0] == program[name].end[0]
         assert successors(block) == successors(program[name])
 
 
 def phi_places(ssa):
-    return {(name, old(s[0])) for name, b in ssa.items() for s in b.steps if s[1] == "phi"}
+    return {
+        (name, old(s[0])) for name, b in ssa.items() for s in b.steps if s[1] == "phi"
+    }
 
 
 DIAMOND = shape(a="bc", b="d", c="d", d="")
@@ -99,8 +116,18 @@ LOOP = shape(a="b", b="cd", c="b", d="")
 
 
 def test_dominators_of_a_branch_and_of_a_loop():
-    assert dominators(DIAMOND) == {"a": {"a"}, "b": set("ab"), "c": set("ac"), "d": set("ad")}
-    assert dominators(LOOP) == {"a": {"a"}, "b": set("ab"), "c": set("abc"), "d": set("abd")}
+    assert dominators(DIAMOND) == {
+        "a": {"a"},
+        "b": set("ab"),
+        "c": set("ac"),
+        "d": set("ad"),
+    }
+    assert dominators(LOOP) == {
+        "a": {"a"},
+        "b": set("ab"),
+        "c": set("abc"),
+        "d": set("abd"),
+    }
 
 
 def test_dominators_of_random_graphs():
@@ -125,7 +152,12 @@ def test_frontiers_of_random_graphs():
 
 
 def test_a_straight_program_only_gets_new_names():
-    program = {"a": Block([("x", "set", 1), ("x", "+", "x", "p"), ("p", "*", "x", "x")], ("return", "p"))}
+    program = {
+        "a": Block(
+            [("x", "set", 1), ("x", "+", "x", "p"), ("p", "*", "x", "x")],
+            ("return", "p"),
+        )
+    }
     ssa = to_ssa(program, ["p"])
     check_form(program, ssa, ["p"])
     assert phi_places(ssa) == set()
@@ -150,7 +182,12 @@ def test_a_loop_that_swaps_two_variables():
         "a": Block([("x", "set", 0), ("y", "set", 1)], ("jump", "h")),
         "h": Block([], ("if", "n", "l", "e")),
         "l": Block(
-            [("t", "+", "x", "y"), ("x", "set", "y"), ("y", "set", "t"), ("n", "-", "n", 1)],
+            [
+                ("t", "+", "x", "y"),
+                ("x", "set", "y"),
+                ("y", "set", "t"),
+                ("n", "-", "n", 1),
+            ],
             ("jump", "h"),
         ),
         "e": Block([], ("return", "x")),

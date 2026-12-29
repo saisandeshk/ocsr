@@ -109,7 +109,9 @@ def test_explore_finds_a_thread_that_waits_forever():
 
 def test_one_thread_gets_its_values_in_order():
     memory = empty_queue()
-    result, _ = alone(memory, thread("get", 1, 2, "get", 3, "get", "get", "get", 4, "get"))
+    result, _ = alone(
+        memory, thread("get", 1, 2, "get", 3, "get", "get", "get", 4, "get")
+    )
     assert result == (None, 1, 2, 3, None, 4)
     assert memory["head"] == memory["tail"] == "node 4"
 

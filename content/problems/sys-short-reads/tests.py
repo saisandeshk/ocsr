@@ -49,7 +49,14 @@ def test_an_interrupted_call_is_repeated():
 
 def test_lines_come_with_their_newline():
     reader = Reader(Source(b"one\ntwo\n\nlast"))
-    assert [reader.line() for _ in range(6)] == [b"one\n", b"two\n", b"\n", b"last", b"", b""]
+    assert [reader.line() for _ in range(6)] == [
+        b"one\n",
+        b"two\n",
+        b"\n",
+        b"last",
+        b"",
+        b"",
+    ]
 
 
 def test_the_buffer_saves_calls():
@@ -65,7 +72,11 @@ def test_nothing_is_read_beyond_a_complete_answer():
     reader = Reader(Source(b"hel", b"lo\n", ends=False))
     assert reader.line() == b"hello\n"
     reader = Reader(Source(b"12", b"345", ends=False))
-    assert [reader.exactly(4), reader.exactly(1), reader.exactly(0)] == [b"1234", b"5", b""]
+    assert [reader.exactly(4), reader.exactly(1), reader.exactly(0)] == [
+        b"1234",
+        b"5",
+        b"",
+    ]
     reader = Reader(Source(b"abc", b"def", ends=False))
     assert reader.line(limit=5) == b"abcde"
 

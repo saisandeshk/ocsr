@@ -9,7 +9,9 @@ classes, Automaton = mod.classes, mod.Automaton
 
 def texts(count, letters, longest):
     rng = random.Random(5)
-    return ["".join(rng.choices(letters, k=rng.randint(1, longest))) for _ in range(count)]
+    return [
+        "".join(rng.choices(letters, k=rng.randint(1, longest))) for _ in range(count)
+    ]
 
 
 def substrings(text):
@@ -17,7 +19,12 @@ def substrings(text):
 
 
 def test_classes_of_a_short_text_by_hand():
-    assert classes("abb") == {(1,): ["a"], (2,): ["ab"], (3,): ["bb", "abb"], (2, 3): ["b"]}
+    assert classes("abb") == {
+        (1,): ["a"],
+        (2,): ["ab"],
+        (3,): ["bb", "abb"],
+        (2, 3): ["b"],
+    }
     assert list(classes("abb")) == [(1,), (2,), (3,), (2, 3)]
     assert classes("aaa") == {(1, 2, 3): ["a"], (2, 3): ["aa"], (3,): ["aaa"]}
     assert classes("") == {}
@@ -26,9 +33,13 @@ def test_classes_of_a_short_text_by_hand():
 def test_every_class_has_suffixes_without_a_gap():
     for text in texts(20, "ab", 14):
         found = classes(text)
-        assert sorted(w for words in found.values() for w in words) == sorted(substrings(text))
+        assert sorted(w for words in found.values() for w in words) == sorted(
+            substrings(text)
+        )
         for words in found.values():
-            assert [len(w) for w in words] == list(range(len(words[0]), len(words[-1]) + 1))
+            assert [len(w) for w in words] == list(
+                range(len(words[0]), len(words[-1]) + 1)
+            )
             assert all(words[-1].endswith(w) for w in words)
 
 
@@ -72,7 +83,10 @@ def test_links_lead_to_the_suffix_with_more_ends():
 def test_count_finds_overlapping_occurrences():
     automaton = Automaton("aaaaab")
     assert [automaton.count("a" * n) for n in range(1, 7)] == [5, 4, 3, 2, 1, 0]
-    assert automaton.count("ab") == 1 and automaton.count("ba") == automaton.count("x") == 0
+    assert (
+        automaton.count("ab") == 1
+        and automaton.count("ba") == automaton.count("x") == 0
+    )
     for text in texts(20, "ab", 40):
         automaton = Automaton(text)
         for word in texts(20, "ab", 5):

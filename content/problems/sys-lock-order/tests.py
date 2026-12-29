@@ -25,7 +25,10 @@ def test_edges_are_pairs_of_held_and_taken():
 def test_a_lock_that_was_given_back_counts_no_more():
     trace = [(1, "lock", "a"), (1, "lock", "b"), (1, "unlock", "a"), (1, "lock", "c")]
     trace += [(2, "lock", "d")]
-    assert edges(trace) == {("a", "b"): {(1, frozenset("a"))}, ("b", "c"): {(1, frozenset("b"))}}
+    assert edges(trace) == {
+        ("a", "b"): {(1, frozenset("a"))},
+        ("b", "c"): {(1, frozenset("b"))},
+    }
 
 
 def test_two_threads_with_opposite_orders_can_block():

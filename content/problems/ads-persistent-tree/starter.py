@@ -24,7 +24,8 @@ def kth(old: Node | None, new: Node, lo: int, hi: int, k: int) -> int:
 class Ranges:
     """Answers questions about the order of the values in any part of a list."""
 
-    def __init__(self, values: list[float]) -> None: ...
+    def __init__(self, values: list[float]) -> None:
+        ...
 
     def kth(self, i: int, j: int, k: int) -> float:
         """returns: the k-th smallest of values[i:j], for k = 0 the smallest"""

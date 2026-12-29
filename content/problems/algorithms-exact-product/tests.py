@@ -24,9 +24,16 @@ def root(n, p):
 
 
 def test_transform_follows_the_formula_for_small_primes():
-    for a, w, p in (([5], 1, 17), ([3, 16], 16, 17), ([1, 2, 3, 4], 4, 17), ([0, 1, 0, 0], 13, 17)):
+    for a, w, p in (
+        ([5], 1, 17),
+        ([3, 16], 16, 17),
+        ([1, 2, 3, 4], 4, 17),
+        ([0, 1, 0, 0], 13, 17),
+    ):
         n = len(a)
-        right = [sum(x * pow(w, j * k, p) for j, x in enumerate(a)) % p for k in range(n)]
+        right = [
+            sum(x * pow(w, j * k, p) for j, x in enumerate(a)) % p for k in range(n)
+        ]
         assert transform(np.array(a), w, p).tolist() == right
 
 
@@ -34,7 +41,10 @@ def test_transform_does_not_overflow_with_the_large_primes():
     for p in PRIMES:
         w, a = root(32, p), np.full(32, p - 1)
         a[::3] = p // 2
-        right = [sum(int(x) * pow(w, j * k, p) for j, x in enumerate(a)) % p for k in range(32)]
+        right = [
+            sum(int(x) * pow(w, j * k, p) for j, x in enumerate(a)) % p
+            for k in range(32)
+        ]
         assert transform(a, w, p).tolist() == right
         assert a[1] == p - 1 and a[3] == p // 2
 
@@ -67,7 +77,14 @@ def test_convolve_is_exact_for_large_and_negative_numbers():
 
 
 def test_short_numbers_are_multiplied_right():
-    for x, y in ((0, 0), (0, 123456789), (7, 8), (9999, 10001), (10**12, 10**5), (123, 45678901)):
+    for x, y in (
+        (0, 0),
+        (0, 123456789),
+        (7, 8),
+        (9999, 10001),
+        (10**12, 10**5),
+        (123, 45678901),
+    ):
         assert multiply(str(x), str(y)) == str(x * y)
 
 

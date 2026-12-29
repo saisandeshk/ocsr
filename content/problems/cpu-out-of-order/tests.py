@@ -12,7 +12,11 @@ LATENCY = {"add": 1, "multiply": 3, "load": 10}
 def random_program(rng, n):
     names = "abcdef"
     return [
-        (rng.choice(list(LATENCY)), rng.choice(names), tuple(rng.choices(names, k=rng.randrange(3))))
+        (
+            rng.choice(list(LATENCY)),
+            rng.choice(names),
+            tuple(rng.choices(names, k=rng.randrange(3))),
+        )
         for _ in range(n)
     ]
 
@@ -40,7 +44,8 @@ def check(program, times, latency, window, width):
         could = [
             i
             for i in range(n)
-            if enter[i] < c <= start[i] and all(p is None or done[p] < c for p in needs[i])
+            if enter[i] < c <= start[i]
+            and all(p is None or done[p] < c for p in needs[i])
         ]
         assert starting == could[:width]
         inside = entered_before[c] - gone
@@ -109,7 +114,9 @@ def test_without_limits_only_the_chains_count():
         times = simulate(program, LATENCY, window=100, width=100)
         assert max(done for _, _, done, _ in times) == limit(program, LATENCY) + 1
         assert all(enter == 1 for enter, *_ in times)
-        assert [t[3] for t in times] == [max(d for _, _, d, _ in times[: i + 1]) + 1 for i in range(30)]
+        assert [t[3] for t in times] == [
+            max(d for _, _, d, _ in times[: i + 1]) + 1 for i in range(30)
+        ]
 
 
 def test_random_programs_follow_every_rule():
@@ -117,11 +124,15 @@ def test_random_programs_follow_every_rule():
     for _ in range(40):
         program = random_program(rng, rng.randint(1, 30))
         window, width = rng.randint(1, 12), rng.randint(1, 4)
-        check(program, simulate(program, LATENCY, window, width), LATENCY, window, width)
+        check(
+            program, simulate(program, LATENCY, window, width), LATENCY, window, width
+        )
 
 
 def test_misses_overlap_if_the_window_is_large_enough():
-    program = [("load", f"x{i}", ()) if i % 8 == 0 else ("add", "y", ()) for i in range(80)]
+    program = [
+        ("load", f"x{i}", ()) if i % 8 == 0 else ("add", "y", ()) for i in range(80)
+    ]
     latency = {"load": 500, "add": 1}
     end = {w: simulate(program, latency, w, 4)[-1][3] for w in (8, 9, 16, 17, 80)}
     assert end[8] > 10 * 500 > 5 * 500 + 200 > end[16] >= end[17] > end[80]

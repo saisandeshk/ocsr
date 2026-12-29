@@ -120,7 +120,9 @@ def test_random_steps_agree_with_real_copies():
             memory.write(pid, page, step)
             real[pid][page] = step
         assert all(contents(memory, p, 6) == real[p] for p in real)
-        assert memory.used == len({(page, v[page]) for v in real.values() for page in range(6)})
+        assert memory.used == len(
+            {(page, v[page]) for v in real.values() for page in range(6)}
+        )
 
 
 def test_a_write_does_not_ask_all_processes():

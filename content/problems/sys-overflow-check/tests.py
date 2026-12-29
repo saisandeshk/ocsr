@@ -81,5 +81,7 @@ def test_the_two_limits_can_be_read_and_nothing_beyond():
 def test_random_texts_around_the_limits():
     rng = random.Random(2)
     for _ in range(2000):
-        n = rng.choice([LOW, HIGH, 0]) + rng.randint(-1000, 1000) * rng.choice([1, 9**7])
+        n = rng.choice([LOW, HIGH, 0]) + rng.randint(-1000, 1000) * rng.choice(
+            [1, 9**7]
+        )
         assert read_int(str(n)) == (n if fits(n) else None), n

@@ -1,7 +1,8 @@
 class Kernel:
     """The table of processes, with the numbers 1 to limit."""
 
-    def __init__(self, limit: int) -> None: ...
+    def __init__(self, limit: int) -> None:
+        ...
 
     def fork(self, parent: int) -> int:
         """returns: the number of the new child, or -1 if no number is free"""

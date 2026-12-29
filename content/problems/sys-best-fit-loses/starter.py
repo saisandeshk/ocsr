@@ -9,7 +9,8 @@ class Heap:
         """returns: the address of a block of n bytes, or None if no hole fits"""
         ...
 
-    def free(self, address: int) -> None: ...
+    def free(self, address: int) -> None:
+        ...
 
     def holes(self) -> list[tuple[int, int]]:
         """returns: (address, length) of each hole, sorted by address"""

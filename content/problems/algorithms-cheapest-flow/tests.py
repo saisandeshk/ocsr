@@ -48,7 +48,11 @@ def test_a_circle_that_saves_money_has_no_prices():
     assert prices(3, edges, [1, 0, 0]) is None
     assert prices(3, edges, [0, 1, 1]) == [-2, 0, -1]
     assert prices(3, [(0, 1, 1, 1), (1, 2, 1, 1), (2, 0, 1, -3)], [0, 0, 0]) is None
-    assert prices(3, [(0, 1, 1, 1), (1, 2, 1, 1), (2, 0, 1, -2)], [0, 0, 0]) == [-2, -1, 0]
+    assert prices(3, [(0, 1, 1, 1), (1, 2, 1, 1), (2, 0, 1, -2)], [0, 0, 0]) == [
+        -2,
+        -1,
+        0,
+    ]
 
 
 def test_a_flow_outside_of_the_capacity_is_refused():
@@ -82,10 +86,14 @@ def test_random_small_graphs_agree_with_trying_all_flows():
     for _ in range(60):
         n = rng.randint(2, 5)
         edges = [
-            (*rng.sample(range(n), 2), rng.randint(1, 2), rng.randint(0, 6)) for _ in range(7)
+            (*rng.sample(range(n), 2), rng.randint(1, 2), rng.randint(0, 6))
+            for _ in range(7)
         ]
         amount = rng.randint(1, 3)
-        flow, best = cheapest(n, edges, 0, n - 1, amount), by_trying(n, edges, 0, n - 1, amount)
+        flow, best = (
+            cheapest(n, edges, 0, n - 1, amount),
+            by_trying(n, edges, 0, n - 1, amount),
+        )
         assert (flow is None) == (best is None)
         if flow is not None:
             assert is_flow(n, edges, flow, 0, n - 1, amount)
@@ -106,7 +114,9 @@ def test_assign_agrees_with_all_orders():
         costs = [[rng.randint(-9, 9) for _ in range(n)] for _ in range(n)]
         jobs = assign(costs)
         assert sorted(jobs) == list(range(n))
-        totals = [sum(costs[i][j] for i, j in enumerate(p)) for p in permutations(range(n))]
+        totals = [
+            sum(costs[i][j] for i, j in enumerate(p)) for p in permutations(range(n))
+        ]
         assert sum(costs[i][j] for i, j in enumerate(jobs)) == min(totals)
 
 

@@ -28,16 +28,28 @@ def test_lines_are_written_when_they_are_complete():
 
 
 def test_a_small_buffer_is_written_whenever_it_is_full():
-    assert writes([say("abcdefghij"), say("k")], "full", size=4) == ["abcd", "efgh", "ijk"]
+    assert writes([say("abcdefghij"), say("k")], "full", size=4) == [
+        "abcd",
+        "efgh",
+        "ijk",
+    ]
     assert writes([say("ab"), say("cd")], "full", size=4) == ["abcd"]
-    assert writes([say("ab"), say("cde"), say("fg")], "full", size=3) == ["abc", "def", "g"]
+    assert writes([say("ab"), say("cde"), say("fg")], "full", size=3) == [
+        "abc",
+        "def",
+        "g",
+    ]
 
 
 def test_text_from_before_a_fork_is_written_by_both():
     program = [say("start "), FORK, say("work ")]
     assert writes(program, "full") == ["start work ", "start work "]
     assert writes(program, "none") == ["start ", "work ", "work "]
-    assert writes([say("start "), FLUSH, FORK, say("x")], "full") == ["start ", "x", "x"]
+    assert writes([say("start "), FLUSH, FORK, say("x")], "full") == [
+        "start ",
+        "x",
+        "x",
+    ]
 
 
 def test_the_child_runs_first_and_then_goes_on_like_the_parent():

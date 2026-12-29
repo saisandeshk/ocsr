@@ -34,7 +34,9 @@ def in_every_order(threads):
 
 
 def test_one_thread_sees_its_own_stores_in_order():
-    program = [[R("x"), W("x", 1), W("y", 5), W("x", 2), R("x"), R("y"), W("x", 3), R("x")]]
+    program = [
+        [R("x"), W("x", 1), W("y", 5), W("x", 2), R("x"), R("y"), W("x", 3), R("x")]
+    ]
     assert outcomes(program) == outcomes(program, buffers=False) == {(0, 2, 5, 3)}
     assert repair(program) == []
     assert outcomes([[], []]) == {()}
@@ -44,7 +46,10 @@ def test_without_buffers_all_orders_are_found():
     rng = random.Random(3)
     for _ in range(30):
         threads = [
-            [rng.choice([W(v, rng.randint(1, 3)), R(v), FENCE]) for v in rng.choices("xy", k=k)]
+            [
+                rng.choice([W(v, rng.randint(1, 3)), R(v), FENCE])
+                for v in rng.choices("xy", k=k)
+            ]
             for k in rng.choice([(3, 3), (4, 2), (2, 2, 2), (1, 3, 2)])
         ]
         assert outcomes(threads, buffers=False) == in_every_order(threads)

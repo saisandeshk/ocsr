@@ -13,11 +13,17 @@ TWICE = bytes.fromhex("8b05000000008d0478c3")
 
 
 def program(half=21, scale=5):
-    holes = [(6, "PC32", "half", -4), (11, "PC32", "twice", -4), (17, "PC32", "scale", -4)]
+    holes = [
+        (6, "PC32", "half", -4),
+        (11, "PC32", "twice", -4),
+        (17, "PC32", "scale", -4),
+    ]
     return [
         Section(MAIN, {"main": 0}, holes),
         Section(TWICE, {"twice": 0}, [(2, "PC32", "scale", -4)]),
-        Section(bytes(8) + struct.pack("<i", half), {"half": 8}, [(0, "64", "half", 0)]),
+        Section(
+            bytes(8) + struct.pack("<i", half), {"half": 8}, [(0, "64", "half", 0)]
+        ),
         Section(struct.pack("<i", scale), {"scale": 0}, []),
     ]
 
@@ -30,7 +36,10 @@ def test_sections_begin_at_multiples_of_sixteen():
 
 
 def test_names_get_the_address_of_their_section_plus_the_offset():
-    sections = [Section(bytes(20), {"a": 0, "b": 7}, []), Section(bytes(9), {"c": 8}, [])]
+    sections = [
+        Section(bytes(20), {"a": 0, "b": 7}, []),
+        Section(bytes(9), {"c": 8}, []),
+    ]
     assert place(sections, 0x40)[1] == {"a": 0x40, "b": 0x47, "c": 0x68}
 
 
@@ -57,7 +66,11 @@ def test_absolute_holes_hold_the_address_itself():
 
 
 def test_the_linked_program_runs_at_any_address():
-    for base, half, scale in ((0x401000, 21, 5), (0, -3, 100), (0x7F0000000000, 1000, 1)):
+    for base, half, scale in (
+        (0x401000, 21, 5),
+        (0, -3, 100),
+        (0x7F0000000000, 1000, 1),
+    ):
         sections = program(half, scale)
         image = link(sections, base)
         symbols = place(sections, base)[1]
@@ -86,7 +99,11 @@ def test_a_call_does_not_reach_farther_than_two_gigabytes():
     end = 0x401005
     assert link(call, 0x401000, {"f": end + 2**31 - 1})[1:] == b"\xff\xff\xff\x7f"
     assert link(call, 2**31, {"f": 5})[1:] == b"\0\0\0\x80"
-    for base, target in ((0x401000, end + 2**31), (2**31, 4), (0x401000, 0x7FFFF7C00000)):
+    for base, target in (
+        (0x401000, end + 2**31),
+        (2**31, 4),
+        (0x401000, 0x7FFFF7C00000),
+    ):
         with pytest.raises(OverflowError):
             link(call, base, {"f": target})
     for target in (2**32, -1):

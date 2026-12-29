@@ -5,7 +5,12 @@ import pytest
 from _load import load_solution
 
 mod = load_solution(__file__)
-BadRequest, Parser, Request, parse_head = mod.BadRequest, mod.Parser, mod.Request, mod.parse_head
+BadRequest, Parser, Request, parse_head = (
+    mod.BadRequest,
+    mod.Parser,
+    mod.Request,
+    mod.parse_head,
+)
 
 GET = b"GET /a?b=c HTTP/1.0\r\nHost: x\r\n\r\n"
 POST = b"POST /b HTTP/1.1\r\ncontent-LENGTH: 7\r\nX: \r\n\r\nab\r\n\r\nc"
@@ -43,8 +48,14 @@ def test_a_header_that_comes_twice_is_joined():
 
 def test_malformed_heads_are_refused():
     wrong = [b"", b"GET /", b"GET  / HTTP/1.1", b"GET / x HTTP/1.1", b" / HTTP/1.1"]
-    wrong += [b"G / HTTP/1.1\r\n" + line for line in (b"a", b": b", b"a : b", b" a: b", b"")]
-    wrong += [b"G / HTTP/1.1\r\na: b\nc: d", b"G /\n HTTP/1.1", b"G / HTTP/1.1\r\na: b\r"]
+    wrong += [
+        b"G / HTTP/1.1\r\n" + line for line in (b"a", b": b", b"a : b", b" a: b", b"")
+    ]
+    wrong += [
+        b"G / HTTP/1.1\r\na: b\nc: d",
+        b"G /\n HTTP/1.1",
+        b"G / HTTP/1.1\r\na: b\r",
+    ]
     for head in wrong:
         with pytest.raises(BadRequest) as caught:
             parse_head(head)
@@ -90,7 +101,16 @@ def test_a_request_is_ready_with_its_last_byte():
 
 def test_the_length_must_be_one_plain_number():
     head = b"POST / HTTP/1.1\r\nContent-Length: "
-    for length in (b"+5", b"-1", b"1_0", b"0x5", b"5 5", b"", b"5\r\nContent-Length: 5", b"\xb2"):
+    for length in (
+        b"+5",
+        b"-1",
+        b"1_0",
+        b"0x5",
+        b"5 5",
+        b"",
+        b"5\r\nContent-Length: 5",
+        b"\xb2",
+    ):
         assert status(head + length + b"\r\n\r\nhello") == 400, length
     assert status(head + b"005\r\n\r\nhello") is None
     encoding = b"\r\nTransfer-Encoding: chunked\r\n\r\n"

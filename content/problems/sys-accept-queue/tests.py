@@ -11,7 +11,9 @@ def by_ticks(arrivals, service, workers, backlog, retries):
     n = len(arrivals)
     attempt, tries = list(arrivals), [0] * n
     busy, queue, result = [], [], [None] * n
-    for now in range(min(arrivals), max(arrivals) + 1000 * 2**retries + sum(service) + 1):
+    for now in range(
+        min(arrivals), max(arrivals) + 1000 * 2**retries + sum(service) + 1
+    ):
         busy = [end for end in busy if end > now]
         while queue and len(busy) < workers:
             client = queue.pop(0)
@@ -55,7 +57,11 @@ def test_the_waiting_time_doubles_each_time():
 
 def test_after_the_last_attempt_the_client_gives_up():
     assert serve([0, 0], [7000, 5], workers=1, backlog=0, retries=3) == [7000, 7005]
-    assert serve([0, 0, 9000], [7001, 5, 1], workers=1, backlog=0, retries=3) == [7001, None, 1]
+    assert serve([0, 0, 9000], [7001, 5, 1], workers=1, backlog=0, retries=3) == [
+        7001,
+        None,
+        1,
+    ]
     assert serve([0, 0], [5, 5], workers=1, backlog=0, retries=0) == [5, None]
 
 
@@ -77,7 +83,13 @@ def test_random_bursts_agree_with_going_through_every_millisecond():
         n = rng.randint(5, 14)
         arrivals = [rng.randrange(60) for _ in range(n)]
         service = [rng.choice([1, 7, 30, 700]) for _ in range(n)]
-        args = (arrivals, service, rng.randint(1, 3), rng.randint(0, 3), rng.randint(0, 2))
+        args = (
+            arrivals,
+            service,
+            rng.randint(1, 3),
+            rng.randint(0, 3),
+            rng.randint(0, 2),
+        )
         assert serve(*args) == by_ticks(*args)
 
 

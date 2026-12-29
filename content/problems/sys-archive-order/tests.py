@@ -63,7 +63,9 @@ def test_naming_an_archive_twice_does_not_take_a_member_twice():
 
 
 def test_the_shortest_line_can_be_empty_or_impossible():
-    files = {"main.o": [obj("main.o", "main main2", "main2")]} | {"lib.a": [obj("a.o", "a")]}
+    files = {"main.o": [obj("main.o", "main main2", "main2")]} | {
+        "lib.a": [obj("a.o", "a")]
+    }
     assert shortest(files, ["main.o"], ["lib.a"]) == []
     files["main.o"] = [obj("main.o", "main", "a b")]
     assert shortest(files, ["main.o"], ["lib.a"]) is None

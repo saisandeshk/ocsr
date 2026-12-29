@@ -28,7 +28,9 @@ def check(rope, text=None):
     if rope is not None:
         visit(rope)
     if text is not None:
-        assert read(rope, 0, len(text)) == text and (rope.length if rope else 0) == len(text)
+        assert read(rope, 0, len(text)) == text and (rope.length if rope else 0) == len(
+            text
+        )
 
 
 def full(text):
@@ -41,7 +43,11 @@ def full(text):
 
 def test_read_returns_any_part_of_a_text():
     text = "abcdefghijk"
-    ropes = [full(text), node(leaf("abcd"), node(leaf("e"), leaf("fghijk"))), leaf(text)]
+    ropes = [
+        full(text),
+        node(leaf("abcd"), node(leaf("e"), leaf("fghijk"))),
+        leaf(text),
+    ]
     for rope in ropes:
         for i in range(12):
             for j in range(i, 12):

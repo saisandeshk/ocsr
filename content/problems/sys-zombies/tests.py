@@ -27,7 +27,14 @@ def test_an_ended_child_stays_until_its_parent_waits():
 def test_the_status_keeps_eight_bits_or_the_signal():
     kernel = Kernel(50)
     parent = kernel.fork(1)
-    for code, status in ((0, 0), (1, 256), (255, 65280), (256, 0), (-1, 65280), (513, 256)):
+    for code, status in (
+        (0, 0),
+        (1, 256),
+        (255, 65280),
+        (256, 0),
+        (-1, 65280),
+        (513, 256),
+    ):
         kernel.exit(kernel.fork(parent), code)
         assert kernel.wait(parent)[1] == status
     kernel.kill(kernel.fork(parent), 11)

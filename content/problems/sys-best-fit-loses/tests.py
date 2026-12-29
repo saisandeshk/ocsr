@@ -98,7 +98,9 @@ def test_the_program_is_the_first_of_all_shortest_ones():
             return (0, sizes.index(step)) if step > 0 else (1, -step)
 
         steps = [*sizes, *range(-1, -length, -1)]
-        for program in sorted(product(steps, repeat=length), key=lambda p: [*map(order, p)]):
+        for program in sorted(
+            product(steps, repeat=length), key=lambda p: [*map(order, p)]
+        ):
             made, live = 0, set()
             for step in program:
                 if step > 0:

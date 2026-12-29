@@ -16,7 +16,9 @@ def say(text):
 def mixed(a, b):
     if not a or not b:
         return {a + b}
-    return {a[0] + rest for rest in mixed(a[1:], b)} | {b[0] + r for r in mixed(a, b[1:])}
+    return {a[0] + rest for rest in mixed(a[1:], b)} | {
+        b[0] + r for r in mixed(a, b[1:])
+    }
 
 
 def by_mixing(program):

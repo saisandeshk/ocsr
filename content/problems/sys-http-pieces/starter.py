@@ -25,9 +25,11 @@ def parse_head(head: bytes) -> tuple[str, str, dict[str, str]]:
 class Parser:
     """Turns pieces of a stream into requests."""
 
-    def __init__(self, max_head: int = 8192, max_body: int = 1_000_000) -> None: ...
+    def __init__(self, max_head: int = 8192, max_body: int = 1_000_000) -> None:
+        ...
 
-    def feed(self, data: bytes) -> None: ...
+    def feed(self, data: bytes) -> None:
+        ...
 
     def next(self) -> Request | None:
         """returns: the next complete request, or None if more bytes are needed"""

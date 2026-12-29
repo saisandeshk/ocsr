@@ -12,12 +12,20 @@ def test_each_name_has_one_definition():
         ("add.o", [("add", "T", 12), ("total", "B", 8)]),
     ]
     owner, errors = resolve(files)
-    assert owner == {"main": ("main.o", 30), "add": ("add.o", 12), "total": ("add.o", 8)}
+    assert owner == {
+        "main": ("main.o", 30),
+        "add": ("add.o", 12),
+        "total": ("add.o", 8),
+    }
     assert errors == []
 
 
 def test_two_strong_definitions_are_an_error():
-    files = [("a.o", [("x", "D", 4)]), ("b.o", [("x", "B", 4)]), ("c.o", [("x", "T", 9)])]
+    files = [
+        ("a.o", [("x", "D", 4)]),
+        ("b.o", [("x", "B", 4)]),
+        ("c.o", [("x", "T", 9)]),
+    ]
     owner, errors = resolve(files)
     assert owner == {"x": ("a.o", 4)}
     assert errors == [
@@ -49,7 +57,11 @@ def test_strong_beats_common_beats_weak_in_every_order():
 
 
 def test_the_first_error_names_the_strong_one_and_not_the_first_file():
-    files = [("w.o", [("x", "W", 3)]), ("a.o", [("x", "T", 4)]), ("b.o", [("x", "T", 5)])]
+    files = [
+        ("w.o", [("x", "W", 3)]),
+        ("a.o", [("x", "T", 4)]),
+        ("b.o", [("x", "T", 5)]),
+    ]
     assert resolve(files)[1] == ["b.o: multiple definition of x, first in a.o"]
 
 

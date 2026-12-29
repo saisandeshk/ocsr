@@ -153,10 +153,17 @@ def test_random_programs_keep_their_result():
         for _ in range(20):
             i = len(program)
             if rng.random() < 0.25:
-                line = (None, "if<", tuple(rng.choices(variables, k=2)), (i + 1, min(i + 3, 27)))
+                line = (
+                    None,
+                    "if<",
+                    tuple(rng.choices(variables, k=2)),
+                    (i + 1, min(i + 3, 27)),
+                )
             else:
                 op = rng.choice(["+", "-", "*", "copy"])
-                args = [rng.choice([*variables, 3]) for _ in range(1 if op == "copy" else 2)]
+                args = [
+                    rng.choice([*variables, 3]) for _ in range(1 if op == "copy" else 2)
+                ]
                 line = (rng.choice(variables), op, tuple(args), (i + 1,))
             program.append(line)
         program.append((None, "return", (rng.choice(variables),), ()))

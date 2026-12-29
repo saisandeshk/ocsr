@@ -47,7 +47,9 @@ def test_products_of_small_and_large_bytes():
 
 
 def test_every_byte_but_zero_has_an_inverse():
-    assert all(sum(multiply(a, b) == 1 for b in range(256)) == 1 for a in range(1, 256, 7))
+    assert all(
+        sum(multiply(a, b) == 1 for b in range(256)) == 1 for a in range(1, 256, 7)
+    )
 
 
 def test_equations_with_one_solution():

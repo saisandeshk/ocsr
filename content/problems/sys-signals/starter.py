@@ -13,7 +13,8 @@ class Process:
         """action: a function of the process, "ignore" or "default" """
         ...
 
-    def send(self, signal: int) -> None: ...
+    def send(self, signal: int) -> None:
+        ...
 
     def mask(self, signals: set[int]) -> set[int]:
         """

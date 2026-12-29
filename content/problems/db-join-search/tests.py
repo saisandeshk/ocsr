@@ -27,7 +27,9 @@ def check(tables, joins, plan, left_deep=False):
             return
         left, right = plan
         assert not left_deep or isinstance(right, str)
-        assert any(frozenset((x, y)) in pairs for x in leaves(left) for y in leaves(right))
+        assert any(
+            frozenset((x, y)) in pairs for x in leaves(left) for y in leaves(right)
+        )
         look(left)
         look(right)
 
@@ -62,17 +64,25 @@ def random_query(rng, n, extra):
 
 
 def test_rows_of_a_group_use_the_conditions_inside_it():
-    assert rows(TABLES, JOINS, {"a"}) == 100 and type(rows(TABLES, JOINS, {"a"})) is float
+    assert (
+        rows(TABLES, JOINS, {"a"}) == 100 and type(rows(TABLES, JOINS, {"a"})) is float
+    )
     assert rows(TABLES, JOINS, {"b", "a"}) == pytest.approx(200)
     assert rows(TABLES, JOINS, {"a", "c"}) == pytest.approx(5000)
-    assert rows(TABLES, JOINS, set("abcd")) == pytest.approx(100 * 2000 * 50 * 1000 * 1e-6)
+    assert rows(TABLES, JOINS, set("abcd")) == pytest.approx(
+        100 * 2000 * 50 * 1000 * 1e-6
+    )
 
 
 def test_the_price_adds_up_all_results():
     assert price(TABLES, JOINS, "b") == 0
     assert price(TABLES, JOINS, ("a", "b")) == pytest.approx(200)
-    assert price(TABLES, JOINS, ((("a", "b"), "c"), "d")) == pytest.approx(200 + 100 + 10000)
-    assert price(TABLES, JOINS, (("b", "a"), ("d", "c"))) == pytest.approx(200 + 5000 + 10000)
+    assert price(TABLES, JOINS, ((("a", "b"), "c"), "d")) == pytest.approx(
+        200 + 100 + 10000
+    )
+    assert price(TABLES, JOINS, (("b", "a"), ("d", "c"))) == pytest.approx(
+        200 + 5000 + 10000
+    )
     assert price(TABLES, JOINS, (("a", "c"), "b")) == pytest.approx(5000 + 100)
 
 
@@ -80,7 +90,9 @@ def test_the_best_plan_for_a_chain_of_four():
     before = dict(TABLES), dict(JOINS)
     cost, plan = best_plan(TABLES, JOINS)
     check(TABLES, JOINS, plan)
-    assert cost == pytest.approx(10300) and price(TABLES, JOINS, plan) == pytest.approx(cost)
+    assert cost == pytest.approx(10300) and price(TABLES, JOINS, plan) == pytest.approx(
+        cost
+    )
     assert (TABLES, JOINS) == before
 
 
@@ -98,7 +110,9 @@ def test_no_plan_is_better_than_the_best_one():
             cost, plan = best_plan(tables, joins)
             check(tables, joins, plan)
             assert price(tables, joins, plan) == pytest.approx(cost)
-            least = min(price(tables, joins, p) for p in all_plans(tuple(tables), joins))
+            least = min(
+                price(tables, joins, p) for p in all_plans(tuple(tables), joins)
+            )
             assert cost == pytest.approx(least)
 
 
@@ -106,7 +120,9 @@ def test_left_deep_plans_can_be_worse():
     tables = {"a": 100, "b": 10**7, "c": 10**6, "d": 100}
     joins = {("a", "b"): 1e-6, ("b", "c"): 1e-5, ("c", "d"): 1e-5}
     assert best_plan(tables, joins)[0] == pytest.approx(1000 + 1000 + 10)
-    assert best_plan(tables, joins, left_deep=True)[0] == pytest.approx(1000 + 10**4 + 10)
+    assert best_plan(tables, joins, left_deep=True)[0] == pytest.approx(
+        1000 + 10**4 + 10
+    )
     rng = random.Random(2)
     for _ in range(12):
         tables, joins = random_query(rng, 5, 1)
@@ -126,7 +142,10 @@ def test_left_deep_plans_can_be_worse():
 
 
 def test_a_cross_product_is_never_chosen():
-    tables, joins = {"a": 2, "big": 10**9, "c": 3}, {("a", "big"): 0.5, ("big", "c"): 0.5}
+    tables, joins = (
+        {"a": 2, "big": 10**9, "c": 3},
+        {("a", "big"): 0.5, ("big", "c"): 0.5},
+    )
     cost, plan = best_plan(tables, joins)
     check(tables, joins, plan)
     assert price(tables, joins, (("a", "c"), "big")) < cost

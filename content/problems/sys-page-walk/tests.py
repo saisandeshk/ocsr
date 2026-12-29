@@ -28,7 +28,9 @@ def tables(pages):
 
 
 def small(n, start=0):
-    return tables([(start + i * KB4, 0x5000000 + 7 * i * KB4, KB4, [3] * 4) for i in range(n)])
+    return tables(
+        [(start + i * KB4, 0x5000000 + 7 * i * KB4, KB4, [3] * 4) for i in range(n)]
+    )
 
 
 def test_split_gives_four_indices_and_the_offset():
@@ -67,7 +69,9 @@ def test_writing_needs_the_bit_on_every_level():
 
 
 def test_large_pages_end_the_walk_early():
-    memory = tables([(5 * MB2, 9 * MB2, MB2, [3, 3, 1]), (3 * GB1, 2 * GB1, GB1, [3, 3])])
+    memory = tables(
+        [(5 * MB2, 9 * MB2, MB2, [3, 3, 1]), (3 * GB1, 2 * GB1, GB1, [3, 3])]
+    )
     assert walk(memory, ROOT, 5 * MB2 + 0x12345) == Page(5 * MB2, 9 * MB2, MB2, False)
     tlb = Tlb(memory, ROOT)
     assert tlb.translate(5 * MB2 + 0x12345) == 9 * MB2 + 0x12345
@@ -77,7 +81,12 @@ def test_large_pages_end_the_walk_early():
 
 
 def test_bit_seven_and_high_bits_do_not_disturb_a_small_page():
-    memory = {0x9000: 0x1083, 0x1000: 0x2003, 0x2000: 0x3003, 0x3000: 1 << 63 | 0x777083}
+    memory = {
+        0x9000: 0x1083,
+        0x1000: 0x2003,
+        0x2000: 0x3003,
+        0x3000: 1 << 63 | 0x777083,
+    }
     assert walk(memory, ROOT, 0xFFF) == Page(0, 0x777000, KB4, True)
 
 

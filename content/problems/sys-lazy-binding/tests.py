@@ -9,7 +9,9 @@ Module, Binder, search_order = mod.Module, mod.Binder, mod.search_order
 def modules():
     return {
         "app": Module({"main", "log"}, {"draw", "log"}, ["libui.so", "libm.so"]),
-        "libui.so": Module({"draw", "log"}, {"log", "alloc", "sin"}, ["libc.so", "libx.so"]),
+        "libui.so": Module(
+            {"draw", "log"}, {"log", "alloc", "sin"}, ["libc.so", "libx.so"]
+        ),
         "libm.so": Module({"sin"}, {"alloc"}, ["libc.so"]),
         "libc.so": Module({"alloc", "free"}, set(), []),
         "libx.so": Module({"alloc", "open"}, {"free"}, ["libc.so", "libui.so"]),

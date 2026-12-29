@@ -51,7 +51,9 @@ def test_letters_that_begin_or_end_wrongly(wrong):
         to_codes(bytes.fromhex(wrong))
 
 
-@pytest.mark.parametrize("wrong", ["c0 80", "c0 af", "c1 bf", "e0 80 af", "f0 80 80 af"])
+@pytest.mark.parametrize(
+    "wrong", ["c0 80", "c0 af", "c1 bf", "e0 80 af", "f0 80 80 af"]
+)
 def test_a_longer_way_than_needed_is_refused(wrong):
     with pytest.raises(ValueError):
         to_codes(bytes.fromhex(wrong))
@@ -68,7 +70,21 @@ def test_numbers_that_no_letter_has_are_refused(wrong):
 def test_random_bytes_are_judged_as_python_judges_them():
     rng = random.Random(0)
     good = 0
-    pool = [0x41, 0x7F, 0x80, 0x9F, 0xA0, 0xBF, 0xC0, 0xC2, 0xDF, 0xE0, 0xED, 0xF0, 0xF4]
+    pool = [
+        0x41,
+        0x7F,
+        0x80,
+        0x9F,
+        0xA0,
+        0xBF,
+        0xC0,
+        0xC2,
+        0xDF,
+        0xE0,
+        0xED,
+        0xF0,
+        0xF4,
+    ]
     for _ in range(20000):
         data = bytes(rng.choices(pool, k=rng.randint(1, 5)))
         try:

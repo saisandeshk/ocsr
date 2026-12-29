@@ -39,7 +39,14 @@ def test_with_fairness_a_reader_waits_behind_the_writer():
 
 
 def test_a_leaving_writer_lets_in_whom_the_policy_says():
-    line = [(1, "read"), (2, "read"), (3, "write"), (4, "read"), (5, "write"), (6, "read")]
+    line = [
+        (1, "read"),
+        (2, "read"),
+        (3, "write"),
+        (4, "read"),
+        (5, "write"),
+        (6, "read"),
+    ]
     for policy, groups in (
         ("readers", [[1, 2, 4, 6], [3], [5]]),
         ("fair", [[1, 2], [3], [4], [5], [6]]),
@@ -64,7 +71,13 @@ def test_a_thread_can_come_again(policy):
 
 
 def test_waits_of_a_short_scene_by_hand():
-    requests = [(0, "read", 10), (2, "write", 5), (4, "read", 10), (3, "write", 1), (5, "read", 3)]
+    requests = [
+        (0, "read", 10),
+        (2, "write", 5),
+        (4, "read", 10),
+        (3, "write", 1),
+        (5, "read", 3),
+    ]
     assert waits(requests, "readers") == [0, 12, 0, 16, 0]
     assert waits(requests, "fair") == [0, 8, 12, 12, 11]
     assert waits([], "fair") == []
@@ -72,7 +85,11 @@ def test_waits_of_a_short_scene_by_hand():
 
 @BOTH
 def test_leaving_comes_before_arriving_at_the_same_time(policy):
-    assert waits([(0, "write", 5), (5, "write", 5), (10, "read", 1)], policy) == [0, 0, 0]
+    assert waits([(0, "write", 5), (5, "write", 5), (10, "read", 1)], policy) == [
+        0,
+        0,
+        0,
+    ]
     assert waits([(3, "write", 5), (3, "write", 5), (3, "read", 1)], policy)[0] == 0
 
 
@@ -94,7 +111,9 @@ def test_random_scenes_keep_the_rules_and_leave_no_gap(policy):
         times = waits(requests, policy)
         start = [r[0] + w for r, w in zip(requests, times)]
         end = [s + r[2] for s, r in zip(start, requests)]
-        inside = [[i for i in range(n) if start[i] <= t < end[i]] for t in range(max(end))]
+        inside = [
+            [i for i in range(n) if start[i] <= t < end[i]] for t in range(max(end))
+        ]
         for t, group in enumerate(inside):
             assert len(group) <= 1 or all(kinds[i] == "read" for i in group)
             waiting = [i for i in range(n) if requests[i][0] <= t < start[i]]

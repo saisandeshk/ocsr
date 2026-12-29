@@ -55,7 +55,9 @@ def test_back_through_the_norm_of_many_rows():
 def test_attention_gives_the_right_gradient_to_its_input():
     p, rng = small(), np.random.default_rng(2)
     G, A = rng.normal(size=(6, 4)), rng.normal(size=(6, 4))
-    close(attention_backward(G, A, p)[0], slope(lambda A: (attention(A, p) * G).sum(), A))
+    close(
+        attention_backward(G, A, p)[0], slope(lambda A: (attention(A, p) * G).sum(), A)
+    )
 
 
 def test_attention_gives_the_right_gradients_to_its_matrices():
@@ -64,7 +66,9 @@ def test_attention_gives_the_right_gradients_to_its_matrices():
     got = attention_backward(G, A, p)[1]
     assert set(got) == {"query", "key", "value", "out"}
     for name in got:
-        close(got[name], slope(lambda W: (attention(A, p | {name: W}) * G).sum(), p[name]))
+        close(
+            got[name], slope(lambda W: (attention(A, p | {name: W}) * G).sum(), p[name])
+        )
 
 
 def test_a_letter_does_not_blame_those_that_come_later():

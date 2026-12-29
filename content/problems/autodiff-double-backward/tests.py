@@ -92,11 +92,15 @@ def test_a_long_chain_needs_no_recursion():
 def test_powers_can_be_differentiated_until_nothing_is_left():
     assert derivatives(lambda x: x**3, 2.0, 5) == [12, 12, 6, 0, 0]
     assert derivatives(lambda x: x**2, 0.0, 3) == [0, 2, 0]
-    assert derivatives(lambda x: 1 / x, 2.0, 3) == pytest.approx([-1 / 4, 2 / 8, -6 / 16])
+    assert derivatives(lambda x: 1 / x, 2.0, 3) == pytest.approx(
+        [-1 / 4, 2 / 8, -6 / 16]
+    )
 
 
 def test_higher_derivatives_of_all_functions():
-    assert derivatives(lambda x: exp(sin(x)), 0.0, 6) == pytest.approx([1, 1, 0, -3, -8, -3])
+    assert derivatives(lambda x: exp(sin(x)), 0.0, 6) == pytest.approx(
+        [1, 1, 0, -3, -8, -3]
+    )
     assert derivatives(log, 0.5, 4) == pytest.approx([2, -4, 16, -96])
     s, c = math.sin(1.1), math.cos(1.1)
     assert derivatives(cos, 1.1, 4) == pytest.approx([-s, -c, s, c])
@@ -120,7 +124,9 @@ def test_hessian_times_a_vector_agrees_with_the_matrix():
 
 def chain(*x):
     """Neighbors want to be equal to each other's square."""
-    return sum((100 * (b - a**2) ** 2 + (1 - a) ** 2 for a, b in zip(x, x[1:])), Var(0.0))
+    return sum(
+        (100 * (b - a**2) ** 2 + (1 - a) ** 2 for a, b in zip(x, x[1:])), Var(0.0)
+    )
 
 
 def test_the_product_costs_a_fixed_multiple_of_the_function():

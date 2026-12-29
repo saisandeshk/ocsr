@@ -17,7 +17,10 @@ def stack(*frames, first=0x7F00):
 
 
 def test_the_function_of_an_address():
-    assert where(0x1100, SYMBOLS) == ("add", 0) and where(0x113F, SYMBOLS) == ("add", 63)
+    assert where(0x1100, SYMBOLS) == ("add", 0) and where(0x113F, SYMBOLS) == (
+        "add",
+        63,
+    )
     assert where(0x1140, SYMBOLS) == ("count", 0) and where(0x1300, SYMBOLS) == (
         "main",
         256,
