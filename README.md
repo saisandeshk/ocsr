@@ -12,6 +12,7 @@ A learning desk for one person. On the left is whatever you are learning from: a
 ## Learn from anything
 
 - **Everything opens in place.** Paste a link and it stands beside your code, with your own sign-ins. ocsr remembers where you were: the second in a video, the page of a book, the line of a lesson.
+- **Several things at once.** Paste a whole list of links, and each gets a tab in one workspace, with notes and code of its own. Two of them can be seen beside each other (`Alt+4`): a video beside a lesson, a blog beside an exercise.
 - **Any course becomes a route.** Open the page of a course with a schedule, a book on the web with its contents, or paste a playlist, and choose **Follow**. The desk shows the weeks and lectures it has found, with their videos, slides, readings and assignments. When the recordings are in a playlist, each goes to its lecture, and a playlist that you find later is added in the same way. Leave out what you do not want, and from then on you see how far you are and what comes next. A lecture that a page only has as a film, as at MIT OpenCourseWare, plays in the desk's own player. A route can also be put together by hand, from whatever you have open.
 - **So does a book.** Any PDF of your library can be followed, chapter by chapter. The desk knows from its contents where every section begins, sees which one you are reading, ticks off what you have read, and opens the next one where it begins.
 - **A lecture is more than a film.** Beside it stand what is said, line by line, its chapters, also where the lecturer has made none, and the links of its description: the notebook, the repository, the slides. A note remembers its second. `Ctrl+K` looks through what was said in every video you have watched.
@@ -132,6 +133,7 @@ Click the icon. The app opens the way to your machine, and closes it again when 
 | `Ctrl+Shift+G` | commit what changed, push it, settle a conflict |
 | `Ctrl+Shift+V` | a Markdown file as a page, or its text |
 | `Alt+1` `Alt+2` `Alt+3` | the page, both, the code |
+| `Alt+4` | two sources beside each other, or one |
 | `Ctrl+Shift+N` | notes |
 | `F1` | every command, with its keys |
 | `Alt+Shift+L` | have the page read aloud |

@@ -728,8 +728,7 @@
     border-left: 3px solid var(--path-mid);
   }
   .cover:has(> :global(canvas.here)) .blank {
-    opacity: 0;
-    transition: opacity var(--fast) var(--fast);
+    visibility: hidden;
   }
   .blank b {
     display: -webkit-box;

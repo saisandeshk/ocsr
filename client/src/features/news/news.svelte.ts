@@ -31,8 +31,17 @@ async function example() {
 export const editions: { day: string; line: string; note?: string; things: Thing[] }[] = [
   {
     day: "2026-12-29",
-    line: "read aloud, new problems",
+    line: "two side by side, read aloud",
     things: [
+      {
+        title: "Two beside each other",
+        keys: "Alt+4",
+        text: "A video beside your lesson, or a blog beside an exercise: two of the open tabs can be seen at once, with the notes and your code as ever. Where there is little room, one stands above the other. The right button on a tab puts it beside the one in front.",
+      },
+      {
+        title: "Many links at once",
+        text: "Paste a whole list of videos, articles and papers, and each gets a tab in one workspace. The words before the first link become its name.",
+      },
       {
         title: "A page can be read aloud",
         keys: "Alt+Shift+L",
