@@ -282,6 +282,8 @@ topics:
     lessons:
       data-structures-and-algorithms: [14, 20, 21]
       mathematics-from-scratch: [duality-two-views-of-one-problem, linear-programming]
+    problems:
+      - desk/advanced-algorithms
     tests:
       - algorithms/graph-modeling-algorithms: [flow-matching-recognition]
   advanced-data-structures:

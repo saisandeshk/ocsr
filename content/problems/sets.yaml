@@ -20,3 +20,7 @@ quantum-computing:
 approximation-algorithms:
   title: Good enough, with a proof
   problems: [approx-set-cover, approx-tour-bound, approx-max-cut]
+
+advanced-algorithms:
+  title: Matchings, streams and online decisions
+  problems: [algorithms-matching-cover, algorithms-count-distinct, algorithms-expert-weights]
