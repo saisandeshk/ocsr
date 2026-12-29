@@ -10,3 +10,6 @@ neural-3d:
 hdl-and-fpga:
   title: Gates, clocks and registers
   problems: [hdl-critical-path, hdl-clock-edge, hdl-fifo, hdl-async-fifo]
+distributed-transactions:
+  title: All or nothing, on several machines
+  problems: [dtx-saga, dtx-two-phase-commit, dtx-commit-wait, dtx-percolator]

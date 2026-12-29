@@ -1264,6 +1264,8 @@ topics:
     lessons:
       system-design: [13]
       databases: [distributed-transactions-part-1-two-phase-commit, distributed-transactions-part-2-failures-blocking-and-sagas, how-modern-distributed-sql-databases-work]
+    problems:
+      - desk/distributed-transactions
     tests:
       - distributed-systems/partitioning-transactions-workflows: [transaction-anomalies, serializability-two-phase-locking, occ-mvcc-snapshots, two-phase-commit-recovery, sagas-compensation, outbox-idempotent-effects, durable-workflow-reconciliation, skew-movement-abort-recovery-measurement]
   batch-and-stream-processing:
