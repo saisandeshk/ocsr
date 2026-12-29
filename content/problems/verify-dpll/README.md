@@ -7,7 +7,7 @@ difficulty: Advanced
 
 ## Statement
 
-Does this package fit with all others? Can this alarm ever stay silent? Does this line of a proof follow from the ones before? Many such questions can be written as a list of *clauses* over variables that are true or false. A SAT solver looks for values that make all of them true, or shows that there are none. Behind most tools that prove things about programs there is one.
+Does this package fit with all others? Can this alarm ever stay silent? Does this line of a proof follow from the ones before? Many such questions can be written as a list of *clauses* over variables that are true or false. A SAT solver looks for values that make all of them true, or shows that there are none. Many tools that prove things about programs have one inside.
 
 The variables are the numbers 1, 2, 3 and so on. A *literal* is `v`, which says "variable `v` is true", or `-v`, which says that it is false. A clause is a tuple of literals, and it is true if *at least one* of them is. "If 1 then 2" is the clause `(-1, 2)`.
 

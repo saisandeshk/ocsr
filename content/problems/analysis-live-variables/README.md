@@ -55,7 +55,7 @@ print(removable(program))
 [1, 2]
 ```
 
-Only instruction 2 has a target that is not live after it. Without it, nobody reads `a`, and instruction 1 goes too. Five names occur in the program, and never more than three of them are live at once, so three registers are enough.
+Only instruction 2 has a target that is not live after it. Without it, nobody reads `a`, and instruction 1 goes too. Five names occur in the program, and never more than three of them are live at once. Here, three registers are enough.
 
 ### Rules
 

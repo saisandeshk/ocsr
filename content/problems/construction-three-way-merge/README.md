@@ -77,7 +77,7 @@ Start from `after`. Two things have been made of it: the text of today, and, if 
 
 With two texts, there is one question for each difference: which side is right? With the base, the question answers itself in most cases: the side that has *done* something. Only where both have done something has a person to decide.
 
-So the result depends on the choice of the base, and everything that git does with changes is a merge with a suitable one:
+So the result depends on the choice of the base. With another one, the same merge does other work in git:
 
 | what one wants | base | one side | other side |
 | --- | --- | --- | --- |

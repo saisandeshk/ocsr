@@ -7,7 +7,7 @@ difficulty: Advanced
 
 ## Statement
 
-In `let xs = []`, a compiler knows that `xs` is a list, and not yet of what. It writes `list 'a`, with a *variable* `'a` for the unknown part. Further down stands `xs` where a list of whole numbers is needed. Then `list 'a` and `list int` have to be the same, so `'a` is `int`. To solve such equations is called *unification*. All type inference is built on it, and so is the language Prolog.
+In `let xs = []`, a compiler knows that `xs` is a list, and not yet of what. It writes `list 'a`, with a *variable* `'a` for the unknown part. Further down stands `xs` where a list of whole numbers is needed. Then `list 'a` and `list int` have to be the same, so `'a` is `int`. To solve such equations is called *unification*. Type inference in OCaml and Haskell is built on it, and so is the language Prolog.
 
 A type is
 
@@ -20,7 +20,7 @@ Write two functions.
 - `replace(type_, found)` returns the type in which each variable that is a key of the dictionary `found` is replaced by its value. What was put in is not looked at again.
 - `unify(equations)` gets a list of pairs of types. It returns a dictionary $\sigma$ from variables to types that makes both sides of each pair the same: $\sigma(a) = \sigma(b)$. If there is none, it raises a `TypeError`.
 
-Often there are many solutions. `list 'a` and `list 'b` become the same if both variables are `int`, but nobody has asked for `int`. The answer has to be the *most general* one: every other solution comes from it by replacing more variables. Here that is $\{\text{'a} \mapsto \text{'b}\}$, or the other way around.
+Often there are many solutions. `list 'a` and `list 'b` become the same if both variables are `int`, but nobody has asked for `int`. The answer has to be the *most general* one: every other solution comes from it by replacing more variables. Here that is `{"'a": "'b"}`, or the other way around.
 
 `is_variable(type_)` and `variables(type_)` are given.
 
@@ -86,11 +86,11 @@ You know `'a` is `list 'b`, and now you find that `'b` is `int`. What has to hap
 
 It is not clear at once that this comes to an end, since taking apart one equation makes several new ones. But look at two numbers. Each time a variable gets a value, it disappears from everything that is still to do, so the number of open variables falls. In between, each step takes away the outer name from two tuples and adds nothing. So there can be only finitely many steps until the next variable falls, and only finitely many variables.
 
-This argument needs the check that the variable does not occur in its own value. With $\text{'a} = \text{list 'a}$, replacing `'a` would bring in a new `'a` each time, and the process would never end. The check is called the *occurs check*.
+This argument needs the check that the variable does not occur in its own value. With `'a = list 'a`, replacing `'a` would bring in a new `'a` each time, and the process would never end. The check is called the *occurs check*.
 
 ### Why it is the most general one
 
-Every step keeps all solutions. Whatever solves $(s_1 \to t_1) = (s_2 \to t_2)$ solves $s_1 = s_2$ and $t_1 = t_2$, and the other way around. And whatever solves $\text{'a} = t$ has the same value for `'a` as for $t$, so replacing one by the other changes nothing for it. At no point is a choice made that some solution would contradict.
+Every step keeps all solutions. Whatever solves $(s_1 \to t_1) = (s_2 \to t_2)$ solves $s_1 = s_2$ and $t_1 = t_2$, and the other way around. And whatever makes `'a` and a type $t$ the same has the same value for `'a` as for $t$, so replacing one by the other changes nothing for it. At no point is a choice made that some solution would contradict.
 
 ## Explanation
 

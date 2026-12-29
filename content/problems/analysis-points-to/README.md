@@ -20,7 +20,12 @@ A program is a list of statements, each a tuple of its kind and two names:
 
 The analysis looks at the statements as a set, whatever their order: each may run at any time and any number of times. With $S(v)$ for the set of all variables that `v` may point to, the four lines are
 
-$$q \in S(p) \qquad S(q) \subseteq S(p) \qquad S(x) \subseteq S(p) \text{ for all } x \in S(q) \qquad S(q) \subseteq S(x) \text{ for all } x \in S(p)$$
+$$\begin{aligned}
+\text{address:} \quad & q \in S(p) \\
+\text{copy:} \quad & S(q) \subseteq S(p) \\
+\text{load:} \quad & S(x) \subseteq S(p) \text{ for all } x \in S(q) \\
+\text{store:} \quad & S(q) \subseteq S(x) \text{ for all } x \in S(p)
+\end{aligned}$$
 
 Write two functions.
 

@@ -7,7 +7,7 @@ difficulty: Advanced
 
 ## Statement
 
-A test asks: "I begin like this, where do I end up?" A proof asks the other way around: "I want to end up here, where may I begin?" The answer can be computed, line by line from the last one to the first, by rewriting the goal. The formula that comes out is true for exactly those states from which the program reaches the goal. It is called the *weakest precondition*.
+A test asks: "I begin like this, where do I end up?" A proof asks the other way around: "I want to end up here, where may I begin?" The answer can be computed, line by line from the last one to the first, by rewriting the goal. Without loops, the formula that comes out is true for exactly those states from which the program reaches the goal. It is called the *weakest precondition*.
 
 Expressions and formulas are nested tuples: a whole number, a name, or `(kind, left, right)` with one of the kinds `"+"`, `"-"`, `"*"`, `"=="`, `"<="`, `"and"`, `"implies"`, and also `("not", formula)`. A program is a list of statements. For a goal $Q$ behind the statement, this has to hold before it:
 
