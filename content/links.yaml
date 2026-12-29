@@ -276,10 +276,14 @@ topics:
   theory-of-computation:
     lessons:
       data-structures-and-algorithms: [18, 21]
+    problems:
+      - desk/theory-of-computation
   advanced-algorithms:
     lessons:
       data-structures-and-algorithms: [14, 20, 21]
       mathematics-from-scratch: [duality-two-views-of-one-problem, linear-programming]
+    problems:
+      - desk/advanced-algorithms
     tests:
       - algorithms/graph-modeling-algorithms: [flow-matching-recognition]
   advanced-data-structures:
@@ -306,10 +310,16 @@ topics:
   approximation-algorithms:
     lessons:
       data-structures-and-algorithms: [21]
+    problems:
+      - desk/approximation-algorithms
   computational-complexity:
     lessons:
       data-structures-and-algorithms: [21]
-  advanced-complexity: {}
+    problems:
+      - desk/computational-complexity
+  advanced-complexity:
+    problems:
+      - desk/advanced-complexity
   learning-theory:
     lessons:
       mathematics-for-llms: [9]
@@ -331,7 +341,9 @@ topics:
       - research-papers/classical-ml-learning-theory/lottery-ticket
     tests:
       - deep-learning/training-dynamics: [init-signal-scale, unit-health-residual-paths]
-  quantum-computing: {}
+  quantum-computing:
+    problems:
+      - desk/quantum-computing
 
   # ── The machine and the operating system ───────────────────────────────────
   computer-systems:
