@@ -90,7 +90,8 @@ def test_the_times_of_a_short_day():
 
 
 def test_random_days_against_a_plain_list():
-    """The line as one list of everybody, where one gets in if nobody in front is in the way."""
+    """The line as one list of everybody, where one gets in if nobody in front
+    is in the way."""
     rng = random.Random(2)
     for _ in range(80):
         lock, people, inside, number = Lock(), [], set(), 0

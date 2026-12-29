@@ -128,7 +128,8 @@ def test_an_old_note_never_replaces_a_newer_value():
 
 
 def test_every_pattern_of_failures():
-    """After a write that succeeded, a read that succeeds finds it, exactly if w + r > n."""
+    """After a write that succeeded, a read that succeeds finds it,
+    exactly if w + r > n."""
     for n in (1, 2, 3, 4):
         for w, r in product(range(1, n + 1), repeat=2):
             missed = False

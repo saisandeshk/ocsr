@@ -24,7 +24,8 @@ def test_two_answers_against_all_pairs():
 
 def test_what_is_rare_for_one_is_normal_for_many():
     times = np.array([1.0] * 99 + [100.0])
-    # 0.99 to the power of 68 is a little more than one half, and to the power of 69 a little less.
+    # 0.99 to the power of 68 is a little more than one half,
+    # and to the power of 69 a little less.
     assert page_quantile(times, 68, 0.5) == 1 and page_quantile(times, 69, 0.5) == 100
 
 

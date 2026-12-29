@@ -42,7 +42,8 @@ def nothing_superfluous(cover):
 
 
 def is_third_normal(table, rules):
-    """The definition, for every set of columns in the table and all that it determines."""
+    """The definition, for every set of columns in the table and all
+    that it determines."""
     subsets = [
         set(s) for n in range(len(table) + 1) for s in combinations(sorted(table), n)
     ]

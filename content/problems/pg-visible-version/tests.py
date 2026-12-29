@@ -24,7 +24,8 @@ def test_a_creator_has_to_be_ended_and_committed():
     seen = [
         tx for tx in range(1, 13) if is_visible(Version("x", tx), snapshot, committed)
     ]
-    # 5 committed after the snapshot, 10 and 11 began after it, 4 and 8 were rolled back.
+    # 5 committed after the snapshot, 10 and 11 began after it,
+    # 4 and 8 were rolled back.
     assert seen == [3, 6]
 
 

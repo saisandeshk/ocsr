@@ -33,7 +33,8 @@ def test_each_round_sends_twice_as_much():
 
 
 def test_a_full_line_never_waits():
-    # 5,000 bytes are on the way. The rounds are 1,000, 2,000 and 4,000, and 8,000 fill the line.
+    # 5,000 bytes are on the way.
+    # The rounds are 1,000, 2,000 and 4,000, and 8,000 fill the line.
     want = 0.5 * 4 + (100_000 - 7000) / 10_000
     assert load_time(100_000, 0.5, 10_000, first=1000) == pytest.approx(want)
     # Here the first round fills it already.

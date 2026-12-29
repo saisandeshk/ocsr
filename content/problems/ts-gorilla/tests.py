@@ -36,7 +36,8 @@ def test_a_new_window_says_where_it_lies():
 def test_a_window_is_used_again_and_stays_as_it_is():
     code = pack([1.0, 1.75, 1.5, 1.5, 1.0])[64:]
     first = "11" + "01100" + "000001" + "11"
-    # The next differences are 01 and 10 in the same window. Then a new one is not needed.
+    # The next differences are 01 and 10 in the same window.
+    # Then a new one is not needed.
     assert code == first + "10" + "01" + "0" + "10" + "10"
 
 
