@@ -67,6 +67,7 @@ The path says who needs the clock: not the bills alone, but at first the store t
 - A parameter with a default value gets an object if its type is bound. Otherwise it keeps the default. Each parameter has a type or a default value. There are no `*args` and `**kwargs`.
 - The parameters are looked at in their order, and `check` looks at the types in the order in which they were bound. So the first problem that is found is always the same one.
 - For a circle, the path contains the repeated type at both ends of the circle, such as `[A, B, C, B]`.
+- When `get` raises `Unsolvable`, nothing was made: it looks before it builds.
 - `bind` is only called before the first `get`. If a type is bound twice, the second maker counts.
 
 ### Hints

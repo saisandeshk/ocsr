@@ -149,6 +149,9 @@ def run(name: str, solution: str, tests: str) -> tuple[int, int, str]:
             return 0, 1, "it did not end within 180 seconds"
     n = {k: int(v) for v, k in re.findall(r"(\d+) (passed|failed|error)", r.stdout.splitlines()[-1] if r.stdout else "")}
     said = next((l for l in r.stdout.splitlines() if l.startswith(("E  ", "FAILED", "ERROR"))), "")
+    # 0: all passed, 1: some failed. Anything else is a run that broke off, and its last line speaks of those only that had their turn.
+    if r.returncode not in (0, 1) or not n:
+        return n.get("passed", 0), n.get("failed", 0) + n.get("error", 0) + 1, said.strip() or f"the run broke off with the exit code {r.returncode}"
     return n.get("passed", 0), n.get("failed", 0) + n.get("error", 0), said.strip()
 
 
