@@ -49,7 +49,7 @@ test("the sentences say what was wrong, to one grown-up person", () => {
     const short = briefly(says);
     assert.ok(short.length >= 12 && short.length <= 130, `${of}: ${short}`);
   }
-  assert.equal(new Set(made.map((m) => `${m.ref} ${m.at} ${m.new}`)).size, made.length);
+  assert.equal(new Set(made.map((m) => `${m.ref} ${m.at} ${m.old}\0${m.new}`)).size, made.length);
 });
 test("mistakes are made where people make them, and never one that is seen at once", () => {
   const text = `import numpy as np
@@ -346,7 +346,10 @@ test("in the window: from the front page through the help to the next", { timeou
   page.setDefaultTimeout(10_000 * patience);
   const button = (name: string | RegExp) => page.getByRole("button", { name, exact: typeof name === "string" });
   try {
-    await page.locator(".entry", { hasText: "Find the mistake: Split a record" }).click();
+    await page
+      .getByRole("button", { name: /Find the mistake.*Split a record/ })
+      .first()
+      .click();
     await page.getByText("It is a solution of an exercise that you have not solved yet").waitFor();
     // Three clicks are one.
     await button("Start").click({ clickCount: 3 });

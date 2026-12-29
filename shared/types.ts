@@ -65,6 +65,8 @@ export type Workspace = {
   labs?: string;
   sources: Source[];
   active: string | null;
+  /** Two of the sources that stand beside each other, the first one on the left. The active one is one of them. */
+  pair?: [string, string] | null;
   /** Where things that shared a tab were left, by `ref`: turning back to a lesson finds its place. */
   left?: Record<string, Record<string, any>>;
   view: View;

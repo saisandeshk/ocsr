@@ -13,3 +13,11 @@ export function address(text: string) {
   const name = /^[\p{L}\d_-]+(\.[\p{L}\d_-]+)+$/u.test(host) && /^(\p{L}{2,}|xn--.+)$/u.test(end) && !files.test(end);
   return number || host === "localhost" ? URL.parse("http://" + t) : name ? URL.parse("https://" + t) : null;
 }
+
+/** All addresses in what was pasted: a list from a chat, a note in Markdown, lines with a word before each. Only what is written out as
+ *  an address counts beside other words. */
+export function addresses(text: string): string[] {
+  const parts = text.split(/[\s<>"|]+|\]\(|\)[\s,.;]|\)$/).map((x) => x.replace(/^[([{*-]+|[)\]},.;*]+$/g, ""));
+  const all = parts.filter((x) => /^https?:\/\/[^/]+\.?/i.test(x) && address(x));
+  return [...new Set(all.map((x) => address(x)!.href))];
+}

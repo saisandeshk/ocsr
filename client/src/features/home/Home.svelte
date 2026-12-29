@@ -121,7 +121,8 @@
   /** The route for whoever does not know yet where to go. */
   const begin = $derived(roadmap.atlas?.routes.find((r) => r.asked));
   const week = () => import("../days/Week.svelte");
-  const planned = (ref?: string) => !!ref && plan.steps.some((s) => s.ref === ref);
+  /** One of the steps of today, which stand above. At the very first time nothing is planned to be seen. */
+  const planned = (ref?: string) => !fresh && !!ref && plan.steps.some((s) => s.ref === ref);
   /** What waits for you today: lines that belong together. */
   const waiting = $derived(
     slots.filter(

@@ -7,6 +7,7 @@
   let {
     items,
     active,
+    also,
     tab,
     end,
     start,
@@ -25,6 +26,7 @@
   }: {
     items: T[];
     active: string | null;
+    /** One that can be seen beside the active one. */ also?: string;
     tab: Snippet<[T]>;
     start?: Snippet;
     end?: Snippet;
@@ -109,7 +111,15 @@
   >
     {#each items as t, i (t.id)}
       <div
-        class={["tab", { over: over === i, after: over === items.length && i === items.length - 1, soft: soft(t) }]}
+        class={[
+          "tab",
+          {
+            over: over === i,
+            after: over === items.length && i === items.length - 1,
+            soft: soft(t),
+            also: t.id === also,
+          },
+        ]}
         role="tab"
         tabindex={t.id === active ? 0 : -1}
         aria-selected={t.id === active}
@@ -220,6 +230,19 @@
   }
   .dim .tab[aria-selected="true"]::after {
     background: var(--line-3);
+  }
+  .also {
+    color: var(--ink-2);
+  }
+  .also::after {
+    content: "";
+    position: absolute;
+    left: 9px;
+    right: 9px;
+    bottom: -1px;
+    height: 2px;
+    border-radius: 2px 2px 0 0;
+    background: var(--path-mid);
   }
   .tab:focus-visible {
     outline-offset: -3px;

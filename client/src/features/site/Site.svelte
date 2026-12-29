@@ -74,7 +74,8 @@
   import { terminals } from "../terminal/terminals.svelte";
   import { arrive, start, walkable } from "./trail";
 
-  let { source, active }: { source: Source; active: boolean } = $props();
+  /** `visible`: it stands beside the one in front. */
+  let { source, active, visible = active }: { source: Source; active: boolean; visible?: boolean } = $props();
   // svelte-ignore state_referenced_locally
   const id = source.id;
   // svelte-ignore state_referenced_locally
@@ -131,6 +132,7 @@
     else if (m.say === "title") call(m.title, m.head);
     else if (m.say === "icon") patch({ icon: m.data || undefined });
     else if (m.say === "scroll") {
+      if (visible && !active && !document.hasFocus()) desk.show(id); // it is this one of the two that is read
       if (active && !document.hasFocus()) desk.at("read"); // the keys are in its frame, where the desk cannot see them
       trail.steps[trail.i].at = m.at;
       mark(m.at);
@@ -471,10 +473,10 @@
     });
   });
   $effect(() => {
-    site.show(id, active && live && desk.ws?.view !== "code");
+    site.show(id, visible && live && desk.ws?.view !== "code");
   });
   $effect(() => {
-    if (helper.ready) site.ask(id, { ask: "mute", on: !active });
+    if (helper.ready) site.ask(id, { ask: "mute", on: !visible });
   });
   $effect(() => {
     if (active && live && desk.takes(id)) site.focus(id);

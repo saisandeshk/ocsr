@@ -5,7 +5,8 @@
   import { langName, langOf, langSign } from "../../../../shared/syntax";
   import { api } from "../../core/api";
   import { roadmap, standingOf } from "../../core/atlas.svelte";
-  import { identify, make, openLink } from "../../core/desk.svelte";
+  import { identify, listed, make, openLink } from "../../core/desk.svelte";
+  import { addresses } from "../../core/link";
   import { finders } from "../../core/registry";
   import { go } from "../../core/router.svelte";
   import { fail } from "../../core/toast.svelte";
@@ -88,6 +89,17 @@
   }
   const rows = $derived.by((): Row[] => {
     if (!text) return [];
+    const many = addresses(text).length;
+    if (many > 1)
+      return [
+        {
+          id: "links",
+          title: `Open all ${many} links`,
+          note: "In a new workspace, a tab for each",
+          icon: ArrowUpRight,
+          run: () => openLink(text),
+        },
+      ];
     if (link?.q === text) {
       const { url = "", title } = link.s;
       const list = listOf(url);
@@ -218,6 +230,11 @@
       onfocus={() => (open = true)}
       onblur={() => (open = false)}
       onkeydown={key}
+      onpaste={listed((t) => {
+        q = t;
+        at = 0;
+        open = true;
+      })}
       placeholder="Paste a link, or name something new"
       aria-label="Paste a link, or name something new"
       spellcheck="false"

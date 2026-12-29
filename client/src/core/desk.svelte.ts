@@ -2,7 +2,7 @@
 import type { Source, View, Workspace } from "../../../shared/types";
 import { api, ApiError, bring } from "./api";
 import { emit, on } from "./events.svelte";
-import { address } from "./link";
+import { address, addresses } from "./link";
 import { sourceViews } from "./registry";
 import { ahead, go, moves } from "./router.svelte";
 import { fail, toast } from "./toast.svelte";
@@ -14,6 +14,30 @@ class Desk {
   loading = $state("");
   sources = $derived(this.ws?.sources ?? []);
   source = $derived(this.sources.find((s) => s.id === this.ws?.active) ?? null);
+  /** The two that stand beside each other, if two do. */
+  pair = $derived.by((): [Source, Source] | null => {
+    const p = this.ws?.pair?.map((id) => this.sources.find((s) => s.id === id));
+    return p?.[0] && p[1] && p.some((s) => s === this.source) ? [p[0], p[1]] : null;
+  });
+  /** The next one that is opened comes to stand beside the one in front. */
+  private joins = false;
+  /** Two beside each other: the one in front, and this one, or the tab next to it. With only one here, a link for the second is asked for. */
+  beside(id?: string) {
+    const now = this.source;
+    if (!now) return;
+    const i = this.sources.indexOf(now);
+    const other = id ?? (this.sources[i + 1] ?? this.sources[i - 1])?.id;
+    if (!other) {
+      this.joins = true;
+      return false;
+    }
+    if (other === now.id) return;
+    const order = this.sources.filter((s) => s === now || s.id === other).map((s) => s.id) as [string, string];
+    this.set({ pair: order, view: this.ws!.view === "code" ? "both" : this.ws!.view });
+    return true;
+  }
+  /** Whether one can be seen: it is in front, or stands beside that one. */
+  seen = (id: string) => id === this.ws?.active || !!this.pair?.some((s) => s.id === id);
   /** What is written about the thing in front, such as a video's description: the editor guesses the language by it. */
   said = $state("");
   private queue: Partial<Workspace> = {};
@@ -80,7 +104,23 @@ class Desk {
   /** Change fields of the workspace. They are written a moment later, together. */
   set(change: Partial<Workspace>) {
     if (!this.ws) return;
-    if ("active" in change && change.active !== this.ws.active) this.came = "";
+    if ("active" in change && change.active !== this.ws.active) {
+      this.came = "";
+      // Of two that stand beside each other, the one in front gives its place to whatever comes to the front.
+      const { pair, active } = this.ws;
+      if (pair && change.active && !pair.includes(change.active) && !("pair" in change))
+        change = {
+          ...change,
+          pair:
+            active && pair.includes(active)
+              ? (pair.map((x) => (x === active ? change.active! : x)) as [string, string])
+              : null,
+        };
+    }
+    if (this.joins && change.active && change.sources && this.ws.active) {
+      this.joins = false;
+      change = { ...change, pair: [this.ws.active, change.active] };
+    }
     Object.assign(this.ws, change);
     Object.assign(this.queue, change);
     clearTimeout(this.timer);
@@ -269,8 +309,57 @@ export async function make(o: { name: string; sources?: Omit<Source, "id">[] }) 
   }
   return { id: (await now).id, again: !!had };
 }
+/** Several at once: each gets a tab, in the order in which they were pasted, and the first one comes to the front. */
+async function openAll(list: string[], text: string) {
+  const all = (await Promise.all(list.map((x) => identify(x).catch(() => null)))).filter((s) => !!s);
+  const tabs = all.filter((s) => !sourceViews.get(s.kind)?.take);
+  const files = all.filter((s) => sourceViews.get(s.kind)?.take);
+  const fetch = () => files.forEach((s) => desk.add(s));
+  if (desk.ws) {
+    let after = desk.ws.active ?? undefined;
+    const got = tabs.map((s) => {
+      const n = desk.add(s, { quiet: true, after });
+      after = n?.id ?? after;
+      return n;
+    });
+    if (got[0]) desk.show(got[0].id);
+    fetch();
+    toast(`Opened ${all.length} links`, { kind: "ok" });
+    return true;
+  }
+  // Words before the first address are what the list is called.
+  const said = text
+    .split(/https?:\/\//i)[0]
+    .replace(/[\s:*#[(-]+$/, "")
+    .replace(/^[\s#*-]+/, "")
+    .slice(0, 60);
+  const day = new Date().toLocaleDateString("en-GB", { day: "numeric", month: "long" });
+  const w = await make({ name: said || `Links of ${day}`, sources: tabs });
+  if (files.length && !w.again) {
+    const off = on("desk", ({ id }) => {
+      off();
+      if (id === w.id) fetch();
+    });
+  }
+  go("/w/" + w.id);
+  return true;
+}
+/** A field of one line would join the lines of a pasted list. This keeps them apart; `set` takes the text. */
+export const listed = (set: (text: string) => void) => (e: ClipboardEvent) => {
+  const text = e.clipboardData?.getData("text/plain") ?? "";
+  if (addresses(text).length < 2) return;
+  e.preventDefault();
+  set(
+    text
+      .replace(/\s*\n\s*/g, " ")
+      .trim()
+      .slice(0, 20_000),
+  );
+};
 /** Opens an address in the current workspace, or starts a workspace around it. */
 export async function openLink(text: string, name?: string) {
+  const all = addresses(text);
+  if (all.length > 1) return openAll(all, name ?? text);
   const s = await identify(text);
   if (!s) return false;
   if (desk.ws) {

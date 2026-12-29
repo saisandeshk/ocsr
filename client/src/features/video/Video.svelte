@@ -44,7 +44,8 @@
   import Track from "./Track.svelte";
   import Transcript from "./Transcript.svelte";
   import { names, why } from "./words";
-  let { source, active }: { source: Source; active: boolean } = $props();
+  /** `visible`: it stands beside the one in front, and plays on there. */
+  let { source, active, visible = active }: { source: Source; active: boolean; visible?: boolean } = $props();
   // svelte-ignore state_referenced_locally
   const id = source.id;
   // svelte-ignore state_referenced_locally
@@ -348,7 +349,7 @@
   });
   $effect(() => {
     // What there is to say about it stands where the picture was.
-    if (hole) site.show(id, active && !trouble && desk.ws?.view !== "code");
+    if (hole) site.show(id, visible && !trouble && desk.ws?.view !== "code");
   });
   function retry() {
     error = "";

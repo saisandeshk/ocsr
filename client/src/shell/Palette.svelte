@@ -4,8 +4,9 @@
   import { ChevronRight, Globe, Search } from "@lucide/svelte";
   import { flushSync } from "svelte";
   import { command, commands, keysOf, run } from "../core/commands.svelte";
-  import { desk, identify, openLink } from "../core/desk.svelte";
+  import { desk, identify, listed, openLink } from "../core/desk.svelte";
   import { link } from "../core/events.svelte";
+  import { addresses } from "../core/link";
   import { finders, lookups, sourceViews, type Found } from "../core/registry";
   import { pieces } from "../../../shared/search";
   import { fail } from "../core/toast.svelte";
@@ -158,6 +159,30 @@
         };
         if (mode === "commands" || text.startsWith(">")) {
           groups = c.length ? [commandRows] : [];
+          return done(q);
+        }
+        const many = addresses(text);
+        if (many.length > 1) {
+          groups = [
+            {
+              id: "link",
+              heading: "Open",
+              rows: [
+                {
+                  title: `All ${many.length} links`,
+                  note: desk.ws ? "a tab for each" : "in a new workspace",
+                  icon: Globe,
+                  run: () => openLink(text),
+                },
+                ...many.slice(0, 12).map((x) => ({
+                  title: x.replace(/^https?:\/\/(www\.)?/, ""),
+                  note: "only this one",
+                  icon: Globe,
+                  run: () => openLink(x),
+                })),
+              ],
+            },
+          ];
           return done(q);
         }
         const link = text ? await identify(text) : null;
@@ -344,10 +369,11 @@
           bind:this={box}
           bind:value={q}
           onkeydown={key}
+          onpaste={listed((t) => (q = t))}
           placeholder={lookup
             ? lookup.placeholder
             : only === "link"
-              ? "Paste a link"
+              ? "Paste a link, or several"
               : only === "commands"
                 ? "Find a command"
                 : "Search lessons, books and commands, or paste a link"}

@@ -1,8 +1,8 @@
 <script lang="ts">
   // The learning side: whatever you are learning from, in tabs. Open ones stay alive, so a video keeps its place and a page its scroll.
-  import { Link, Plus } from "@lucide/svelte";
-  import { run } from "../core/commands.svelte";
-  import { desk, openLink } from "../core/desk.svelte";
+  import { SquareSplitHorizontal, Link, Plus } from "@lucide/svelte";
+  import { command, run } from "../core/commands.svelte";
+  import { desk, listed, openLink } from "../core/desk.svelte";
   import { prefs } from "../core/prefs.svelte";
   import { finders, slots, sourceViews, type Found, type Slot } from "../core/registry";
   import { fail } from "../core/toast.svelte";
@@ -31,10 +31,19 @@
   });
   $effect(() => {
     if (desk.ws?.active) live[desk.ws.active] = true;
+    for (const s of desk.pair ?? []) live[s.id] = true;
   });
   const items = (): Item[] => {
     const s = desk.sources.find((x) => x.id === about);
     return [
+      ...(desk.pair
+        ? [{ label: "One at a time", keys: "Alt+4", run: single }]
+        : desk.ws?.active !== about
+          ? [{ label: "Show it beside this one", run: () => desk.beside(about) }]
+          : desk.sources.length > 1
+            ? [{ label: "Two beside each other", keys: "Alt+4", run: two }]
+            : []),
+      "line",
       { label: "Close", keys: "Alt+Shift+W", run: () => desk.shut(about) },
       {
         label: "Close others",
@@ -48,6 +57,49 @@
           ] as Item[])
         : []),
     ];
+  };
+  // Two beside each other, or one above the other where there is little room.
+  const single = () => desk.set({ pair: null });
+  function two() {
+    if (desk.pair) return single();
+    if (desk.beside() === false) run("link.open");
+  }
+  $effect(() =>
+    command({
+      id: "source.pair",
+      title: "Two sources beside each other, or one",
+      group: "Sources",
+      also: "split side by side compare two pages",
+      keys: "Alt+4",
+      icon: SquareSplitHorizontal,
+      when: () => !!desk.source,
+      run: two,
+    }),
+  );
+  let w = $state(0);
+  let h = $state(0);
+  let views = $state<HTMLElement>();
+  const stacked = $derived(w < 760);
+  const share = $derived(desk.size(stacked ? "pairx" : "pair", 0.5));
+  let dragging = $state(false);
+  let held = $state<number>();
+  const cut = $derived(held ?? share);
+  const side = (id: string) => (!desk.pair ? "" : desk.pair[0].id === id ? "one" : desk.pair[1].id === id ? "two" : "");
+  const within = (n: number) => Math.max(0.2, Math.min(0.8, n));
+  const keep = (n: number) => desk.resize(stacked ? "pairx" : "pair", within(n));
+  function drag(e: PointerEvent) {
+    const r = views!.getBoundingClientRect();
+    held = within(stacked ? (e.clientY - r.top) / r.height : (e.clientX - r.left) / r.width);
+  }
+  function nudge(e: KeyboardEvent) {
+    const d = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }[e.key];
+    if (!d) return;
+    e.preventDefault();
+    keep(share + (d * 24) / (stacked ? h : w));
+  }
+  /** Whoever works in one of the two has it in front: the keys mean that one. */
+  const take = (id: string) => {
+    if (desk.pair && desk.ws!.active !== id) desk.show(id);
   };
   // A workspace with a name and nothing to read yet: lessons called like it, from the reader's own library.
   let ideas = $state.raw<Found[]>([]);
@@ -87,6 +139,7 @@
         label="Open sources"
         items={desk.sources}
         active={desk.ws!.active}
+        also={desk.pair?.find((s) => s.id !== desk.ws!.active)?.id}
         onpick={(id) => desk.show(id)}
         onclose={(id) => desk.shut(id)}
         onmove={(id, to) => desk.move(id, to)}
@@ -110,6 +163,14 @@
         {#snippet end()}<Button
             look="quiet"
             size="s"
+            icon={SquareSplitHorizontal}
+            label={desk.pair ? "One at a time" : "Two beside each other"}
+            keys="Alt+4"
+            pressed={!!desk.pair || undefined}
+            onclick={two}
+          /><Button
+            look="quiet"
+            size="s"
             icon={Plus}
             label="Open a link"
             keys="Mod+L"
@@ -117,11 +178,51 @@
           />{/snippet}
       </Tabs>
       {#each guides as s (s.id)}<Lazy load={s.load} />{/each}
-      <div class="views">
+      <div
+        class={["views", { stacked, dragging, paired: !!desk.pair }]}
+        style:--cut="{cut * 100}%"
+        bind:this={views}
+        bind:clientWidth={w}
+        bind:clientHeight={h}
+      >
         {#each desk.sources.filter((s) => live[s.id]) as s (s.id)}{const v = $derived(sourceViews.get(s.kind))}
-          <div class={["view", { on: s.id === desk.ws!.active }]} inert={s.id !== desk.ws!.active}>
-            {#if v}<Lazy load={v.load} props={{ source: s, active: s.id === desk.ws!.active }} />{/if}
+          <!-- svelte-ignore a11y_no_static_element_interactions -->
+          <div
+            class={["view", side(s.id), { on: desk.seen(s.id), front: s.id === desk.ws!.active }]}
+            inert={!desk.seen(s.id)}
+            onpointerdowncapture={() => take(s.id)}
+            onfocusin={() => take(s.id)}
+          >
+            {#if v}<Lazy
+                load={v.load}
+                props={{ source: s, active: s.id === desk.ws!.active, visible: desk.seen(s.id) }}
+              />{/if}
           </div>{/each}
+        {#if desk.pair}<!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions -->
+          <div
+            class="edge"
+            role="separator"
+            aria-label="Resize the two"
+            aria-orientation={stacked ? "horizontal" : "vertical"}
+            aria-valuenow={Math.round(cut * 100)}
+            tabindex="0"
+            onkeydown={nudge}
+            ondblclick={() => keep(0.5)}
+            onmousedown={(e) => e.preventDefault()}
+            onpointerdown={(e) => {
+              if (e.button) return;
+              e.currentTarget.setPointerCapture(e.pointerId);
+              dragging = true;
+              document.documentElement.dataset.dragging = "1";
+            }}
+            onpointermove={(e) => dragging && drag(e)}
+            onlostpointercapture={() => {
+              dragging = false;
+              delete document.documentElement.dataset.dragging;
+              if (held) keep(held);
+              held = undefined;
+            }}
+          ></div>{/if}
       </div>
     {:else}
       <div class="top"></div>
@@ -130,7 +231,8 @@
           <Link size={18} strokeWidth={1.75} /><!-- svelte-ignore a11y_autofocus --><input
             autofocus={desk.ws?.side !== "code"}
             bind:value={link}
-            placeholder="Paste a link"
+            onpaste={listed((t) => (link = t))}
+            placeholder="Paste a link, or several"
             aria-label="A link to open beside your code"
             spellcheck="false"
           /><Button look="path" type="submit" disabled={!link.trim()}>Open</Button>
@@ -196,6 +298,63 @@
   }
   .on {
     visibility: visible;
+  }
+  .one {
+    right: calc(100% - var(--cut));
+  }
+  .two {
+    left: calc(var(--cut) + 1px);
+  }
+  .stacked .one {
+    right: 0;
+    bottom: calc(100% - var(--cut));
+  }
+  .stacked .two {
+    left: 0;
+    top: calc(var(--cut) + 1px);
+  }
+  /* The one that the keys mean has the line of its path above it. */
+  .paired .front::after {
+    content: "";
+    position: absolute;
+    z-index: 6;
+    inset: 0 0 auto;
+    height: 2px;
+    background: var(--path);
+    pointer-events: none;
+  }
+  .edge {
+    position: absolute;
+    z-index: 7;
+    top: 0;
+    bottom: 0;
+    left: calc(var(--cut) - 4px);
+    width: 9px;
+    cursor: col-resize;
+    touch-action: none;
+    outline: none;
+  }
+  .edge::before {
+    content: "";
+    position: absolute;
+    inset: 0 4px;
+    background: var(--line-2);
+  }
+  .edge:hover::before,
+  .edge:focus-visible::before,
+  .dragging .edge::before {
+    background: var(--path);
+  }
+  .stacked .edge {
+    top: calc(var(--cut) - 4px);
+    bottom: auto;
+    left: 0;
+    width: 100%;
+    height: 9px;
+    cursor: row-resize;
+  }
+  .stacked .edge::before {
+    inset: 4px 0;
   }
   .pane :global(.kind) {
     flex: none;
