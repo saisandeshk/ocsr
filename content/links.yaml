@@ -1346,7 +1346,9 @@ topics:
     projects: [cpu/adder, cpu]
     tests:
       - systems/machine-process-memory-io: [nand2tetris-logic-machine]
-  hdl-and-fpga: {}
+  hdl-and-fpga:
+    problems:
+      - desk/hdl-and-fpga
   processor-design:
     projects: [cpu, pipeline]
     tests:
