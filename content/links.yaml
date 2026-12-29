@@ -70,6 +70,8 @@ topics:
     lessons:
       computer-systems: [1, 2, 3, 4, 5, 6]
     projects: [unix, buffers, desk/words/letters]
+    problems:
+      - desk/c-programming
     tests:
       - programming/native-systems-literacy: [compile-link-abi, integers-pointers-spans, layout-alignment-locality, undefined-behavior-sanitizers]
     builds: [ls-c]
@@ -352,6 +354,8 @@ topics:
     lessons:
       computer-systems: [7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 19]
     projects: [allocators, virtual-memory, shell, desk/machine/processor]
+    problems:
+      - desk/computer-systems
     tests:
       - systems/machine-process-memory-io
       - programming/native-systems-literacy: [compile-link-abi, layout-alignment-locality]

@@ -838,6 +838,11 @@ system-design:
   stock-exchange: [dsa-order-book]
 
 computer-systems:
+  information-is-bits-plus-context: [bin-hexdump, sys-utf8]
+  the-processor-one-instruction-at-a-time: [sys-stored-program]
+  printing-and-reading-printf-and-scanf: [sys-printf]
+  expressions-and-operators: [sys-c-precedence]
+  reading-input-one-character-at-a-time: [sys-word-count]
   recursion-in-c: [sheet-tower-of-hanoi]
   multidimensional-arrays-in-memory: [math-vectors-matrices-tensors, numpy-strides-contiguity]
   linked-structures: [sheet-remove-linked-list-elements]

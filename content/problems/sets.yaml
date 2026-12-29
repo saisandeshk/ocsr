@@ -74,3 +74,9 @@ distributed-transactions:
 advanced-operating-systems:
   title: Schedulers, queues and isolation
   problems: [aos-fair-shares, aos-priority-inheritance, aos-capabilities, aos-one-queue]
+c-programming:
+  title: What C does with a line
+  problems: [sys-utf8, sys-word-count, sys-printf, sys-c-precedence]
+computer-systems:
+  title: The machine under a program
+  problems: [sys-stored-program]
