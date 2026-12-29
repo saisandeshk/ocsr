@@ -14,7 +14,7 @@ So one goes twice. The first pass has few pieces and gives rough weights: how mu
 Read the weights as a distribution: a piece with a tenth of all weight should get a tenth of the new places, spread evenly inside of it. To get there, let the running sum of the weights go from 0 at the first edge to 1 at the last one, along a straight line inside each piece. For a number $u$ between 0 and 1, the place is where this line reaches $u$. Here are three pieces with the weights 0.1, 0.8 and 0.1:
 
 ```text
-running sum   0   0.1             0.5             0.9   1
+running sum   0  0.1             0.5             0.9  1
               ├───┼───────────────┬───────────────┼───┤
                                   │ u = 0.5
                                   ▼

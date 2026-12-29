@@ -36,8 +36,8 @@ kernel.grant("editor", 0, "plugin", "r")
 def ask(process, number, right):
     try:
         return kernel.use(process, number, right)
-    except Denied as no:
-        return f"denied: {type(no).__name__}"
+    except Denied:
+        return "denied"
 
 
 print(ask("plugin", 0, "r"), "|", ask("plugin", 0, "w"), "|", ask("plugin", 1, "r"))
@@ -46,8 +46,8 @@ print(ask("plugin", 0, "r"), "|", ask("editor", 0, "r"), "|", ask("shell", 0, "w
 ```
 
 ```text output
-diary.txt | denied: Denied | denied: Denied
-denied: Denied | denied: Denied | diary.txt
+diary.txt | denied | denied
+denied | denied | diary.txt
 ```
 
 The plugin cannot even name the second file. And the shell takes back what the plugin has, though it has never heard of a plugin.
