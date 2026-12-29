@@ -42,7 +42,7 @@ print([len(polyline(curve, 10**-k)) for k in range(6)])
 - A point is a tuple of two numbers. There are 2 to 8 control points.
 - `point` and `split` only add, subtract and multiply. So if the coordinates and `t` are `int` or `Fraction`, the results are exact. `control` is not changed.
 - The first and the last point of `polyline` are the first and the last control point.
-- `polyline` cuts in the middle, at $t = \frac12$, until the control points of a part all lie so close to the straight line between its two ends that no test of a point of the curve is needed. A part that is flat enough is not cut again.
+- `polyline` cuts a part in the middle, at $t = \frac12$, as long as one of its control points is farther than `tolerance` from the segment between its two ends. A part without such a point is not cut.
 - Points on a straight line from one end to the other need no cut. `tolerance` is larger than 0.
 
 ### Hints
@@ -57,7 +57,7 @@ Write down all rounds below each other: four points, three, two, one. Where in t
 <details>
 <summary>Hint 2: flat enough</summary>
 
-The curve never leaves the area that the control points span. If all control points are at most `tolerance` away from the segment between the two ends, what does that say about the curve?
+Why is it enough to look at the control points, and never at the curve? The curve does not leave the area that they span. And if a part is not flat enough, `split` gives you two parts, each of which is a curve of the same kind.
 
 </details>
 

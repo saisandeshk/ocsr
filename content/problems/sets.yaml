@@ -82,13 +82,14 @@ discrete-math:
     sets-number-every-fraction, numbers-from-empty-sets, numbers-weights-on-both-sides, numbers-well-defined,
     numbers-repeating-digits, numbers-root-as-fractions, numbers-real-as-promise]
 calculus-single-variable:
-  title: Geometry, circles, functions and limits
+  title: Geometry, circles, functions, limits and integrals
   problems:
     [geometry-tiles-at-a-corner, geometry-snowflake, geometry-area-by-counting, geometry-ruler-and-compass,
     geometry-pi-between, geometry-three-mirrors, trig-sunflower, trig-waves-to-silence, trig-solve-a-triangle,
     trig-sine-by-halving, trig-cordic, functions-tax-and-back, functions-loan, functions-digits-of-e,
     functions-log-paper, functions-bezier, limits-beyond-the-table, limits-epsilon-delta, limits-opposite-places,
-    limits-slow-one-wins, limits-takagi]
+    limits-slow-one-wins, limits-takagi, integral-between-two-sums, integral-by-parts, integral-length-of-a-curve,
+    integral-adaptive, integral-to-infinity]
 linear-algebra:
   title: The complex plane
   problems:
