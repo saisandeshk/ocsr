@@ -87,7 +87,7 @@ Let the clock be wrong by $w$ and the error be $\varepsilon$. The write takes $s
 
 $$t' - t > 2\varepsilon$$
 
-The own mistake $w$ cancels. A write takes twice the *uncertainty*, however right the clock is by chance. That is why Google put GPS receivers and atomic clocks into its data centers: better clocks make a faster database. The Spanner paper of 2012 reports an error that swings between 1 and 7 milliseconds.
+The clock's own mistake $w$ cancels. A write takes twice the *uncertainty*, however right the clock is by chance. That is why Google put GPS receivers and atomic clocks into its data centers: better clocks make a faster database. The Spanner paper of 2012 reports an error that swings between 1 and 7 milliseconds.
 
 ## Explanation
 
