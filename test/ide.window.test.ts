@@ -109,7 +109,7 @@ test("a click on a tab leads into the code, and the cross of another tab leaves 
   await page.locator(".view-line", { hasText: "one" }).waitFor();
   await inCode();
   await tab("b.txt").hover();
-  await tab("b.txt").locator("button").click();
+  await tab("b.txt").locator(".x").click();
   await tab("b.txt").waitFor({ state: "detached" });
   await keyboard.press("Control+Home");
   await keyboard.type("so ");
