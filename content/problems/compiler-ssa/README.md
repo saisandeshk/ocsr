@@ -111,7 +111,7 @@ The shortest way to a correct result would be a $\phi$ for each variable in each
 
 All $\phi$ steps of a block read at the same time. If a loop swaps two variables, its head has `a.2 = phi(…, b.2)` and `b.2 = phi(…, a.2)`. Whoever turns these into two ordinary copies, one after the other, loses one of the values. This was a real bug in compilers and is known as the swap problem.
 
-The solution computes the dominators in a simple way, whose time grows with the square of the number of blocks. LLVM and GCC use a faster method and build the frontiers from the tree. They also leave out a $\phi$ whose variable is not read afterwards.
+The solution computes the dominators in a simple way, whose time grows with the square of the number of blocks. Real compilers use faster methods, which walk up the tree of the dominators. They also leave out a $\phi$ whose variable is not read afterwards.
 
 A processor has no $\phi$. At the end the compiler replaces each one by copies at the ends of the predecessors, and [the assignment to registers](compiler-register-coloring) makes most of these copies disappear.
 

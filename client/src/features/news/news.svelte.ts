@@ -43,6 +43,11 @@ export const editions: { day: string; line: string; note?: string; things: Thing
         text: "A page of rows, a log that is replayed after a crash, versions that nobody needs any more, votes and logs in Raft, clocks that disagree, columns that shrink. More than 800 lessons of your courses lead to problems now.",
         try: { label: "Rows on a page", run: () => openDoc("trentorch/dbstore-slotted-page") },
       },
+      {
+        title: "What the machine does below your program",
+        text: "Bytes and signs, the stack, a pipeline that guesses, pages of memory, signals, locks and a TCP sender: problems for computer systems. And two dozen at level Mastery, for when hard is no longer hard enough.",
+        try: { label: "Calls and the stack", run: () => openDoc("trentorch/sys-x86-call") },
+      },
     ],
   },
   {
@@ -217,7 +222,7 @@ export const editions: { day: string; line: string; note?: string; things: Thing
       },
       {
         title: "Find the mistake",
-        text: "Some 1,900 programs with one mistake each, to be read, watched and mended. A new one waits on the front page every day.",
+        text: "Some 2,000 programs with one mistake each, to be read, watched and mended. A new one waits on the front page every day.",
         try: { label: "Find one", run: () => run("hunt.open") },
       },
       {
