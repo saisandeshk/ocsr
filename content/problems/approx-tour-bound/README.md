@@ -96,6 +96,8 @@ $$\text{length}(T) + \sum_i \pi_i d_i - 2 \sum_i \pi_i = \text{length}(T) + \sum
 
 For fixed $T$, this is linear in $\pi$, and grows fastest in the direction $d - 2$. The bound is the minimum over all $T$, so it is a concave function with edges, and $d - 2$ is a *subgradient* of it. A step in this direction can also make the bound smaller. That is why the steps have to shrink, and why one keeps the best value.
 
+A one-tree has $n$ roads, so its degrees add up to $2n$. With this rule, the tolls therefore always add up to 0, apart from rounding. The formula for the bound holds for other tolls, too.
+
 If all degrees are 2 at some point, the one-tree is a round trip, and it is the shortest one.
 
 ## Explanation
