@@ -1,3 +1,7 @@
 # Sets of problems that TrenTorch has nothing like, by the station of the map that they belong to. Their pages lie in
 # content/problems/<name>/ like all others, and stand in this order.
 
+cryptography-foundations:
+  title: Secrets, and what a proof says
+  problems: [crypto-perfect-secrecy, crypto-cpa-game, crypto-schnorr]
+

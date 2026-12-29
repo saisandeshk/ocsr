@@ -1434,3 +1434,5 @@ topics:
   cryptography-foundations:
     lessons:
       mathematics-from-scratch: [21]
+    problems:
+      - desk/cryptography-foundations
