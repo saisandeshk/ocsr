@@ -31,10 +31,14 @@ def test_distances_from_latitude_and_longitude():
     for _ in range(50):
         p1, p2 = np.radians(rng.uniform(-90, 90, 2))
         l1, l2 = np.radians(rng.uniform(-180, 180, 2))
-        half = (math.sin((p2 - p1) / 2) ** 2
-                + math.cos(p1) * math.cos(p2) * math.sin((l2 - l1) / 2) ** 2)
+        half = (
+            math.sin((p2 - p1) / 2) ** 2
+            + math.cos(p1) * math.cos(p2) * math.sin((l2 - l1) / 2) ** 2
+        )
         a, b = place(*np.degrees([p1, l1])), place(*np.degrees([p2, l2]))
-        assert math.isclose(distance(a, b), 2 * math.asin(math.sqrt(half)), abs_tol=1e-9)
+        assert math.isclose(
+            distance(a, b), 2 * math.asin(math.sqrt(half)), abs_tol=1e-9
+        )
 
 
 def test_tiny_and_nearly_half_distances():
@@ -48,9 +52,12 @@ def test_tiny_and_nearly_half_distances():
 def test_the_law_of_cosines_on_the_sphere():
     for a, b, c in some_triangles(1, 60):
         x, y, z = distance(b, c), distance(c, a), distance(a, b)
-        for angle, far, one, two in zip(angles(a, b, c), (x, y, z), (y, z, x), (z, x, y)):
+        for angle, far, one, two in zip(
+            angles(a, b, c), (x, y, z), (y, z, x), (z, x, y)
+        ):
             want = (math.cos(far) - math.cos(one) * math.cos(two)) / (
-                math.sin(one) * math.sin(two))
+                math.sin(one) * math.sin(two)
+            )
             assert math.isclose(math.cos(angle), want, abs_tol=1e-8)
 
 

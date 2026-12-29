@@ -16,6 +16,7 @@ def polynomial(coefficients, calls=None):
         for c in reversed(coefficients):
             total = total * x + c
         return total
+
     return f
 
 
@@ -28,7 +29,9 @@ def count(n, m):
 
 
 def test_the_wheel_with_four_seats():
-    assert all(abs(z - w) < 1e-12 for z, w in zip(wheel(4), [1, 1j, -1, -1j], strict=True))
+    assert all(
+        abs(z - w) < 1e-12 for z, w in zip(wheel(4), [1, 1j, -1, -1j], strict=True)
+    )
 
 
 def test_the_seats_are_powers_of_the_second_one():
@@ -51,7 +54,10 @@ def test_every_third_number_in_a_row_of_pascal():
 def test_every_remainder_of_random_polynomials():
     rng = random.Random(0)
     for _ in range(100):
-        c = [complex(rng.randint(-9, 9), rng.randint(-9, 9)) for _ in range(rng.randint(1, 40))]
+        c = [
+            complex(rng.randint(-9, 9), rng.randint(-9, 9))
+            for _ in range(rng.randint(1, 40))
+        ]
         m = rng.randint(1, 12)
         for r in range(m):
             assert abs(every(polynomial(c), m, r) - sum(c[r::m])) < 1e-9

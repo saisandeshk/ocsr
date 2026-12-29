@@ -14,8 +14,9 @@ def value(waves, x):
 def loudest(f, d, n=20_000):
     """The highest value of the sum, looked for at many moments of one period."""
     w = 2 * math.pi * f
-    return max(math.sin(w * t) - math.sin(w * (t - d))
-               for t in (i / (n * f) for i in range(n)))
+    return max(
+        math.sin(w * t) - math.sin(w * (t - d)) for t in (i / (n * f) for i in range(n))
+    )
 
 
 def test_a_wave_alone_stays_as_it_is():
@@ -31,7 +32,9 @@ def test_a_wave_with_a_negative_height():
 def test_the_sum_is_right_at_every_moment():
     rng = random.Random(0)
     for _ in range(100):
-        waves = [(rng.uniform(-3, 3), rng.uniform(-7, 7)) for _ in range(rng.randint(1, 6))]
+        waves = [
+            (rng.uniform(-3, 3), rng.uniform(-7, 7)) for _ in range(rng.randint(1, 6))
+        ]
         height, start = combine(waves)
         assert height >= 0 and -math.pi <= start <= math.pi
         for x in (0, 0.3, 1.9, 4.4, 5.9):

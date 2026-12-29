@@ -23,7 +23,9 @@ def test_the_order_of_two_functions_matters():
 def test_composing_is_calling_one_after_the_other():
     rng = random.Random(0)
     for _ in range(200):
-        f, g = [(F(rng.randint(-9, 9), rng.randint(1, 9)), rng.randint(-9, 9)) for _ in "fg"]
+        f, g = [
+            (F(rng.randint(-9, 9), rng.randint(1, 9)), rng.randint(-9, 9)) for _ in "fg"
+        ]
         h = compose(f, g)
         for x in (0, 1, F(-7, 3)):
             assert call(h, x) == call(f, call(g, x))
@@ -53,8 +55,12 @@ def test_very_many_repetitions():
 
 
 def test_the_debt_is_exactly_zero_in_the_end():
-    for debt, rate, months in [(200_000, F(4, 1200), 360), (1000, F(1, 100), 12),
-                               (F(999, 7), F(3, 50), 5), (50, 1, 3)]:
+    for debt, rate, months in [
+        (200_000, F(4, 1200), 360),
+        (1000, F(1, 100), 12),
+        (F(999, 7), F(3, 50), 5),
+        (50, 1, 3),
+    ]:
         m, x = payment(debt, rate, months), debt
         assert isinstance(m, (int, Fraction))
         for k in range(months):

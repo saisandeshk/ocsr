@@ -22,7 +22,8 @@ def true(f, row):
 
 
 def follows(given, claim):
-    """Whether the claim is true in every row of the truth table in which the given is."""
+    """Whether the claim is true in every row of the truth table
+    in which the given is."""
     rows = (dict(zip("pqr", v)) for v in product((True, False), repeat=3))
     return all(true(claim, row) for row in rows if all(true(g, row) for g in given))
 
@@ -116,9 +117,18 @@ def test_whatever_is_accepted_is_true():
     # Random lines: most are nonsense, and each one that passes has to follow.
     rng = random.Random(0)
     small = [P, Q, R, ("not", P), ("not", Q)]
-    forms = small + [(w, a, b) for w in ("and", "or", "if") for a in small for b in small]
-    reasons = {"both": 2, "part": 1, "either": 1, "apply": 2, "deny": 2, "chain": 2,
-               "cases": 3}
+    forms = small + [
+        (w, a, b) for w in ("and", "or", "if") for a in small for b in small
+    ]
+    reasons = {
+        "both": 2,
+        "part": 1,
+        "either": 1,
+        "apply": 2,
+        "deny": 2,
+        "chain": 2,
+        "cases": 3,
+    }
     passed = set()
     for _ in range(4000):
         given = [rng.choice(small)] + [

@@ -28,8 +28,10 @@ def away(p, corners):
         low, high = 0.0, 1.0
         for _ in range(60):  # the distance has one minimum along a segment
             u, v = low + (high - low) / 3, high - (high - low) / 3
-            at = [math.dist(p, (a[0] + s * (b[0] - a[0]), a[1] + s * (b[1] - a[1])))
-                  for s in (u, v)]
+            at = [
+                math.dist(p, (a[0] + s * (b[0] - a[0]), a[1] + s * (b[1] - a[1])))
+                for s in (u, v)
+            ]
             low, high = (low, v) if at[0] < at[1] else (u, high)
         best = min(best, *at)
     return best
@@ -61,14 +63,19 @@ def test_the_two_parts_are_the_same_curve():
     for _ in range(40):
         curve, t = random_curve(rng, rng.randint(2, 8)), F(rng.randint(1, 6), 7)
         left, right = split(curve, t)
-        assert len(left) == len(right) == len(curve) and tuple(left[-1]) == tuple(right[0])
+        assert len(left) == len(right) == len(curve) and tuple(left[-1]) == tuple(
+            right[0]
+        )
         for u in (0, F(1, 5), F(2, 3), 1):
             assert by_weights(left, u) == by_weights(curve, u * t)
             assert by_weights(right, u) == by_weights(curve, t + u * (1 - t))
 
 
 def test_a_straight_curve_needs_two_points():
-    assert [tuple(p) for p in polyline([(0, 0), (1, 1), (3, 3)], 1e-9)] == [(0, 0), (3, 3)]
+    assert [tuple(p) for p in polyline([(0, 0), (1, 1), (3, 3)], 1e-9)] == [
+        (0, 0),
+        (3, 3),
+    ]
 
 
 def test_the_lines_stay_close_to_the_curve():

@@ -71,7 +71,9 @@ def test_small_riddles_agree_with_trying():
     for n in range(2, 60):
         if isqrt(n) ** 2 == n or n in (46, 53):
             continue
-        y = next(y for y in range(1, 3000) if isqrt(n * y * y + 1) ** 2 == n * y * y + 1)
+        y = next(
+            y for y in range(1, 3000) if isqrt(n * y * y + 1) ** 2 == n * y * y + 1
+        )
         assert riddle(n) == (isqrt(n * y * y + 1), y), n
 
 

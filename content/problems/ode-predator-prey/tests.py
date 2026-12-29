@@ -49,7 +49,9 @@ def period_from_the_level(x, y, rates):
         return math.log(low)
 
     left, right, n, total = end(0.5), end(2), 200, 0.0
-    for k in range(n):  # u = middle + half * sin(s) removes the infinite slope at the ends
+    for k in range(
+        n
+    ):  # u = middle + half * sin(s) removes the infinite slope at the ends
         s = math.pi * ((k + 0.5) / n - 0.5)
         u = (left + right) / 2 + (right - left) / 2 * math.sin(s)
         width = (right - left) / 2 * math.cos(s) * math.pi / n
@@ -84,7 +86,9 @@ def test_a_tiny_loop_has_a_known_period():
 
 def test_the_period_agrees_with_the_level():
     for x, y, rates in [(40, 9, CALM), (100, 10, CALM), (2, 1, (1, 1, 1, 1))]:
-        assert close(once_around(x, y, rates)[0], period_from_the_level(x, y, rates), 1e-4)
+        assert close(
+            once_around(x, y, rates)[0], period_from_the_level(x, y, rates), 1e-4
+        )
 
 
 def test_the_means_are_the_same_for_every_loop():
@@ -98,8 +102,11 @@ def test_every_start_on_a_loop_gives_the_same():
     low, high = 10.0, 30.0
     for _ in range(60):
         middle = (low + high) / 2
-        low, high = (middle, high) if level(30, middle, CALM) < level(40, 9, CALM) else (
-            low, middle)
+        low, high = (
+            (middle, high)
+            if level(30, middle, CALM) < level(40, 9, CALM)
+            else (low, middle)
+        )
     first, second = once_around(40, 9, CALM), once_around(30, low, CALM)
     assert all(close(p, q) for p, q in zip(first, second))
 
@@ -113,6 +120,10 @@ def test_fishing_helps_the_prey():
 
 
 def test_no_library_for_differential_equations():
-    names = {n.name for node in ast.walk(ast.parse(Path(mod.__file__).read_text()))
-             if isinstance(node, (ast.Import, ast.ImportFrom)) for n in node.names}
+    names = {
+        n.name
+        for node in ast.walk(ast.parse(Path(mod.__file__).read_text()))
+        if isinstance(node, (ast.Import, ast.ImportFrom))
+        for n in node.names
+    }
     assert not any(n.split(".")[0] in ("scipy", "solve_ivp", "odeint") for n in names)

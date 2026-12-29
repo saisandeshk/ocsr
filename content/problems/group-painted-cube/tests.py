@@ -13,15 +13,22 @@ FACES = [(0, 0, 1), (0, 0, -1), (0, -1, 0), (0, 1, 0), (-1, 0, 0), (1, 0, 0)]
 def turns_in_space():
     """All permutations of the faces that are rotations: they keep opposite faces
     opposite, and right-handed corners right-handed."""
+
     def volume(a, b, c):
-        return sum(a[i] * (b[(i + 1) % 3] * c[(i + 2) % 3] - b[(i + 2) % 3] * c[(i + 1) % 3])
-                   for i in range(3))
+        return sum(
+            a[i] * (b[(i + 1) % 3] * c[(i + 2) % 3] - b[(i + 2) % 3] * c[(i + 1) % 3])
+            for i in range(3)
+        )
 
     out = set()
     for g in permutations(range(6)):
-        opposite = all(FACES[g[i]] == tuple(-x for x in FACES[g[i + 1]]) for i in (0, 2, 4))
-        if opposite and (volume(*(FACES[g[i]] for i in (0, 2, 4)))
-                         == volume(*(FACES[i] for i in (0, 2, 4)))):
+        opposite = all(
+            FACES[g[i]] == tuple(-x for x in FACES[g[i + 1]]) for i in (0, 2, 4)
+        )
+        if opposite and (
+            volume(*(FACES[g[i]] for i in (0, 2, 4)))
+            == volume(*(FACES[i] for i in (0, 2, 4)))
+        ):
             out.add(g)
     return out
 
@@ -69,7 +76,9 @@ def test_other_groups_than_the_cube():
 
 def test_short_necklaces_by_going_through_all():
     for n in range(1, 9):
-        ring = {tuple((s * i + r) % n for i in range(n)) for r in range(n) for s in (1, -1)}
+        ring = {
+            tuple((s * i + r) % n for i in range(n)) for r in range(n) for s in (1, -1)
+        }
         for k in (1, 2, 3):
             assert necklaces(n, k) == classes(ring, n, k), (n, k)
 

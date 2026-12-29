@@ -70,7 +70,9 @@ def test_all_irreducible_polynomials_up_to_degree_eight():
 def test_every_byte_has_a_reciprocal():
     others = [reciprocal(a, AES) for a in range(1, 256)]
     assert sorted(others) == list(range(1, 256))
-    assert all(remainder(product_of(a, b), AES) == 1 for a, b in enumerate(others, start=1))
+    assert all(
+        remainder(product_of(a, b), AES) == 1 for a, b in enumerate(others, start=1)
+    )
 
 
 def test_small_fields_have_reciprocals():
@@ -86,4 +88,6 @@ def test_a_thousand_reciprocals_in_a_large_field():
     start = time.thread_time()
     others = [reciprocal(a, m) for a in numbers]
     assert time.thread_time() - start < 1
-    assert all(remainder(product_of(a, b), m) == 1 for a, b in zip(numbers[:50], others))
+    assert all(
+        remainder(product_of(a, b), m) == 1 for a, b in zip(numbers[:50], others)
+    )

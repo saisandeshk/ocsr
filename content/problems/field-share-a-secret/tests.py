@@ -51,7 +51,9 @@ def test_more_points_than_the_degree_needs():
 
 def test_twenty_points_with_large_numbers():
     rng = random.Random(2)
-    points = [(x, rng.randrange(LARGE)) for x in {rng.randrange(LARGE) for _ in range(20)}]
+    points = [
+        (x, rng.randrange(LARGE)) for x in {rng.randrange(LARGE) for _ in range(20)}
+    ]
     f = through(points, LARGE)
     assert len(f) == 20 and all(type(c) is int and 0 <= c < LARGE for c in f)
     assert all(value(f, x, LARGE) == y for x, y in points)
@@ -71,6 +73,8 @@ def test_what_two_people_see_is_the_same_for_all_secrets():
     # All coins are thrown once. For each secret, each pair of numbers appears once.
     p = 5
     for secret in range(p):
-        seen = Counter(tuple(y for _, y in shares(secret, list(coins), 4, p)[1:3])
-                       for coins in product(range(p), repeat=2))
+        seen = Counter(
+            tuple(y for _, y in shares(secret, list(coins), 4, p)[1:3])
+            for coins in product(range(p), repeat=2)
+        )
         assert len(seen) == p**2 and set(seen.values()) == {1}

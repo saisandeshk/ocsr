@@ -8,8 +8,13 @@ reflect, mirrors, kind = mod.reflect, mod.mirrors, mod.kind
 
 F = Fraction
 # Turns with a cosine and a sine that are fractions: from 3, 4, 5 and 5, 12, 13.
-TURNS = [(F(3, 5), F(4, 5)), (F(-4, 5), F(3, 5)), (F(5, 13), F(-12, 13)), (F(0), F(1)),
-         (F(-1), F(0))]
+TURNS = [
+    (F(3, 5), F(4, 5)),
+    (F(-4, 5), F(3, 5)),
+    (F(5, 13), F(-12, 13)),
+    (F(0), F(1)),
+    (F(-1), F(0)),
+]
 
 
 def move(points, cos=1, sin=0, over=False, by=(0, 0)):
@@ -36,8 +41,9 @@ def carried(points, used):
         level = F(q[0] ** 2 + q[1] ** 2 - p[0] ** 2 - p[1] ** 2, 2)
         size = n[0] ** 2 + n[1] ** 2
         off = [F(x * n[0] + y * n[1] - level) / size for x, y in points]
-        points = [(x - 2 * t * n[0], y - 2 * t * n[1])
-                  for (x, y), t in zip(points, off)]
+        points = [
+            (x - 2 * t * n[0], y - 2 * t * n[1]) for (x, y), t in zip(points, off)
+        ]
     return points
 
 
@@ -50,7 +56,9 @@ def test_a_slanted_mirror_with_exact_results():
     x = reflect((3, 1), ((0, 0), (1, 2)))
     assert x == (2, -1)
     assert reflect((1, 0), ((0, 0), (2, 3))) == (F(31, 13), F(27, 13))
-    assert all(isinstance(c, (int, Fraction)) for c in reflect((1, 0), ((0, 0), (2, 3))))
+    assert all(
+        isinstance(c, (int, Fraction)) for c in reflect((1, 0), ((0, 0), (2, 3)))
+    )
 
 
 def test_a_mirror_exchanges_its_two_points():

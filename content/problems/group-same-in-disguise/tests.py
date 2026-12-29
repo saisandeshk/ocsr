@@ -15,15 +15,19 @@ def table(things, op):
 
 def clocks(*sizes):
     """Several clocks side by side."""
-    return table(list(product(*map(range, sizes))),
-                 lambda x, y: tuple((a + b) % n for a, b, n in zip(x, y, sizes)))
+    return table(
+        list(product(*map(range, sizes))),
+        lambda x, y: tuple((a + b) % n for a, b, n in zip(x, y, sizes)),
+    )
 
 
 def twisted(n, m, k):
     """Pairs (a, b) with a of n and b of m hours, where b turns the second a around:
     (a, b) * (c, d) = (a + k**b * c, b + d)."""
-    return table(list(product(range(n), range(m))),
-                 lambda x, y: ((x[0] + k ** x[1] * y[0]) % n, (x[1] + y[1]) % m))
+    return table(
+        list(product(range(n), range(m))),
+        lambda x, y: ((x[0] + k ** x[1] * y[0]) % n, (x[1] + y[1]) % m),
+    )
 
 
 def shuffled(s, rng):
@@ -38,7 +42,9 @@ def shuffled(s, rng):
 
 def works(s, t, f):
     n = range(len(s))
-    return sorted(f) == list(n) and all(f[s[a][b]] == t[f[a]][f[b]] for a in n for b in n)
+    return sorted(f) == list(n) and all(
+        f[s[a][b]] == t[f[a]][f[b]] for a in n for b in n
+    )
 
 
 S4 = table(list(permutations(range(4))), lambda p, q: tuple(p[i] for i in q))
@@ -73,8 +79,15 @@ def test_the_multiplication_modulo_five():
 
 def test_a_group_with_new_numbers_is_recognized():
     rng = random.Random(0)
-    for s in (S4, clocks(24), clocks(2, 2, 2, 2), twisted(12, 2, -1), twisted(7, 3, 2),
-              clocks(1), clocks(2, 12)):
+    for s in (
+        S4,
+        clocks(24),
+        clocks(2, 2, 2, 2),
+        twisted(12, 2, -1),
+        twisted(7, 3, 2),
+        clocks(1),
+        clocks(2, 12),
+    ):
         t = shuffled(s, rng)
         assert works(s, t, renaming(s, t))
 
@@ -108,8 +121,16 @@ def test_the_orders_alone_do_not_decide():
 
 def test_all_answers_come_in_time():
     start = time.thread_time()
-    groups = [S4, clocks(24), clocks(2, 12), clocks(2, 2, 6), twisted(12, 2, -1),
-              twisted(3, 8, -1), twisted(12, 2, 5), twisted(12, 2, 7)]
+    groups = [
+        S4,
+        clocks(24),
+        clocks(2, 12),
+        clocks(2, 2, 6),
+        twisted(12, 2, -1),
+        twisted(3, 8, -1),
+        twisted(12, 2, 5),
+        twisted(12, 2, 7),
+    ]
     same = [[renaming(s, t) is not None for t in groups] for s in groups]
     assert same == [[i == j for j in range(len(groups))] for i in range(len(groups))]
     assert time.thread_time() - start < 5

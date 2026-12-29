@@ -38,7 +38,9 @@ def test_nothing_gets_warmer_than_its_neighbors():
         u = [rng.uniform(-9, 9) for _ in range(12)]
         new = step(u, rng.uniform(0.01, 0.5))
         for i in range(1, 11):
-            assert min(u[i - 1 : i + 2]) - 1e-9 <= new[i] <= max(u[i - 1 : i + 2]) + 1e-9
+            assert (
+                min(u[i - 1 : i + 2]) - 1e-9 <= new[i] <= max(u[i - 1 : i + 2]) + 1e-9
+            )
 
 
 def test_too_long_steps_explode():

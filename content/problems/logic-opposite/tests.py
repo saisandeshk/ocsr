@@ -45,7 +45,10 @@ def random_formula(rng, depth, names=()):
 def random_world(rng):
     things = list("pqr")[: rng.randint(0, 3)]
     pairs = {p for p in product(things, repeat=2) if rng.random() < 0.5}
-    return things, {"knows": pairs, "tall": {(t,) for t in things if rng.random() < 0.5}}
+    return things, {
+        "knows": pairs,
+        "tall": {(t,) for t in things if rng.random() < 0.5},
+    }
 
 
 def faults(f):
@@ -120,10 +123,17 @@ def test_the_definition_of_a_limit_is_turned_around():
 def test_a_condition_with_a_not_inside_is_cleaned_as_well():
     P, Q = ("P", "x"), ("Q", "x")
     f = ("all", "x", ("if", ("not", ("and", P, Q)), ("if", P, Q)))
-    want = ("some", "x", ("and", ("or", ("not", P), ("not", Q)), ("and", P, ("not", Q))))
+    want = (
+        "some",
+        "x",
+        ("and", ("or", ("not", P), ("not", Q)), ("and", P, ("not", Q))),
+    )
     assert negate(f) == want
     assert negate(("not", ("all", "x", ("if", P, Q)))) == (
-        "all", "x", ("or", ("not", P), Q))
+        "all",
+        "x",
+        ("or", ("not", P), Q),
+    )
 
 
 def test_the_opposite_is_true_exactly_when_the_sentence_is_false():

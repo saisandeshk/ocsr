@@ -8,7 +8,9 @@ is_distance, size, digits = mod.is_distance, mod.size, mod.digits
 
 
 def some_fractions(rng, count, most=200):
-    return [Fraction(rng.randint(-most, most), rng.randint(1, most)) for _ in range(count)]
+    return [
+        Fraction(rng.randint(-most, most), rng.randint(1, most)) for _ in range(count)
+    ]
 
 
 def test_the_size_of_powers_and_others():

@@ -18,8 +18,11 @@ def count(corners):
             crossed = False
             for (px, py), (qx, qy) in sides:
                 turn = (qx - px) * (y - py) - (qy - py) * (x - px)
-                if (turn == 0 and min(px, qx) <= x <= max(px, qx)
-                        and min(py, qy) <= y <= max(py, qy)):
+                if (
+                    turn == 0
+                    and min(px, qx) <= x <= max(px, qx)
+                    and min(py, qy) <= y <= max(py, qy)
+                ):
                     edge += 1
                     break
                 # A ray to the right crosses the side.
@@ -33,7 +36,9 @@ def count(corners):
 def star(rng, n, size):
     """A field without crossings: its corners stand around a point by their angle."""
     while True:
-        points = {(rng.randint(-size, size), rng.randint(-size, size)) for _ in range(n)}
+        points = {
+            (rng.randint(-size, size), rng.randint(-size, size)) for _ in range(n)
+        }
         points = [p for p in points if p != (0, 0)]
         angles = sorted((math.atan2(y, x), x, y) for x, y in points)
         gaps = [b[0] - a[0] for a, b in zip(angles, angles[1:])]

@@ -50,7 +50,10 @@ def test_one_flip_does_no_harm():
         assert len(word) == 2**r - 1 and list(read(word)) == data
         for i in rng.sample(range(1, 2**r), min(20, 2**r - 1)):
             assert syndrome(flip(word, i)) == i
-            assert list(repair(flip(word, i))) == word and list(read(flip(word, i))) == data
+            assert (
+                list(repair(flip(word, i))) == word
+                and list(read(flip(word, i))) == data
+            )
 
 
 def test_two_flips_lead_to_a_wrong_word():

@@ -11,7 +11,14 @@ F = Fraction
 
 
 def test_two_against_two_by_hand():
-    assert [bool(ahead(2, 2, n)) for n in range(1, 7)] == [False, True, True, True, False, False]
+    assert [bool(ahead(2, 2, n)) for n in range(1, 7)] == [
+        False,
+        True,
+        True,
+        True,
+        False,
+        False,
+    ]
 
 
 def test_a_fraction_as_the_base():

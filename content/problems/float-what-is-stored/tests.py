@@ -15,8 +15,10 @@ def pattern(x):
 
 def some_floats(seed, count):
     rng = random.Random(seed)
-    return [rng.choice((1, -1)) * math.ldexp(1 + rng.random(), rng.randint(-60, 60))
-            for _ in range(count)]
+    return [
+        rng.choice((1, -1)) * math.ldexp(1 + rng.random(), rng.randint(-60, 60))
+        for _ in range(count)
+    ]
 
 
 def test_the_values_of_known_numbers():
@@ -38,7 +40,7 @@ def test_stored_numbers_find_themselves():
 def test_fractions_go_to_the_closest_neighbor():
     rng = random.Random(2)
     for _ in range(300):
-        x = Fraction(rng.randint(-10**9, 10**9), rng.randint(1, 10**9))
+        x = Fraction(rng.randint(-(10**9), 10**9), rng.randint(1, 10**9))
         found = nearest(x)
         # Division of two whole numbers is rounded correctly by the machine.
         assert found == pattern(x.numerator / x.denominator), x
@@ -60,7 +62,12 @@ def test_rounding_up_to_the_next_power():
 
 def test_the_sum_as_the_processor_makes_it():
     a, b = some_floats(3, 500), some_floats(4, 500)
-    for x, y in list(zip(a, b)) + [(0.1, 0.2), (2.0**53, 1.0), (1.0, 2.0**-53), (1e16, 1.0)]:
+    for x, y in list(zip(a, b)) + [
+        (0.1, 0.2),
+        (2.0**53, 1.0),
+        (1.0, 2.0**-53),
+        (1e16, 1.0),
+    ]:
         assert add(pattern(x), pattern(y)) == pattern(x + y), (x, y)
 
 

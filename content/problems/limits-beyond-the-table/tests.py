@@ -70,17 +70,23 @@ def test_all_cases_agree_with_values_near_the_point():
     kinds = set()
     for _ in range(200):
         a, m, n = rng.randint(-3, 3), rng.randint(0, 3), rng.randint(0, 3)
-        p, q = with_factor(random_rest(rng, a), a, m), with_factor(random_rest(rng, a), a, n)
+        p, q = (
+            with_factor(random_rest(rng, a), a, m),
+            with_factor(random_rest(rng, a), a, n),
+        )
         h = F(1, 10**9)
         # Exact values on both sides, very close to the point.
-        right, left = value(p, a + h) / value(q, a + h), value(p, a - h) / value(q, a - h)
+        right, left = (
+            value(p, a + h) / value(q, a + h),
+            value(p, a - h) / value(q, a - h),
+        )
         found = limit(p, q, a)
         if found is None:
             assert right * left < 0 and abs(right) > 10**5
         elif found == inf:
             assert min(right, left) > 10**5
         elif found == -inf:
-            assert max(right, left) < -10**5
+            assert max(right, left) < -(10**5)
         else:
             assert abs(right - found) < 1e-4 and abs(left - found) < 1e-4
         kinds.add(str(found) if found in (None, inf, -inf) else "number")

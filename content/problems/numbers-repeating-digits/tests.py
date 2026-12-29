@@ -67,7 +67,9 @@ def test_lists_become_exact_fractions():
 
 def test_nine_repeated_is_one():
     assert fraction([], [9]) == 1 and fraction([4], [9]) == Fraction(1, 2)
-    assert fraction([], [1], base=2) == 1 and fraction([], [9], base=16) == Fraction(3, 5)
+    assert fraction([], [1], base=2) == 1 and fraction([], [9], base=16) == Fraction(
+        3, 5
+    )
 
 
 def test_lists_that_are_longer_than_necessary():

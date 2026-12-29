@@ -34,7 +34,9 @@ def test_the_law_followed_in_small_steps():
     for _ in range(20):
         start, room = rng.uniform(-10, 100), rng.uniform(0, 30)
         k, t = rng.uniform(0.01, 0.2), rng.uniform(1, 20)
-        assert close(cool(start, room, k, t), in_small_steps(start, room, k, t), rel=1e-5)
+        assert close(
+            cool(start, room, k, t), in_small_steps(start, room, k, t), rel=1e-5
+        )
 
 
 def test_the_rate_from_two_temperatures():

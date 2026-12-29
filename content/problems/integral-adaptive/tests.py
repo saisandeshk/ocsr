@@ -65,14 +65,29 @@ def test_a_smooth_function_needs_few_calls():
 
 
 def test_a_rough_tolerance_costs_less():
-    calls = [len(check(lambda x: math.exp(-50 * (x - 0.4) ** 2), 0, 1,
-                       math.sqrt(math.pi / 200) * (math.erf(math.sqrt(18))
-                                                   + math.erf(math.sqrt(8))), tolerance))
-             for tolerance in (1e-4, 1e-7, 1e-10)]
+    calls = [
+        len(
+            check(
+                lambda x: math.exp(-50 * (x - 0.4) ** 2),
+                0,
+                1,
+                math.sqrt(math.pi / 200)
+                * (math.erf(math.sqrt(18)) + math.erf(math.sqrt(8))),
+                tolerance,
+            )
+        )
+        for tolerance in (1e-4, 1e-7, 1e-10)
+    ]
     assert calls[0] < calls[1] < calls[2]
 
 
 def test_no_integration_from_a_library():
-    names = {n.name for node in ast.walk(ast.parse(Path(mod.__file__).read_text()))
-             if isinstance(node, (ast.Import, ast.ImportFrom)) for n in node.names}
-    assert not any(n.split(".")[0] in ("scipy", "numpy", "quad", "mpmath") for n in names)
+    names = {
+        n.name
+        for node in ast.walk(ast.parse(Path(mod.__file__).read_text()))
+        if isinstance(node, (ast.Import, ast.ImportFrom))
+        for n in node.names
+    }
+    assert not any(
+        n.split(".")[0] in ("scipy", "numpy", "quad", "mpmath") for n in names
+    )

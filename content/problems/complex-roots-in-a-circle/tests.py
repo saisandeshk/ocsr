@@ -35,8 +35,10 @@ def test_a_line_that_does_not_go_around_zero():
 
 def test_a_line_that_goes_around_several_times():
     for n in (-7, -2, 1, 5):
-        spiral = [cmath.rect(1 + 0.5 * math.sin(k), n * math.tau * k / 100)
-                  for k in range(100)]
+        spiral = [
+            cmath.rect(1 + 0.5 * math.sin(k), n * math.tau * k / 100)
+            for k in range(100)
+        ]
         assert laps(spiral) == n
 
 
@@ -86,10 +88,16 @@ def test_roots_close_to_the_circle():
 def test_the_large_circle_contains_all_roots():
     rng = random.Random(1)
     for _ in range(200):
-        roots = [random_point(rng, rng.choice((0.1, 1, 30))) for _ in range(rng.randint(1, 12))]
+        roots = [
+            random_point(rng, rng.choice((0.1, 1, 30)))
+            for _ in range(rng.randint(1, 12))
+        ]
         f = expand(roots, random_point(rng, 5) + 6)
         r = radius_for_all(f)
         assert max(map(abs, roots)) <= r * (1 + 1e-9)
         assert r <= 2 + 2 * max(abs(c / f[-1]) for c in f)
     # Here the largest root is close to 1 + max: the golden ratio, and 1.9276.
-    assert radius_for_all([-1, -1, 1]) >= 1.618033 and radius_for_all([-1, -1, -1, -1, 1]) > 1.9275
+    assert (
+        radius_for_all([-1, -1, 1]) >= 1.618033
+        and radius_for_all([-1, -1, -1, -1, 1]) > 1.9275
+    )

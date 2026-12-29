@@ -12,12 +12,28 @@ convolve = np.convolve
 @contextmanager
 def by_hand():
     """Switches off what is ready made."""
+
     def no(*_, **__):
         raise AssertionError("write the transform yourself")
 
-    ready = [mock.patch.object(np.fft, name, no) for name in
-             ("fft", "ifft", "rfft", "irfft", "fftn", "ifftn", "fft2", "ifft2", "hfft", "ihfft")]
-    ready += [mock.patch.object(np, name, no) for name in ("convolve", "correlate", "polymul")]
+    ready = [
+        mock.patch.object(np.fft, name, no)
+        for name in (
+            "fft",
+            "ifft",
+            "rfft",
+            "irfft",
+            "fftn",
+            "ifftn",
+            "fft2",
+            "ifft2",
+            "hfft",
+            "ihfft",
+        )
+    ]
+    ready += [
+        mock.patch.object(np, name, no) for name in ("convolve", "correlate", "polymul")
+    ]
     for one in ready:
         one.start()
     try:
@@ -103,4 +119,6 @@ def test_many_numbers_in_a_second():
     y = fast(x)
     assert time.thread_time() - start < 1
     k = 12345
-    assert np.isclose(y[k], np.sum(x * np.exp(-2j * np.pi * k * np.arange(2**17) / 2**17)))
+    assert np.isclose(
+        y[k], np.sum(x * np.exp(-2j * np.pi * k * np.arange(2**17) / 2**17))
+    )

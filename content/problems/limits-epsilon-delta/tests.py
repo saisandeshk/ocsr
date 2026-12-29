@@ -15,7 +15,9 @@ def value(coefficients, x):
 
 
 def random_polynomial(rng):
-    return [F(rng.randint(-20, 20), rng.randint(1, 5)) for _ in range(rng.randint(1, 7))]
+    return [
+        F(rng.randint(-20, 20), rng.randint(1, 5)) for _ in range(rng.randint(1, 7))
+    ]
 
 
 def defeated(coefficients, a, epsilon, d):

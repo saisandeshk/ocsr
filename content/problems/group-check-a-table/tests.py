@@ -7,7 +7,13 @@ from _load import load_solution
 mod = load_solution(__file__)
 table_of, flaw, orders = mod.table_of, mod.flaw, mod.orders
 
-TRAP = [[0, 1, 2, 3, 4], [1, 0, 3, 4, 2], [2, 4, 0, 1, 3], [3, 2, 4, 0, 1], [4, 3, 1, 2, 0]]
+TRAP = [
+    [0, 1, 2, 3, 4],
+    [1, 0, 3, 4, 2],
+    [2, 4, 0, 1, 3],
+    [3, 2, 4, 0, 1],
+    [4, 3, 1, 2, 0],
+]
 
 
 def clock(n):
@@ -28,7 +34,9 @@ def is_true(table, report):
 
 
 def test_the_table_of_a_clock():
-    assert [list(row) for row in table_of(range(5), lambda x, y: (x + y) % 5)] == clock(5)
+    assert [list(row) for row in table_of(range(5), lambda x, y: (x + y) % 5)] == clock(
+        5
+    )
 
 
 def test_the_table_of_other_things():

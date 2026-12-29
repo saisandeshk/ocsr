@@ -41,8 +41,12 @@ def test_the_slopes_of_a_curved_system():
 
 
 def test_points_of_rest_near_a_guess():
-    for guess, want in [((0.1, 0.1), (0, 0)), ((3.1, 0.1), (3, 0)), ((0.1, 1.9), (0, 2)),
-                        ((0.9, 1.2), (1, 1))]:
+    for guess, want in [
+        ((0.1, 0.1), (0, 0)),
+        ((3.1, 0.1), (3, 0)),
+        ((0.1, 1.9), (0, 2)),
+        ((0.9, 1.2), (1, 1)),
+    ]:
         assert math.dist(rest(rivals, *guess), want) < 1e-9
     assert math.dist(rest(pendulum, 3, 0.1), (math.pi, 0)) < 1e-9
 
@@ -70,12 +74,17 @@ def test_the_verdict_agrees_with_what_happens():
     while len(seen) < 5 or rng.random() < 0.95:
         m = [rng.uniform(-2, 2) for _ in range(4)]
         trace, determinant = m[0] + m[3], m[0] * m[3] - m[1] * m[2]
-        if abs(trace) < 0.4 or abs(determinant) < 0.3 or abs(trace**2 - 4 * determinant) < 0.3:
+        if (
+            abs(trace) < 0.4
+            or abs(determinant) < 0.3
+            or abs(trace**2 - 4 * determinant) < 0.3
+        ):
             continue
         curved = lambda x, y: (m[0] * x + m[1] * y + x * y, m[2] * x + m[3] * y - x * x)
         word = verdict(curved, 0, 0)
         seen.add(word)
-        # Tiny pushes in many directions, followed forward and backward in time. So close
+        # Tiny pushes in many directions, followed forward and backward in time.
+        # So close
         # to the point the curved terms play no role.
         pushes = [(1e-6 * math.cos(k), 1e-6 * math.sin(k)) for k in range(12)]
         ahead = [math.hypot(*follow(linear(*m), *p, 12)) for p in pushes]

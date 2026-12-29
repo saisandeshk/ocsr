@@ -19,8 +19,12 @@ def nearest(n, arrows):
 
 def space(n, near):
     """All sets that contain the neighborhood of each of their points."""
-    return [frozenset(s) for k in range(n + 1) for s in combinations(range(n), k)
-            if all(near[x] <= set(s) for x in s)]
+    return [
+        frozenset(s)
+        for k in range(n + 1)
+        for s in combinations(range(n), k)
+        if all(near[x] <= set(s) for x in s)
+    ]
 
 
 def some_space(n, rng, count):
@@ -37,8 +41,12 @@ def same(parts, want):
 def test_all_topologies_on_three_points():
     middle = [frozenset(s) for k in (1, 2) for s in combinations(range(3), k)]
     ends = [frozenset(), frozenset(range(3))]
-    good = [ends + list(some) for k in range(7) for some in combinations(middle, k)
-            if is_topology(3, ends + list(some))]
+    good = [
+        ends + list(some)
+        for k in range(7)
+        for some in combinations(middle, k)
+        if is_topology(3, ends + list(some))
+    ]
     # The numbers are known: 29 topologies, and 19 of them in one piece.
     assert len(good) == 29 and sum(len(pieces(3, opens)) == 1 for opens in good) == 19
 
@@ -105,7 +113,9 @@ def test_a_connected_space_stays_in_one_piece():
     near2, two = nearest(4, [(0, 1), (2, 3)]), None
     two = space(4, near2)
     assert len(pieces(4, ring)) == 1 and same(pieces(4, two), [[0, 1], [2, 3]])
-    found = [f for f in product(range(4), repeat=4) if is_continuous(list(f), ring, two)]
+    found = [
+        f for f in product(range(4), repeat=4) if is_continuous(list(f), ring, two)
+    ]
     assert found and all(set(f) <= {0, 1} or set(f) <= {2, 3} for f in found)
 
 

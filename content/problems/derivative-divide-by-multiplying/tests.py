@@ -19,8 +19,24 @@ class Whole(int):
     __mod__ = __rmod__ = __divmod__ = __rdivmod__ = _no
 
 
-for name in ("add", "radd", "sub", "rsub", "mul", "rmul", "lshift", "rlshift", "rshift", "rrshift",
-             "neg", "abs", "and", "or", "xor"):
+for name in (
+    "add",
+    "radd",
+    "sub",
+    "rsub",
+    "mul",
+    "rmul",
+    "lshift",
+    "rlshift",
+    "rshift",
+    "rrshift",
+    "neg",
+    "abs",
+    "and",
+    "or",
+    "xor",
+):
+
     def keep(self, *others, _plain=getattr(int, f"__{name}__")):
         return Whole(_plain(self, *others))
 
@@ -73,7 +89,12 @@ def test_large_quotients_without_division():
         d = rng.randrange(1, 10 ** rng.randint(1, 300))
         q = quotient(Whole(n), Whole(d))
         assert 0 <= n - int(q) * d < d
-    for n, d in ((10**50, 10**25), (10**50 - 1, 10**25), (2**200, 2**100 - 1), (2**200 - 1, 1)):
+    for n, d in (
+        (10**50, 10**25),
+        (10**50 - 1, 10**25),
+        (2**200, 2**100 - 1),
+        (2**200 - 1, 1),
+    ):
         assert 0 <= n - int(quotient(Whole(n), Whole(d))) * d < d
 
 

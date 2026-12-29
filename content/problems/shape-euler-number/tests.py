@@ -8,13 +8,24 @@ mod = load_solution(__file__)
 euler, is_closed, kind = mod.euler, mod.is_closed, mod.kind
 
 BALL = list(combinations(range(4), 3))
-PLANE = [(0, 1, 2), (0, 2, 3), (0, 3, 4), (0, 4, 5), (0, 5, 1),
-         (1, 2, 4), (2, 3, 5), (3, 4, 1), (4, 5, 2), (5, 1, 3)]
+PLANE = [
+    (0, 1, 2),
+    (0, 2, 3),
+    (0, 3, 4),
+    (0, 4, 5),
+    (0, 5, 1),
+    (1, 2, 4),
+    (2, 3, 5),
+    (3, 4, 1),
+    (4, 5, 2),
+    (5, 1, 3),
+]
 
 
 def sheet(n, m, twist=False):
     """A rectangle of n times m squares, glued to a ring in both directions. With a
     twist, one of the borders is turned over before it is glued."""
+
     def corner(i, j):
         if twist and i >= n:
             j = -j
@@ -31,8 +42,15 @@ def sheet(n, m, twist=False):
 
 def shuffled(triangles, rng):
     """New names for the corners, and everything in another order."""
-    names = {c: k for k, c in enumerate(rng.sample(sorted({c for t in triangles for c in t}),
-                                                  len({c for t in triangles for c in t})))}
+    names = {
+        c: k
+        for k, c in enumerate(
+            rng.sample(
+                sorted({c for t in triangles for c in t}),
+                len({c for t in triangles for c in t}),
+            )
+        )
+    }
     out = [tuple(rng.sample([names[c] for c in t], 3)) for t in triangles]
     rng.shuffle(out)
     return out
@@ -102,14 +120,21 @@ def test_a_single_crosscap_turns_the_handles():
     rng = random.Random(3)
     surface = joined(shuffled(sheet(3, 4), rng), shuffled(PLANE, rng))
     assert kind(surface) == ("crosscaps", 3)
-    assert kind(joined(shuffled(surface, rng), shuffled(PLANE, rng))) == ("crosscaps", 4)
+    assert kind(joined(shuffled(surface, rng), shuffled(PLANE, rng))) == (
+        "crosscaps",
+        4,
+    )
 
 
 def test_finer_triangles_do_not_change_it():
     rng = random.Random(4)
     for surface in (BALL, PLANE, sheet(3, 3), sheet(3, 4, twist=True)):
         fine = refined(surface, rng, 40)
-        assert is_closed(fine) and euler(fine) == euler(surface) and kind(fine) == kind(surface)
+        assert (
+            is_closed(fine)
+            and euler(fine) == euler(surface)
+            and kind(fine) == kind(surface)
+        )
 
 
 def test_twenty_thousand_triangles_in_time():

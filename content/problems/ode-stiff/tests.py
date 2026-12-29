@@ -12,14 +12,18 @@ def close(x, y, rel=1e-9):
 
 def exact(rate, y, t):
     """The solution for g = cos: a wave that lags behind, and a part that dies out."""
+
     def wave(t):
         return (rate * rate * math.cos(t) + rate * math.sin(t)) / (1 + rate * rate)
+
     return wave(t) + (y - wave(0)) * math.exp(-rate * t)
 
 
 def test_two_steps_by_hand():
     # The target is t itself, the rate 2, the step 1/2: h * rate is 1.
-    assert [close(a, b) for a, b in zip(forward(2, lambda t: t, 8, 0.5, 2), [8, 0, 0.5])]
+    assert [
+        close(a, b) for a, b in zip(forward(2, lambda t: t, 8, 0.5, 2), [8, 0, 0.5])
+    ]
     assert forward(2, lambda t: t, 8, 0.5, 2) == [8, 0, 0.5]
     assert backward(2, lambda t: t, 8, 0.5, 2) == [8, 4.25, 2.625]
 
@@ -41,8 +45,10 @@ def test_each_value_fits_to_its_slope():
 
 def test_short_steps_come_close_to_the_solution():
     for method in (forward, backward):
-        errors = [abs(method(20, math.cos, 0.0, 2 / n, n)[-1] - exact(20, 0.0, 2))
-                  for n in (200, 400, 800)]
+        errors = [
+            abs(method(20, math.cos, 0.0, 2 / n, n)[-1] - exact(20, 0.0, 2))
+            for n in (200, 400, 800)
+        ]
         # The order is 1: half of the step gives half of the error.
         assert errors[0] < 1e-2
         assert all(1.9 < a / b < 2.1 for a, b in zip(errors, errors[1:]))

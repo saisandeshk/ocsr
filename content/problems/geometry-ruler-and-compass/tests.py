@@ -6,7 +6,11 @@ from pytest import approx
 from _load import load_solution
 
 mod = load_solution(__file__)
-line_line, line_circle, circle_circle = mod.line_line, mod.line_circle, mod.circle_circle
+line_line, line_circle, circle_circle = (
+    mod.line_line,
+    mod.line_circle,
+    mod.circle_circle,
+)
 midpoint, pentagon = mod.midpoint, mod.pentagon
 
 
@@ -103,7 +107,8 @@ def test_constructions_draw_circles_and_lines(monkeypatch):
     for name in ("line_line", "line_circle", "circle_circle"):
         real = getattr(mod, name)
         monkeypatch.setattr(
-            mod, name, lambda *a, real=real, name=name: drawn.append(name) or real(*a))
+            mod, name, lambda *a, real=real, name=name: drawn.append(name) or real(*a)
+        )
     midpoint((0, 0), (4, 2))
     assert "circle_circle" in drawn and "line_line" in drawn
     drawn.clear()

@@ -35,7 +35,8 @@ def test_every_party_with_five_people():
 def test_the_smallest_and_a_large_party():
     check_hands(2, [])
     check_hands(2, [(1, 0)])
-    # Nearly all numbers of hands occur here: person k shakes hands with all from 99 - k on.
+    # Nearly all numbers of hands occur here: person k shakes hands with all
+    # from 99 - k on.
     check_hands(100, [(a, b) for a, b in combinations(range(100), 2) if a + b >= 99])
 
 

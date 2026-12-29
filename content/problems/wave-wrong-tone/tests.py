@@ -50,8 +50,11 @@ def some_signal(rng, n):
     waves = [(k, rng.uniform(-1, 1), rng.uniform(-1, 1)) for k in range(n // 2 + 1)]
 
     def signal(t):
-        return sum(a * math.cos(2 * math.pi * k * t / n) + b * math.sin(2 * math.pi * k * t / n)
-                   for k, a, b in waves)
+        return sum(
+            a * math.cos(2 * math.pi * k * t / n)
+            + b * math.sin(2 * math.pi * k * t / n)
+            for k, a, b in waves
+        )
 
     return signal
 

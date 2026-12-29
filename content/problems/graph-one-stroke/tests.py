@@ -16,12 +16,17 @@ def draws(way, lines):
 
 def can_be_drawn(lines):
     """Tries everything."""
+
     def go(corner, left):
         return not left or any(
-            go(b if a == corner else a, left[:i] + left[i + 1:])
-            for i, (a, b) in enumerate(left) if corner in (a, b))
+            go(b if a == corner else a, left[:i] + left[i + 1 :])
+            for i, (a, b) in enumerate(left)
+            if corner in (a, b)
+        )
 
-    return any(go(corner, list(lines)) for corner in {c for line in lines for c in line})
+    return any(
+        go(corner, list(lines)) for corner in {c for line in lines for c in line}
+    )
 
 
 def test_the_house_starts_at_the_bottom():
@@ -31,7 +36,15 @@ def test_the_house_starts_at_the_bottom():
 
 
 def test_the_bridges_of_koenigsberg():
-    bridges = [("A", "B"), ("A", "B"), ("A", "C"), ("A", "C"), ("A", "D"), ("B", "D"), ("C", "D")]
+    bridges = [
+        ("A", "B"),
+        ("A", "B"),
+        ("A", "C"),
+        ("A", "C"),
+        ("A", "D"),
+        ("B", "D"),
+        ("C", "D"),
+    ]
     assert stroke(bridges) is None
     # With one more bridge a walk is possible, and with two a round trip.
     more = bridges + [("B", "C")]

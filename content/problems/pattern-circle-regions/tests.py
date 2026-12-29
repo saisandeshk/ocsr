@@ -19,7 +19,9 @@ def side(p, q, r):
 
 def cross_on_paper(a, b, n):
     """The same question, asked of real points on a real circle."""
-    at = [(math.cos(2 * math.pi * i / n), math.sin(2 * math.pi * i / n)) for i in range(n)]
+    at = [
+        (math.cos(2 * math.pi * i / n), math.sin(2 * math.pi * i / n)) for i in range(n)
+    ]
     (p, q), (r, s) = [(at[i], at[j]) for i, j in (a, b)]
     return side(p, q, r) != side(p, q, s) and side(r, s, p) != side(r, s, q)
 
@@ -64,8 +66,11 @@ def test_some_of_the_lines_agree_with_eulers_formula():
     for _ in range(30):
         lines = rng.sample(all_lines(10), rng.randint(1, 20))
         lines = [line[::-1] if rng.random() < 0.5 else line for line in lines]
-        crossings = sum(cross_on_paper(a, b, 10) for a, b in combinations(lines, 2)
-                        if not set(a) & set(b))
+        crossings = sum(
+            cross_on_paper(a, b, 10)
+            for a, b in combinations(lines, 2)
+            if not set(a) & set(b)
+        )
         corners = 10 + crossings
         edges = 10 + len(lines) + 2 * crossings
         assert regions(lines) == edges - corners + 1

@@ -67,8 +67,13 @@ def test_only_shifts_and_additions_are_used():
         for node in ast.walk(function):
             if isinstance(node, (ast.BinOp, ast.AugAssign, ast.UnaryOp)):
                 if isinstance(getattr(node, "right", None), ast.Name) and (
-                        node.right.id in ("int", "float")):
+                    node.right.id in ("int", "float")
+                ):
                     continue
                 assert isinstance(node.op, allowed), ast.unparse(node)
-            assert not (isinstance(node, ast.Name) and node.id in ("math", "pow", "divmod"))
-            assert not (isinstance(node, ast.Constant) and isinstance(node.value, float))
+            assert not (
+                isinstance(node, ast.Name) and node.id in ("math", "pow", "divmod")
+            )
+            assert not (
+                isinstance(node, ast.Constant) and isinstance(node.value, float)
+            )

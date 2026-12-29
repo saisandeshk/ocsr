@@ -57,9 +57,12 @@ def test_the_combination_is_much_better():
 def test_a_helix_in_space_and_a_curve_in_four_dimensions():
     def helix(t):
         return 3 * math.cos(t), 3 * math.sin(t), 4 * t
+
     assert close(length(helix, 0, 10, 500), 50)
     assert close(stairs(helix, 0, math.pi / 2, 20), 6 + 2 * math.pi)
-    assert close(length(lambda t: (*circle(t), *circle(2 * t)), 0, 1, 300), math.sqrt(5))
+    assert close(
+        length(lambda t: (*circle(t), *circle(2 * t)), 0, 1, 300), math.sqrt(5)
+    )
 
 
 def test_the_speed_does_not_matter():
@@ -74,5 +77,6 @@ def test_the_curve_is_not_called_too_often():
     def counted(t):
         calls.append(t)
         return circle(t)
+
     length(counted, 0, 1, 50)
     assert len(calls) <= 101 and max(calls) == 1 and min(calls) == 0

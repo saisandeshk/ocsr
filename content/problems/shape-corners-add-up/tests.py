@@ -9,7 +9,9 @@ mod = load_solution(__file__)
 defects, density, total = mod.defects, mod.density, mod.total
 
 TETRA = np.array([[1, 1, 1], [1, -1, -1], [-1, 1, -1], [-1, -1, 1]], float)
-OCTA = np.array([[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]], float)
+OCTA = np.array(
+    [[1, 0, 0], [-1, 0, 0], [0, 1, 0], [0, -1, 0], [0, 0, 1], [0, 0, -1]], float
+)
 OCTA_FACES = [(a, b, c) for a in (0, 1) for b in (2, 3) for c in (4, 5)]
 
 
@@ -19,7 +21,9 @@ def doughnut(m, n, large, small):
         for j in range(n):
             u, v = 2 * math.pi * i / m, 2 * math.pi * j / n
             reach = large + small * math.cos(v)
-            points.append((reach * math.cos(u), reach * math.sin(u), small * math.sin(v)))
+            points.append(
+                (reach * math.cos(u), reach * math.sin(u), small * math.sin(v))
+            )
             a, b = i * n + j, (i + 1) % m * n + j
             c, d = i * n + (j + 1) % n, (i + 1) % m * n + (j + 1) % n
             faces += [(a, b, d), (c, a, d)]
@@ -32,8 +36,10 @@ def by_hand(points, faces, corner):
     for t in faces:
         if corner in t:
             b, c = [x for x in t if x != corner]
-            x, y, z = [math.dist(points[p], points[q]) for p, q in
-                       ((corner, b), (corner, c), (b, c))]
+            x, y, z = [
+                math.dist(points[p], points[q])
+                for p, q in ((corner, b), (corner, c), (b, c))
+            ]
             turn += math.acos((x * x + y * y - z * z) / (2 * x * y))
             s = (x + y + z) / 2
             space += math.sqrt(s * (s - x) * (s - y) * (s - z))
@@ -50,7 +56,9 @@ def test_a_flat_corner_has_no_curvature():
     points = np.vstack([TETRA, TETRA[:3].mean(axis=0)])
     faces = [(0, 1, 4), (1, 2, 4), (2, 0, 4), (0, 1, 3), (1, 2, 3), (0, 2, 3)]
     found = defects(points, faces)
-    assert np.allclose(found, [math.pi] * 4 + [0], atol=1e-9) and total(points, faces) == 2
+    assert (
+        np.allclose(found, [math.pi] * 4 + [0], atol=1e-9) and total(points, faces) == 2
+    )
 
 
 def test_dented_solids_against_a_measurement_by_hand():

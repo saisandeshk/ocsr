@@ -36,8 +36,12 @@ def test_factorials_as_areas():
 
 
 def test_areas_with_pi():
-    assert close(to_infinity(lambda x: 1 / (1 + x * x) if x < 1e150 else 0.0), math.pi / 2)
-    assert close(to_infinity(lambda x: math.exp(-min(x, 1e9) ** 2)), math.sqrt(math.pi) / 2)
+    assert close(
+        to_infinity(lambda x: 1 / (1 + x * x) if x < 1e150 else 0.0), math.pi / 2
+    )
+    assert close(
+        to_infinity(lambda x: math.exp(-(min(x, 1e9) ** 2))), math.sqrt(math.pi) / 2
+    )
     assert close(to_infinity(lambda x: math.exp(-x) / math.sqrt(x)), math.sqrt(math.pi))
     assert close(to_infinity(lambda x: 1 / (math.sqrt(x) * (1 + x))), math.pi)
 
@@ -66,11 +70,18 @@ def test_few_calls_and_never_at_zero():
             assert x > 0
             seen.append(x)
             return math.exp(-x)
+
         call(f)
         assert 10 < len(seen) <= 1000
 
 
 def test_no_integration_from_a_library():
-    names = {n.name for node in ast.walk(ast.parse(Path(mod.__file__).read_text()))
-             if isinstance(node, (ast.Import, ast.ImportFrom)) for n in node.names}
-    assert not any(n.split(".")[0] in ("scipy", "numpy", "quad", "mpmath") for n in names)
+    names = {
+        n.name
+        for node in ast.walk(ast.parse(Path(mod.__file__).read_text()))
+        if isinstance(node, (ast.Import, ast.ImportFrom))
+        for n in node.names
+    }
+    assert not any(
+        n.split(".")[0] in ("scipy", "numpy", "quad", "mpmath") for n in names
+    )

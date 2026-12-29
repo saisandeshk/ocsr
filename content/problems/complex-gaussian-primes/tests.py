@@ -18,8 +18,11 @@ def norm(z):
 def right_division(z, w):
     q, r = divide(z, w)
     product = times(q, w)
-    return (z == (product[0] + r[0], product[1] + r[1]) and 2 * norm(r) <= norm(w)
-            and all(type(x) is int for x in (*q, *r)))
+    return (
+        z == (product[0] + r[0], product[1] + r[1])
+        and 2 * norm(r) <= norm(w)
+        and all(type(x) is int for x in (*q, *r))
+    )
 
 
 def test_a_division_without_a_remainder():
@@ -38,7 +41,7 @@ def test_the_remainder_is_small_for_all_small_numbers():
 def test_the_remainder_is_small_for_huge_numbers():
     rng = random.Random(0)
     for _ in range(100):
-        a, b, c, d = (rng.randint(-10**100, 10**100) for _ in range(4))
+        a, b, c, d = (rng.randint(-(10**100), 10**100) for _ in range(4))
         assert right_division((a, b), (c, d))
         assert right_division((a, b), (c % 10**40 + 1, d % 10**40))
 
@@ -70,9 +73,13 @@ def test_a_common_factor_comes_out_again():
 
 
 def test_all_primes_below_two_thousand():
-    primes = [n for n in range(2, 2000) if all(n % k for k in range(2, int(n**0.5) + 1))]
+    primes = [
+        n for n in range(2, 2000) if all(n % k for k in range(2, int(n**0.5) + 1))
+    ]
     for p in primes:
-        want = [(a, b) for a in range(1, 45) for b in range(a, 45) if a * a + b * b == p]
+        want = [
+            (a, b) for a in range(1, 45) for b in range(a, 45) if a * a + b * b == p
+        ]
         assert two_squares(p) == (want[0] if want else None), p
 
 
