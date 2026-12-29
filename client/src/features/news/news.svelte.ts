@@ -52,6 +52,11 @@ export const editions: { day: string; line: string; note?: string; things: Thing
         title: "Begin again, and take back",
         text: "A problem can be started over from its empty file, and one press brings your text back. An answer under a question is taken back by pressing it once more. Practice can leave out what you have solved, and Review shows what the coming two weeks bring.",
       },
+      {
+        title: "A station says what it has",
+        text: "At the top of its page stand its parts, how much of each is done, and one press leads there. They stay in sight on the way down.",
+        try: { label: "Data Structures", run: () => go("/topic/data-structures") },
+      },
     ],
   },
   {

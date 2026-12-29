@@ -189,3 +189,21 @@ test("practice shows only what is still open, if one wants that", async (t) => {
   await shown(page, row);
   assert.deepEqual(a.errors, []);
 });
+
+test("a station says what it has and leads there, and an address that leads nowhere says so", async (t) => {
+  if (!here) return t.skip("the material is not on this machine");
+  const { page } = a;
+  await a.go("/topic/data-structures");
+  const parts = page.getByRole("navigation", { name: "On this page" });
+  await parts.getByRole("button", { name: /^Practice/ }).click();
+  await page.waitForFunction(() => {
+    const top = document.querySelector('section[aria-label="Practice"]')!.getBoundingClientRect().top;
+    return top < innerHeight / 2;
+  });
+  assert.ok(await page.evaluate(() => !!document.activeElement?.closest('section[aria-label="Practice"]')));
+  await shown(page, parts);
+  await a.go("/no-such-place");
+  await shown(page, page.getByText("There is nothing at this address"));
+  await page.getByRole("main").getByRole("button", { name: "Go to the desk" }).click();
+  await shown(page, page.getByLabel("Paste a link, or name something new"));
+});

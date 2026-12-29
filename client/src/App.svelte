@@ -1,5 +1,5 @@
 <script lang="ts">
-  import { command, keyboard } from "./core/commands.svelte";
+  import { command, keyboard, run } from "./core/commands.svelte";
   import { desk, make } from "./core/desk.svelte";
   import { emit } from "./core/events.svelte";
   import { screens } from "./core/registry";
@@ -8,9 +8,13 @@
   import Palette from "./shell/Palette.svelte";
   import Settings from "./shell/Settings.svelte";
   import TopBar from "./shell/TopBar.svelte";
+  import Blank from "./ui/Blank.svelte";
+  import Button from "./ui/Button.svelte";
   import Lazy from "./ui/Lazy.svelte";
   import Toasts from "./ui/Toasts.svelte";
   const screen = $derived(screens.get(route.view) || screens.get("home")!);
+  /** An address that leads nowhere, such as one that was mistyped or is from long ago. */
+  const lost = $derived(!!route.view && route.view !== "w" && !screens.has(route.view));
   $effect(() => {
     document.title = route.view === "w" ? desk.ws?.name || "ocsr" : `${screen.title()} · ocsr`;
   });
@@ -39,7 +43,14 @@
 <div class="app">
   <TopBar />
   <main class="screen">
-    {#if route.view === "w"}<DeskScreen />{:else}{#key route.view}<Lazy load={screen.load} />{/key}{/if}
+    {#if route.view === "w"}<DeskScreen />{:else if lost}<Blank page title="There is nothing at this address">
+        What you were looking for may have another name by now.{#snippet action()}<Button
+            look="solid"
+            onclick={() => go("/")}
+          >
+            Go to the desk
+          </Button><Button onclick={() => run("palette.open")}>Search</Button>{/snippet}
+      </Blank>{:else}{#key route.view}<Lazy load={screen.load} />{/key}{/if}
   </main>
 </div>
 <Palette /><Settings /><Toasts />

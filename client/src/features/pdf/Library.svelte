@@ -338,7 +338,9 @@
                 {#if b.bad}{#if b.locked}<Lock size={18} strokeWidth={1.5} />{:else}<FileWarning
                       size={18}
                       strokeWidth={1.5}
-                    />{/if}<small>{b.bad}</small>{:else}<Thumb id={b.id} dark={look.dark} />{#if done(b)}<i class="how">
+                    />{/if}<small>{b.bad}</small>{:else}<span class="blank" aria-hidden="true">
+                    <b>{b.title}</b>{b.by ?? ""}
+                  </span><Thumb id={b.id} dark={look.dark} />{#if done(b)}<i class="how">
                       <i style:width={done(b) + "%"}></i>
                     </i>{/if}{/if}
               </span>
@@ -710,5 +712,33 @@
     .note {
       flex-wrap: wrap;
     }
+  }
+  /* What a cover says until its picture has come. */
+  .blank {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    padding: 14px 12px;
+    overflow: hidden;
+    color: var(--ink-4);
+    font: 400 11px/1.35 var(--sans);
+    text-align: left;
+    border-left: 3px solid var(--path-mid);
+  }
+  .cover:has(> :global(canvas.here)) .blank {
+    opacity: 0;
+    transition: opacity var(--fast) var(--fast);
+  }
+  .blank b {
+    display: -webkit-box;
+    overflow: hidden;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 6;
+    line-clamp: 6;
+    color: var(--ink-3);
+    font: 600 14px/1.25 var(--sans);
+    letter-spacing: -0.01em;
   }
 </style>

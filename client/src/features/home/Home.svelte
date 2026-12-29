@@ -18,6 +18,8 @@
   import Lines from "../map/Lines.svelte";
   import OnRoute from "../route/Home.svelte";
   import { routeOf } from "../route/route.svelte";
+  import { gym } from "../gym/gym.svelte";
+  import { hunts } from "../hunt/hunts.svelte";
   import OnShelf from "../shelf/Home.svelte";
   import Today from "../today/Home.svelte";
   import { today as plan } from "../today/today.svelte";
@@ -119,6 +121,7 @@
   /** The route for whoever does not know yet where to go. */
   const begin = $derived(roadmap.atlas?.routes.find((r) => r.asked));
   const week = () => import("../days/Week.svelte");
+  const planned = (ref?: string) => !!ref && plan.steps.some((s) => s.ref === ref);
   /** What waits for you today: lines that belong together. */
   const waiting = $derived(
     slots.filter(
@@ -126,7 +129,9 @@
         s.place === "home" &&
         (s.when?.() ?? true) &&
         // What is one of today's steps already need not be said twice.
-        !(plan.steps.length && s.id === "review"),
+        !(plan.steps.length && s.id === "review") &&
+        !(s.id === "gym" && planned(gym.next?.ref)) &&
+        !(s.id === "hunt" && planned(hunts.today?.hunt.id)),
     ),
   );
 </script>

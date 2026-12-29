@@ -1,5 +1,6 @@
 <script lang="ts">
   // Everything about one topic: where it sits, what it is, what to do next, and all there is to learn, build, solve, read and watch.
+  import { calm } from "../../core/calm";
   import { ArrowRight, BookOpen, Check, ChevronRight, Circle, FileText, Globe, Play, Undo2 } from "@lucide/svelte";
   import type { Knowledge } from "../../../../shared/review";
   import type { Resource, Topic } from "../../../../shared/types";
@@ -177,6 +178,12 @@
   );
   let wordy = $state<Record<string, boolean>>({});
   // With room for two columns, where it sits stands beside what it is, and the lessons begin higher up.
+  /** To one of the parts of this page, and the keys go along. */
+  function jump(title: string) {
+    const s = page?.querySelector<HTMLElement>(`section[aria-label="${title}"]`);
+    s?.scrollIntoView({ block: "start", behavior: calm() ? "instant" : "smooth" });
+    s?.querySelector<HTMLElement>("button, a")?.focus({ preventScroll: true });
+  }
   let w = $state(0);
   const two = $derived(sections.length > 0 && w >= 1080);
   // When the two are nearly of a height, what follows them begins on the same line.
@@ -241,6 +248,14 @@
         </div>
       </header>
       {#if !two}{@render sits()}{/if}
+      {#if sections.length + (shelves.length && !two ? 1 : 0) > 1}<nav class="parts" aria-label="On this page">
+          {#each sections as s (s.id)}{const all = $derived(s.groups.reduce((n, g) => n + g.rows.length, 0)),
+              n = $derived(s.groups.reduce((n, g) => n + tally(s.id, g), 0))}<button onclick={() => jump(s.title)}>
+              {s.title}<span class="num">{n ? `${n} of ` : ""}{all}</span><i style:scale="{n / all} 1"></i>
+            </button>{/each}{#if shelves.length && !two}<button onclick={() => jump(shelves[0].title)}>
+              {shelves[0].title}<span class="num">{shelves[0].list.length}</span>
+            </button>{/if}
+        </nav>{/if}
       {#if sections.length}<div class="main">
           {#each sections as s (s.id)}<section aria-label={s.title}>
               <h2>{s.title}</h2>
@@ -433,6 +448,46 @@
   }
   section + section {
     margin-top: 34px;
+  }
+  section {
+    scroll-margin-top: 58px;
+  }
+  /* What there is here, and how much of it is done. It stays in sight on the way down. */
+  .parts {
+    position: sticky;
+    z-index: 3;
+    top: 0;
+    display: flex;
+    gap: 4px;
+    margin: -6px -10px -18px;
+    padding: 6px 0;
+    background: var(--surface);
+    border-bottom: 1px solid var(--line);
+  }
+  .parts button {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    height: 32px;
+    padding: 0 10px;
+    border-radius: var(--r-2);
+    color: var(--ink-2);
+    font: var(--t-strong);
+    white-space: nowrap;
+  }
+  .parts button:hover {
+    background: var(--hover);
+    color: var(--ink);
+  }
+  .parts i {
+    position: absolute;
+    left: 10px;
+    right: 10px;
+    bottom: -7px;
+    height: 2px;
+    transform-origin: left;
+    background: var(--path);
   }
   .group {
     border-top: 1px solid var(--line);
