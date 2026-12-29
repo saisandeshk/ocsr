@@ -108,6 +108,8 @@ topics:
     lessons:
       building-ml-software: [3, 4]
       system-design: [22, modularity-cohesion-and-coupling-metrics, connascence]
+    problems:
+      - desk/software-construction
     tests:
       - programming/testing-debugging-reproducibility: [test-design-oracles-doubles, property-based-testing, regressions-flaky-tests, debugging-hypotheses]
       - programming/interfaces-data-apis: [typed-boundaries-config, service-boundaries-cli]
