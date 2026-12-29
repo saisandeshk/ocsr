@@ -85,4 +85,9 @@ calculus-single-variable:
   title: Geometry, circles, functions and limits
   problems:
     [geometry-tiles-at-a-corner, geometry-snowflake, geometry-area-by-counting, geometry-ruler-and-compass,
-    geometry-pi-between, geometry-three-mirrors]
+    geometry-pi-between, geometry-three-mirrors, trig-sunflower, trig-waves-to-silence, trig-solve-a-triangle,
+    trig-sine-by-halving, trig-cordic]
+linear-algebra:
+  title: The complex plane
+  problems:
+    [complex-paper-dragon, complex-cubic-detour, complex-count-with-a-wheel, complex-gaussian-primes, complex-roots-in-a-circle]
