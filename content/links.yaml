@@ -1414,6 +1414,7 @@ topics:
     problems:
       - deep-learning/ml-compilers/fundamentals: [mlc-algebraic-simplification, mlc-loop-tiling-interchange]
       - deep-learning/performance-optimization: [perf-loop-unrolling, perf-vectorization]
+      - desk/compiler-optimization
   type-systems:
     problems:
       - desk/type-systems

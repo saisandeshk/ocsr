@@ -23,7 +23,9 @@ approximation-algorithms:
 
 advanced-algorithms:
   title: Matchings, streams and online decisions
-  problems: [algorithms-matching-cover, algorithms-count-distinct, algorithms-expert-weights, algorithms-cheapest-flow]
+  problems:
+    [algorithms-matching-cover, algorithms-count-distinct, algorithms-expert-weights, algorithms-cheapest-flow,
+    algorithms-exact-product]
 cryptography-foundations:
   title: Secrets, and what a proof says
   problems: [crypto-perfect-secrecy, crypto-cpa-game, crypto-schnorr]
@@ -94,7 +96,7 @@ operating-systems:
     sys-fork-buffer]
 language-runtimes:
   title: Who gives memory, and who takes it back
-  problems: [sys-best-fit-loses, sys-conservative-gc]
+  problems: [sys-best-fit-loses, sys-conservative-gc, runtime-generations]
 computer-networking:
   title: What a server has to put up with
   problems: [sys-http-pieces, sys-accept-queue]
@@ -104,3 +106,6 @@ concurrent-programming:
 advanced-data-structures:
   title: Trees that forget nothing, and a graph of all substrings
   problems: [ads-persistent-tree, ads-rope, ads-suffix-automaton]
+compiler-optimization:
+  title: What a compiler knows about your variables
+  problems: [compiler-ssa, compiler-register-coloring]

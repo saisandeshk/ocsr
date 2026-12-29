@@ -198,6 +198,8 @@ data-structures-and-algorithms:
   persistent-data-structures: [ads-persistent-tree]
   minimum-cost-flow-and-the-assignment-problem: [algorithms-cheapest-flow]
   avl-trees: [ads-rope]
+  memory-allocators-and-garbage-collectors-as-data-structures: [runtime-generations]
+  the-fast-fourier-transform-step-by-step: [algorithms-exact-product]
 
 llms-from-scratch:
   the-simplest-language-model-counting: [lm-bigram-counts, lm-laplace-smoothing, lm-sampling-words, lm-average-nll]
@@ -874,7 +876,7 @@ computer-systems:
   defending-against-buffer-overflows: [bin-stack-canary]
   measuring-performance-cycles-per-element: [perf-cython-vs-python]
   parallelism-inside-one-core: [perf-loop-unrolling]
-  register-spilling-and-branch-misprediction: [mlc-register-blocking-intensity]
+  register-spilling-and-branch-misprediction: [mlc-register-blocking-intensity, compiler-register-coloring]
   finding-the-bottleneck-profiling: [perf-profiling]
   set-associative-and-fully-associative-caches: [data-storage-lru-cache]
   the-memory-mountain-of-this-machine: [compiler-memory-bandwidth]
