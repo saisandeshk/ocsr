@@ -97,7 +97,7 @@ The guess $2^{n-1}$ passes five tests. In a program, five cases that work are as
 <details>
 <summary>Into how many regions do all lines between 6 points on a circle cut it, and why not 32?</summary>
 
-31. Each line and each crossing adds one region, which gives $1 + 15 + 15$. The doubling before that is a coincidence of small numbers.
+Into 31. Each line and each crossing adds one region, which gives $1 + 15 + 15$. The doubling before that is a coincidence of small numbers.
 
 </details>
 

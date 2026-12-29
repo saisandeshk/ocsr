@@ -115,6 +115,6 @@ When the new name is free inside of it. The free name is then captured and means
 <details>
 <summary>What is the value of a sum from 5 to 4?</summary>
 
-0. There is nothing to add, and 0 is what changes nothing in a sum.
+It is 0. There is nothing to add, and 0 is what changes nothing in a sum.
 
 </details>
