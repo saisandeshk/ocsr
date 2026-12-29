@@ -58,7 +58,9 @@ program-verification:
   problems: [verify-loop-invariant, verify-interleavings, verify-weakest-precondition, verify-dpll]
 software-construction:
   title: Specifications, tests and changes
-  problems: [construction-spec-strength, construction-pairwise, construction-mutation-testing, construction-three-way-merge]
+  problems:
+    [construction-spec-strength, construction-pairwise, construction-mutation-testing, construction-three-way-merge,
+    arch-coupling, team-change-coupling]
 multi-view-geometry:
   title: Cameras and depth
   problems: [mvg-pinhole-camera, mvg-homography, mvg-triangulation, mvg-eight-point]
@@ -93,14 +95,14 @@ advanced-database-systems:
 large-scale-system-design:
   title: From an estimate to a design
   problems:
-    [design-break-even, design-cache-ttl, cap-little, rel-availability, tail-hedged-requests, enc-wire-format,
-    enc-schema-evolution, api-batch-loader]
+    [design-break-even, design-cache-ttl, cap-little, rel-availability, tail-hedged-requests, arch-shuffle-sharding,
+    arch-pipeline-pace, risk-cut-sets, decision-flip, enc-wire-format, enc-schema-evolution, api-batch-loader]
 replication-and-consistency:
   title: Copies that drift apart, and how they meet again
   problems: [repl-read-your-writes, repl-quorum, repl-version-vectors, repl-merkle-sync, repl-geo-quorum]
 batch-and-stream-processing:
   title: Messages that must not get lost
-  problems: [msg-outbox]
+  problems: [msg-sticky-group, msg-outbox, msg-event-store]
 computer-networking:
   title: On the way through the network
   problems: [net-longest-prefix, net-tcp-receiver, net-slow-start]

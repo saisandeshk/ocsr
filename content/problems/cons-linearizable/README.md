@@ -72,7 +72,7 @@ An integer whose bit $i$ says if the operation $i$ is placed is a set that can b
 
 For $n$ operations there are up to $n!$ orders, and in general nobody knows a quick method (the problem is NP-complete). What saves you is that a client waits for its answer before it asks again. With $c$ clients, what is placed of each client is always the first part of its operations.
 
-Moreover, the parts cannot drift far apart. An operation can only be placed if none that is still open ended before it began. So at any moment only the operations around one point in time are in question. For $c$ clients these are about $2^c$ sets, together with the value about $c \cdot 2^c$ states around each point. For 300 operations of 5 clients, some ten thousand states remain, out of $300! \approx 10^{614}$ orders.
+Moreover, the parts cannot drift far apart. An operation can only be placed if none that is still open ended before it began. So at any moment only the operations around one point in time are in question. For $c$ clients these are about $2^c$ sets, together with the value about $c \cdot 2^c$ states around each point. For 300 operations of 5 clients, about four thousand states remain, out of $300! \approx 10^{614}$ orders.
 
 ## Explanation
 

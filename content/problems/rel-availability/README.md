@@ -95,7 +95,7 @@ The assumption that hurts most stands in a single word: *independently*. Two ser
 
 People who multiply the nines of all parts are often surprised in the other direction too. Ten services that are each there 99.9 percent of the time, and all of them needed, give 99.0 percent. It gets better if a service is not needed any more: the page is shown without the recommendations when their service is silent. In the model, one removes a name from the condition, and this costs less than another data center.
 
-A large system has more than 14 parts. Then one cuts it into pieces that have nothing in common and calculates each piece on its own. Or one looks only at the smallest groups of parts that bring everything down. Their probabilities, added up, are nearly the right number as long as failures are rare.
+A large system has more than 14 parts. Then one cuts it into pieces that have nothing in common and calculates each piece on its own. Or one looks only at [the smallest groups of parts that bring everything down](risk-cut-sets). Their probabilities, added up, are nearly the right number as long as failures are rare.
 
 ## Afterwards
 
