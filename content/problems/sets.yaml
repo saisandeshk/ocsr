@@ -8,3 +8,7 @@ theory-of-computation:
 computational-complexity:
   title: Reductions, space and circuits
   problems: [complexity-sat-to-graph, complexity-savitch, complexity-circuit-to-sat]
+
+advanced-complexity:
+  title: Proofs that are checked by chance
+  problems: [proofs-freivalds, proofs-linearity-test, proofs-sumcheck]

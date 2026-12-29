@@ -313,7 +313,9 @@ topics:
       data-structures-and-algorithms: [21]
     problems:
       - desk/computational-complexity
-  advanced-complexity: {}
+  advanced-complexity:
+    problems:
+      - desk/advanced-complexity
   learning-theory:
     lessons:
       mathematics-for-llms: [9]
