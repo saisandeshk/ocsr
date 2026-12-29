@@ -95,3 +95,9 @@ operating-systems:
 language-runtimes:
   title: Who gives memory, and who takes it back
   problems: [sys-best-fit-loses, sys-conservative-gc]
+computer-networking:
+  title: What a server has to put up with
+  problems: [sys-http-pieces, sys-accept-queue]
+concurrent-programming:
+  title: Locks, orders and what can go wrong
+  problems: [sys-fair-rwlock, sys-lock-order, sys-store-buffer]

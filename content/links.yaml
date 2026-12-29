@@ -384,6 +384,8 @@ topics:
       computer-systems: [18]
       building-ml-software: [7]
     projects: [broker, parallel-search]
+    problems:
+      - desk/concurrent-programming
     tests:
       - systems/concurrency-bounded-work
       - programming/concurrency-profiling-operations: [concurrency-models-gil, synchronization-hazards, cancellation-timeouts-retries, backpressure-graceful-shutdown]
@@ -1227,6 +1229,8 @@ topics:
       computer-systems: [17]
       system-design: [1]
     projects: [tcp, udp, packets, http, desk/words/serve, desk/service/chat, desk/machine/web]
+    problems:
+      - desk/computer-networking
     tests:
       - systems/networking-rpc: {not: [rpc-schemas-tracing, rpc-deadlines-retries-idempotency]}
       - distributed-systems/protocols-rpc: [message-framing-partial-io, message-limits-checksums, connections-load-balancing-quic]
