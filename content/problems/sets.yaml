@@ -24,11 +24,12 @@ approximation-algorithms:
 advanced-algorithms:
   title: Matchings, streams and online decisions
   problems:
-    [algorithms-matching-cover, algorithms-count-distinct, algorithms-expert-weights, algorithms-cheapest-flow,
-    algorithms-exact-product]
+    [algorithms-matching-cover, algorithms-count-distinct, algorithms-expert-weights, sketch-count-min,
+    algorithms-cheapest-flow, algorithms-exact-product]
+
 cryptography-foundations:
   title: Secrets, and what a proof says
-  problems: [crypto-perfect-secrecy, crypto-cpa-game, crypto-schnorr]
+  problems: [crypto-perfect-secrecy, crypto-cpa-game, crypto-schnorr, field-share-a-secret, field-of-bytes]
 
 web-security:
   title: What a page must not believe
@@ -49,81 +50,182 @@ fuzzing-and-vuln-discovery:
 binary-exploitation:
   title: Reading memory and binaries
   problems: [bin-hexdump, bin-elf-protections, bin-stack-canary]
+
 program-analysis:
   title: What a program can do, without running it
   problems: [analysis-live-variables, analysis-points-to, analysis-intervals, analysis-symbolic-execution]
+
 type-systems:
   title: What a type checker does
   problems: [types-checker, types-subtyping, types-unification, types-inference]
+
 program-verification:
   title: Programs with a proof
   problems: [verify-loop-invariant, verify-interleavings, verify-weakest-precondition, verify-dpll]
+
 software-construction:
   title: Specifications, tests and changes
-  problems: [construction-spec-strength, construction-pairwise, construction-mutation-testing, construction-three-way-merge]
+  problems:
+    [construction-spec-strength, construction-pairwise, construction-mutation-testing, construction-three-way-merge,
+    arch-coupling, arch-take-apart, team-change-coupling, pattern-injector, pattern-contract, pattern-observer, pattern-undo]
+
 multi-view-geometry:
   title: Cameras and depth
-  problems: [mvg-pinhole-camera, mvg-homography, mvg-triangulation, mvg-eight-point]
+  problems: [mvg-pinhole-camera, mvg-homography, mvg-triangulation, mvg-eight-point, shape-turns-in-space]
+
 neural-3d:
   title: Rays, densities and splats
   problems: [nerf-volume-rendering, nerf-importance-sampling, splat-project-gaussian, splat-draw-picture]
+
 hdl-and-fpga:
   title: Gates, clocks and registers
   problems: [hdl-critical-path, hdl-clock-edge, hdl-fifo, hdl-async-fifo]
+
 distributed-transactions:
   title: All or nothing, on several machines
   problems: [dtx-saga, dtx-two-phase-commit, dtx-commit-wait, dtx-percolator]
+
 advanced-operating-systems:
   title: Schedulers, queues and isolation
   problems: [aos-fair-shares, aos-priority-inheritance, aos-capabilities, aos-one-queue]
+
+databases-intro:
+  title: Rules, keys and tables
+  problems:
+    [dbstore-log-file, dbstore-log-index, dbdesign-data-says-no, dbdesign-closure-keys, dbdesign-minimal-cover,
+    dbdesign-lossless-split]
+
+db-storage-and-indexing:
+  title: Pages, trees and logs
+  problems: [dbstore-slotted-page, dbstore-scan-resistant, dbstore-page-splits, dbstore-lsm-compaction]
+
+transactions-and-recovery:
+  title: What a crash leaves behind
+  problems: [dbwal-torn-page, dbwal-two-rules, dbwal-group-commit, dbwal-aries-analysis, dbwal-aries-undo, txn-interleavings]
+
+advanced-database-systems:
+  title: Old versions, and data for reports
+  problems:
+    [pg-visible-version, pg-vacuum-horizon, pg-hot-chain, pg-lock-queue, ts-gorilla, search-bm25, col-zone-maps, col-star-join,
+    dw-slowly-changing, lake-table-commits]
+
+large-scale-system-design:
+  title: From an estimate to a design
+  problems:
+    [design-break-even, design-cache-ttl, cap-little, rel-availability, tail-hedged-requests, arch-shuffle-sharding,
+    arch-pipeline-pace, arch-lost-updates, risk-cut-sets, decision-flip, enc-wire-format, enc-schema-evolution,
+    api-batch-loader, case-content-chunks, case-erasure, geo-nearby]
+
+replication-and-consistency:
+  title: Copies that drift apart, and how they meet again
+  problems: [repl-read-your-writes, repl-quorum, repl-version-vectors, repl-merkle-sync, repl-geo-quorum]
+
+batch-and-stream-processing:
+  title: Messages that must not get lost
+  problems: [msg-sticky-group, msg-outbox, msg-event-store]
+
+computer-networking:
+  title: On the way through the network, and at the server
+  problems: [net-longest-prefix, net-tcp-receiver, net-slow-start, sys-http-pieces, sys-accept-queue]
+
+concurrent-programming:
+  title: Locks, orders and what can go wrong
+  problems: [sys-event-loop, sys-fair-rwlock, sys-lock-order, sys-store-buffer, sys-lock-free-queue]
+
+distributed-systems-fundamentals:
+  title: Silence, clocks and late messages
+  problems: [dist-phi-accrual, dist-clock-offset, dist-fencing, clock-causal-delivery, clock-hybrid]
+
+consensus-protocols:
+  title: One order for all
+  problems: [cons-linearizable, raft-vote, raft-append, raft-leader]
+
+discrete-math:
+  title: Logic, numbers, groups and shapes, made by programs
+  problems:
+    [pattern-circle-regions, pattern-one-program, formula-bound-names, logic-cards-to-turn, logic-one-gate,
+    logic-opposite, logic-check-a-proof, logic-proof-by-remainders, logic-board-with-a-hole,
+    sets-number-every-fraction, numbers-from-empty-sets, numbers-weights-on-both-sides, numbers-well-defined,
+    numbers-repeating-digits, numbers-root-as-fractions, numbers-real-as-promise,
+    group-check-a-table, group-shuffles, group-same-in-disguise, group-painted-cube, code-seven-bits,
+    count-two-groups, graph-one-stroke, graph-count-trees,
+    shape-euler-number, shape-finite-topology, shape-two-adic]
+
+calculus-single-variable:
+  title: Geometry, circles, functions, limits and integrals
+  problems:
+    [geometry-tiles-at-a-corner, geometry-snowflake, geometry-area-by-counting, geometry-ruler-and-compass,
+    geometry-pi-between, geometry-three-mirrors, trig-sunflower, trig-waves-to-silence, trig-solve-a-triangle,
+    trig-sine-by-halving, trig-cordic, functions-tax-and-back, functions-loan, functions-digits-of-e,
+    functions-log-paper, functions-bezier, derivative-divide-by-multiplying, limits-beyond-the-table, limits-epsilon-delta, limits-opposite-places,
+    limits-slow-one-wins, limits-takagi, integral-between-two-sums, integral-by-parts, integral-length-of-a-curve,
+    integral-adaptive, integral-to-infinity, shape-sphere-triangle, shape-corners-add-up]
+
+linear-algebra:
+  title: The complex plane
+  problems:
+    [complex-paper-dragon, complex-cubic-detour, complex-count-with-a-wheel, complex-gaussian-primes, complex-roots-in-a-circle]
+
+numerical-methods:
+  title: Equations that move, waves, and the digits of a computer
+  problems:
+    [ode-milk-now-or-later, ode-order-of-a-method, ode-stiff, ode-pendulum, ode-predator-prey, ode-stability, ode-chaos, ode-cellar,
+    wave-wrong-tone, wave-fast-fourier, float-what-is-stored, float-lost-digits]
+
 c-programming:
   title: What C does with a line
   problems:
     [sys-utf8, sys-word-count, sys-printf, sys-c-precedence, sys-usual-conversions, sys-typed-pointers, sys-macro-expansion,
     sys-c-declarations, sys-overflow-check, sys-shadow-memory]
+
 computer-systems:
   title: The machine under a program
   problems:
     [sys-stored-program, sys-float-fields, sys-magic-division, sys-condition-codes, sys-x86-loop, sys-jump-table,
     sys-x86-call, sys-backtrace]
+
 compiler-construction:
   title: From object files to a running program
   problems: [sys-symbol-rules, sys-archive-order, sys-relocate, sys-lazy-binding]
+
 operating-systems:
   title: Processes, signals and files
   problems:
     [sys-fork-outputs, sys-zombies, sys-signals, sys-pipeline, sys-page-walk, sys-copy-on-write, sys-short-reads,
     sys-fork-buffer]
+
 language-runtimes:
   title: Who gives memory, and who takes it back
   problems: [sys-best-fit-loses, sys-conservative-gc, runtime-generations]
-computer-networking:
-  title: What a server has to put up with
-  problems: [sys-http-pieces, sys-accept-queue]
-concurrent-programming:
-  title: Locks, orders and what can go wrong
-  problems: [sys-fair-rwlock, sys-lock-order, sys-store-buffer, sys-lock-free-queue]
+
 advanced-data-structures:
   title: Trees that forget nothing, and a graph of all substrings
   problems: [ads-persistent-tree, ads-rope, ads-suffix-automaton]
+
 compiler-optimization:
   title: What a compiler knows about your variables
   problems: [compiler-ssa, compiler-register-coloring]
+
 matrix-calculus:
   title: Gradients by hand, and gradients of gradients
   problems: [autodiff-double-backward, txf-backward-by-hand]
+
 kernel-dsls:
   title: Attention in blocks, both ways
   problems: [flash-attention-backward]
+
 nlp-foundations:
   title: From sound to letters
   problems: [seq-ctc]
+
 query-processing:
   title: How a database chooses its way
   problems: [db-join-search]
+
 advanced-microarchitecture:
   title: More than one thing at a time
   problems: [cpu-out-of-order]
+
 storage-and-file-systems:
   title: Data that survive
-  problems: [storage-reed-solomon]
+  problems: [code-reed-solomon]

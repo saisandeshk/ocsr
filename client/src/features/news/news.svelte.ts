@@ -30,6 +30,22 @@ async function example() {
  *  room for forty letters. */
 export const editions: { day: string; line: string; note?: string; things: Thing[] }[] = [
   {
+    day: "2026-12-30",
+    line: "maths and systems to solve",
+    things: [
+      {
+        title: "Mathematics that you make happen",
+        text: "A checker for proofs, numbers built from sets, Euclid's circles, epsilon and delta as a game, differential equations, groups and a doughnut's holes: the parts of the mathematics course that had nothing to solve have programs to write now.",
+        try: { label: "A checker for proofs", run: () => openDoc("trentorch/logic-check-a-proof") },
+      },
+      {
+        title: "Inside of a database, and between machines",
+        text: "A page of rows, a log that is replayed after a crash, versions that nobody needs any more, votes and logs in Raft, clocks that disagree, columns that shrink. More than 800 lessons of your courses lead to problems now.",
+        try: { label: "Rows on a page", run: () => openDoc("trentorch/dbstore-slotted-page") },
+      },
+    ],
+  },
+  {
     day: "2026-12-29",
     line: "two side by side, read aloud",
     things: [
@@ -201,7 +217,7 @@ export const editions: { day: string; line: string; note?: string; things: Thing
       },
       {
         title: "Find the mistake",
-        text: "Some 1,700 programs with one mistake each, to be read, watched and mended. A new one waits on the front page every day.",
+        text: "Some 1,900 programs with one mistake each, to be read, watched and mended. A new one waits on the front page every day.",
         try: { label: "Find one", run: () => run("hunt.open") },
       },
       {

@@ -22,14 +22,14 @@ Two traces with the same blocks, and a loop that runs once, twice, and so on up 
 ```python
 one = ["read", "check", "store", "end", "read", "end"]
 two = ["read", "check", "store", "end"]
-print(set(one) == set(two), features(one) - features(two))
+print(set(one) == set(two), sorted(features(one) - features(two)))
 loops = [["start"] + ["loop"] * n + ["end"] for n in range(1, 1001)]
 kept = interesting(loops)
 print(len(kept), kept)
 ```
 
 ```text output
-True {('end', 'read', 1), ('read', 'end', 1)}
+True [('end', 'read', 1), ('read', 'end', 1)]
 9 [0, 1, 2, 3, 4, 8, 16, 32, 128]
 ```
 
