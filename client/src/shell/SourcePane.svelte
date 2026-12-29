@@ -99,7 +99,8 @@
   }
   /** Whoever works in one of the two has it in front: the keys mean that one. */
   const take = (id: string) => {
-    if (desk.pair && desk.ws!.active !== id) desk.show(id);
+    // One that has only just gone may still hear of the focus that it had.
+    if (desk.pair && desk.ws!.active !== id && desk.seen(id)) desk.show(id);
   };
   // A workspace with a name and nothing to read yet: lessons called like it, from the reader's own library.
   let ideas = $state.raw<Found[]>([]);

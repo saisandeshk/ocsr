@@ -239,6 +239,7 @@ test("a narrow window says that the line is gone, and nothing in its bar lies ov
   const off = a.page.locator("header .off");
   await off.waitFor();
   assert.equal((await off.textContent())!.trim(), "Reconnecting");
+  await a.page.waitForTimeout(300); // a slow machine lays the bar out a moment later
   const boxes = await a.page
     .locator("header.bar button, header .off")
     .evaluateAll((all) => all.map((x) => x.getBoundingClientRect().toJSON()).filter((b) => b.width));

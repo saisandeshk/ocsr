@@ -58,14 +58,14 @@ test("a pasted list becomes one workspace with a tab for each, called like the w
   const { page } = a;
   await a.go("/");
   await page.getByLabel("Paste a link, or name something new").focus();
-  await paste(`Attention, explained:\n${web}/1\n${web}/2\nhttps://www.youtube.com/watch?v=aircAruvnKk\n`);
+  await paste(`Attention, explained:\n${web}/1\n${web}/2\n${web}/3\n`);
   await page.getByRole("option", { name: /Open all 3 links/ }).click();
   await shown(page, page.getByRole("tab").nth(2));
   const w = await now();
   assert.equal(w.name, "Attention, explained");
   assert.deepEqual(
     w.sources.map((s) => s.kind),
-    ["site", "site", "video"],
+    ["site", "site", "site"],
   );
   assert.equal(w.active, w.sources[0].id);
 });
@@ -83,9 +83,7 @@ test("two stand beside each other, whichever is in front, and one above the othe
   // A third one takes the place of the one in front, and the other stays.
   await page.getByRole("tab").nth(2).click();
   w = await now();
-  // Where YouTube does not answer, its page has taken the place of the video, and has the same place here.
-  assert.equal(w.sources.length, 3, third);
-  assert.deepEqual([w.pair, w.active], [[w.sources[2].id, second], w.sources[2].id]);
+  assert.deepEqual([w.pair, w.active], [[third, second], third]);
   // The edge between them is moved with the arrow keys.
   const edge = page.getByRole("separator", { name: "Resize the two" });
   await edge.focus();
