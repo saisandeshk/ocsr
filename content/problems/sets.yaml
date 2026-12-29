@@ -47,3 +47,15 @@ fuzzing-and-vuln-discovery:
 binary-exploitation:
   title: Reading memory and binaries
   problems: [bin-hexdump, bin-elf-protections, bin-stack-canary]
+program-analysis:
+  title: What a program can do, without running it
+  problems: [analysis-live-variables, analysis-points-to, analysis-intervals, analysis-symbolic-execution]
+type-systems:
+  title: What a type checker does
+  problems: [types-checker, types-subtyping, types-unification, types-inference]
+program-verification:
+  title: Programs with a proof
+  problems: [verify-loop-invariant, verify-interleavings, verify-weakest-precondition, verify-dpll]
+software-construction:
+  title: Specifications, tests and changes
+  problems: [construction-spec-strength, construction-pairwise, construction-mutation-testing, construction-three-way-merge]

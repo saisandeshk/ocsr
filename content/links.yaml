@@ -108,6 +108,8 @@ topics:
     lessons:
       building-ml-software: [3, 4]
       system-design: [22, modularity-cohesion-and-coupling-metrics, connascence]
+    problems:
+      - desk/software-construction
     tests:
       - programming/testing-debugging-reproducibility: [test-design-oracles-doubles, property-based-testing, regressions-flaky-tests, debugging-hypotheses]
       - programming/interfaces-data-apis: [typed-boundaries-config, service-boundaries-cli]
@@ -1389,9 +1391,15 @@ topics:
     problems:
       - deep-learning/ml-compilers/fundamentals: [mlc-algebraic-simplification, mlc-loop-tiling-interchange]
       - deep-learning/performance-optimization: [perf-loop-unrolling, perf-vectorization]
-  type-systems: {}
-  program-verification: {}
-  program-analysis: {}
+  type-systems:
+    problems:
+      - desk/type-systems
+  program-verification:
+    problems:
+      - desk/program-verification
+  program-analysis:
+    problems:
+      - desk/program-analysis
   language-runtimes:
     lessons:
       computer-systems: [15]
