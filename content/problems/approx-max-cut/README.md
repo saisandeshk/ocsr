@@ -13,7 +13,7 @@ A group is a number $x_i = \pm 1$. An edge between $i$ and $j$ is cut if $x_i x_
 
 `W` is a symmetric matrix of shape $(n, n)$ with the weights of the edges, all at least 0, and a diagonal of 0. Write
 
-- `spread(W, dim, rounds, rng)`: the arrows, an array of shape $(n, d)$ with rows of length 1. Start with `rng.normal(size=(n, dim))`, each row divided by its length. In every round, go through the points 0, 1, … $n-1$ and turn each arrow at once to the direction that is best while all others stay where they are:
+- `spread(W, dim, rounds, rng)`: the arrows, an array of shape $(n, d)$ with rows of length 1. Start with `rng.normal(size=(n, dim))`, each row divided by its length. In every round, go through the points in the order of their numbers and turn each arrow at once to the direction that is best while all others stay where they are:
 
 $$v_i \leftarrow -\frac{p_i}{\lVert p_i \rVert} \qquad p_i = \sum_j W_{ij}\, v_j$$
 

@@ -7,7 +7,7 @@ difficulty: Mastery
 
 ## Statement
 
-It takes a moment to multiply two large prime numbers, and nobody knows a fast way back. Much of the encryption on the internet relies on that. In 1994 Peter Shor showed that a quantum computer would find the way back fast. The quantum part does one thing: it finds how often a sequence repeats. All the rest is ordinary arithmetic. For small numbers you can simulate the quantum part.
+It takes a moment to multiply two large prime numbers, and nobody knows a fast way back. Much of the encryption on the internet relies on that. In 1994 Peter Shor showed that a quantum computer would find the way back fast. The quantum part does one thing: it finds after how many steps a sequence repeats. All the rest is ordinary arithmetic. For small numbers you can simulate the quantum part.
 
 Take a number $a$ that has no common factor with $N$. The powers $a^0, a^1, a^2, \dots$ modulo $N$ repeat with a period $r$, the smallest $r > 0$ with $a^r \equiv 1$. The quantum computer has $Q = 2^t$ amplitudes for the exponents $x$. It computes $a^x \bmod N$ for all $x$ at the same time, applies a Fourier transform to the exponents, and measures a number $y$, with the probability
 

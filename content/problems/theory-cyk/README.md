@@ -13,7 +13,9 @@ In a grammar in *Chomsky normal form*, a rule has one of two shapes: a symbol be
 
 Then a piece of the sentence with several words that comes from $A$ has a rule $A \to B\,C$ at the top, and a place where it is cut in two: the left part comes from $B$, the right part from $C$. Let $N_{A}(i, j)$ be the number of trees with $A$ at the top for the words $i$ to $j - 1$:
 
-$$N_A(i, i+1) = \begin{cases} 1 & \text{if } A \to w_i \text{ is a rule} \\ 0 & \text{if not} \end{cases} \qquad N_A(i, j) = \sum_{A \to B\,C}\ \sum_{k=i+1}^{j-1} N_B(i, k) \cdot N_C(k, j)$$
+$$N_A(i, i+1) = \begin{cases} 1 & \text{if } A \to w_i \text{ is a rule} \\ 0 & \text{if not} \end{cases}$$
+
+$$N_A(i, j) = \sum_{A \to B\,C}\ \sum_{k=i+1}^{j-1} N_B(i, k) \cdot N_C(k, j)$$
 
 Write `count_trees(rules, start, words)`. `rules` is a list of tuples, `("S", "NP", "VP")` for $S \to NP\ VP$ and `("NP", "I")` for $NP \to$ I. `words` is a list of strings. The result is the number of trees with `start` at the top for the whole list.
 

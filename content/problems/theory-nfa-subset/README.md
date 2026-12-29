@@ -48,7 +48,7 @@ for n in (3, 6, 12):
 
 - The empty set is a state like the others if some word leads to it. From there, every letter leads to the empty set again.
 - Sets that no word leads to are not in the table. The order of the keys does not matter.
-- `accepts` reads the word once, from left to right. Words with thousands of letters are tested, with an NFA that has two ways to go at each of them.
+- `accepts` returns `True` or `False`. It reads the word once, from left to right. Words with thousands of letters are tested, with an NFA that has two ways to go at each of them.
 - `final` may contain `start`. Then the empty word is accepted.
 - `moves` is not changed.
 
