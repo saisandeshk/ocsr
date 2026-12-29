@@ -298,6 +298,7 @@ topics:
       - dsa-sheet/design/range-structures
       - dsa-sheet/tries/trie-applications
       - dsa-sheet/advanced-strings/hashing-and-structure
+      - desk/advanced-data-structures
     tests:
       - algorithms/complexity-linear-structures: [amortized-analysis, hash-table-internals]
   randomized-algorithms:

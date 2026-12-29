@@ -175,7 +175,7 @@ data-structures-and-algorithms:
   the-z-algorithm: [sheet-z-function]
   the-rabin-karp-algorithm: [sheet-longest-repeated-substring]
   aho-corasick-many-patterns-at-once: [sheet-stream-of-characters]
-  suffix-arrays-and-the-lcp-array: [sheet-suffix-array]
+  suffix-arrays-and-the-lcp-array: [sheet-suffix-array, ads-suffix-automaton]
   regular-expressions-and-finite-automata: [sheet-regular-expression-matching]
   milestone-18-string-problems: [sheet-smallest-rotation, sheet-count-palindromic-substrings-manacher]
   bit-manipulation:
@@ -195,6 +195,9 @@ data-structures-and-algorithms:
   caches-and-eviction-policies-lru-lfu-clock: [sheet-lfu-cache]
   milestone-23-designing-a-data-structure-for-a-real-requirement:
     [sheet-time-based-key-value-store, sheet-snapshot-array, sheet-hit-counter]
+  persistent-data-structures: [ads-persistent-tree]
+  minimum-cost-flow-and-the-assignment-problem: [algorithms-cheapest-flow]
+  avl-trees: [ads-rope]
 
 llms-from-scratch:
   the-simplest-language-model-counting: [lm-bigram-counts, lm-laplace-smoothing, lm-sampling-words, lm-average-nll]

@@ -23,7 +23,7 @@ approximation-algorithms:
 
 advanced-algorithms:
   title: Matchings, streams and online decisions
-  problems: [algorithms-matching-cover, algorithms-count-distinct, algorithms-expert-weights]
+  problems: [algorithms-matching-cover, algorithms-count-distinct, algorithms-expert-weights, algorithms-cheapest-flow]
 cryptography-foundations:
   title: Secrets, and what a proof says
   problems: [crypto-perfect-secrecy, crypto-cpa-game, crypto-schnorr]
@@ -101,3 +101,6 @@ computer-networking:
 concurrent-programming:
   title: Locks, orders and what can go wrong
   problems: [sys-fair-rwlock, sys-lock-order, sys-store-buffer]
+advanced-data-structures:
+  title: Trees that forget nothing, and a graph of all substrings
+  problems: [ads-persistent-tree, ads-rope, ads-suffix-automaton]
