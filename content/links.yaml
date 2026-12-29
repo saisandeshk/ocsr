@@ -129,6 +129,7 @@ topics:
     lessons:
       mathematics-from-scratch: [0, 1, 2, 3, 22]
     problems:
+      - desk/discrete-math
       - mathematics/notation
       - mathematics/statistics/probability: [math-combinatorics]
       - dsa-sheet/maths

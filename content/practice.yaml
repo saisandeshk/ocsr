@@ -727,6 +727,11 @@ building-ml-software:
   reproducing-a-result-networks-that-memorize-random-labels: [research-generalization-shuffle-labels, research-generalization-error-rate]
 
 mathematics-from-scratch:
+  what-mathematics-actually-is: [pattern-circle-regions]
+  reading-mathematics-symbols-are-compressed-sentences: [formula-bound-names]
+  abstraction-the-same-pattern-in-different-clothes: [pattern-one-program]
+  not-and-or-building-bigger-statements: [logic-one-gate]
+  if-then-the-most-misunderstood-word-in-mathematics: [logic-cards-to-turn]
   functions-made-precise: [math-set-and-function-notation]
   sequences-sums-and-sigma-notation: [math-summation-notation, math-product-notation]
   the-definition-of-the-derivative: [math-derivatives-first-principles, problem-11-finite-difference-derivative]

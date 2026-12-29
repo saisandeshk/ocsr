@@ -74,3 +74,7 @@ distributed-transactions:
 advanced-operating-systems:
   title: Schedulers, queues and isolation
   problems: [aos-fair-shares, aos-priority-inheritance, aos-capabilities, aos-one-queue]
+discrete-math:
+  title: Logic, numbers and patterns, made by programs
+  problems:
+    [pattern-circle-regions, pattern-one-program, formula-bound-names, logic-cards-to-turn, logic-one-gate]
