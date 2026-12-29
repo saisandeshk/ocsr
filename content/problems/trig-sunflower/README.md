@@ -40,6 +40,7 @@ print([arms(k, golden) for k in (20, 50, 100, 500, 1000)])
 - A full turn is $2\pi$. The direction 0 is that of the $x$ axis, and turns go counterclockwise.
 - `n` is 2 or more and at most 600, `k` is 3 or more. All pairs may be compared.
 - `closest` is compared with a tolerance of $10^{-9}$.
+- `arms` returns differences of numbers, as 66 - 58 = 8, and not the numbers of the seeds themselves.
 - In the tests of `arms`, the two closest seeds are always clearly closer than the third.
 
 ### Hints

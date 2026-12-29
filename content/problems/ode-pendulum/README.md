@@ -98,7 +98,7 @@ The two means approach each other at an enormous speed. If they differ by a smal
 
 ## Explanation
 
-For small angles, $T \approx T_0 \left(1 + \frac{\theta_0^2}{16}\right)$. This explains the loss of the clock: it grows with the square of the angle, and twice the swing costs four times as many seconds. Christiaan Huygens knew it, and in 1657 he built the first clock with a pendulum. He also found out how to avoid the error, with curved cheeks at the thread, but it proved simpler to keep the swings small.
+For small angles, $T \approx T_0 \left(1 + \frac{\theta_0^2}{16}\right)$. This explains the loss of the clock: it grows with the square of the angle, and twice the swing costs four times as many seconds. Christiaan Huygens knew it, and in 1656 he built the first clock with a pendulum. He also found out how to avoid the error, with curved cheeks at the thread, but it proved simpler to keep the swings small.
 
 Near the top the period grows without limit. At 179° it is almost four times as long, as the pendulum hardly moves at first. At exactly 180° it would stand forever.
 

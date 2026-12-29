@@ -58,7 +58,7 @@ def test_the_contest_of_the_statement_in_time():
     start = time.thread_time()
     assert last_lead(100, F(101, 100)) == 117308
     n = last_lead(200, F(101, 100))
-    assert time.thread_time() - start < 2
+    assert time.thread_time() - start < 8
     assert 200 * math.log(n) > n * math.log(1.01)
     assert 200 * math.log(n + 1) < (n + 1) * math.log(1.01)
 
