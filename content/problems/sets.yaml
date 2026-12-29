@@ -126,7 +126,7 @@ batch-and-stream-processing:
 
 computer-networking:
   title: On the way through the network, and at the server
-  problems: [net-longest-prefix, net-tcp-receiver, net-slow-start, sys-http-pieces, sys-accept-queue]
+  problems: [net-longest-prefix, net-tcp-receiver, net-slow-start, sys-http-pieces, sys-accept-queue, net-tcp-sender]
 
 concurrent-programming:
   title: Locks, orders and what can go wrong
@@ -200,7 +200,7 @@ language-runtimes:
 
 advanced-data-structures:
   title: Trees that forget nothing, and a graph of all substrings
-  problems: [ads-persistent-tree, ads-rope, ads-suffix-automaton]
+  problems: [ads-persistent-tree, ads-rope, ads-suffix-automaton, ads-link-cut]
 
 compiler-optimization:
   title: What a compiler knows about your variables

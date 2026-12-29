@@ -200,6 +200,7 @@ data-structures-and-algorithms:
   avl-trees: [ads-rope]
   memory-allocators-and-garbage-collectors-as-data-structures: [runtime-generations]
   the-fast-fourier-transform-step-by-step: [algorithms-exact-product]
+  amortized-analysis-case-studies: [ads-link-cut]
 
 llms-from-scratch:
   the-simplest-language-model-counting: [lm-bigram-counts, lm-laplace-smoothing, lm-sampling-words, lm-average-nll]
@@ -935,7 +936,7 @@ system-design:
   thinking-in-trade-offs-the-most-important-habit: [design-break-even, agentic-cost-per-success-pareto]
   processes-threads-and-concurrency-models: [sys-event-loop]
   how-data-travels-packets-ip-addresses-ports-routing: [net-longest-prefix]
-  tcp-reliable-byte-streams-the-handshake-retransmission-flow-and-congestion-control: [net-tcp-receiver, net-slow-start]
+  tcp-reliable-byte-streams-the-handshake-retransmission-flow-and-congestion-control: [net-tcp-receiver, net-slow-start, net-tcp-sender]
   designing-rest-apis: [db-sql-limit]
   graphql: [api-batch-loader]
   encoding-data-json-versus-binary-formats-protocol-buffers-byte-by-byte-avro: [enc-wire-format]
