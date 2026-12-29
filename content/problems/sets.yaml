@@ -4,3 +4,6 @@
 multi-view-geometry:
   title: Cameras and depth
   problems: [mvg-pinhole-camera, mvg-homography, mvg-triangulation, mvg-eight-point]
+neural-3d:
+  title: Rays, densities and splats
+  problems: [nerf-volume-rendering, nerf-importance-sampling, splat-project-gaussian, splat-draw-picture]

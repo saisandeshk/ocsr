@@ -92,7 +92,7 @@ The mask `front` comes before the division, and not only to avoid a division by 
 
 Two mistakes are frequent with $R$ and $t$. The first is to take $t$ for the place of the camera. It is the place of the world's origin as the camera sees it, and the camera stands at $-R^\top t$. The second is to mix up $R$ and its transpose. Some programs store "world to camera", as here, and others "camera to world". With a camera that is hardly turned, both look nearly right. If your points fly away as soon as the camera turns, look there first.
 
-`directions @ R` is $R^\top d$ for each row $d$. A renderer like NeRF begins with these rays: it asks what lies along each of them.
+`directions @ R` is $R^\top d$ for each row $d$. A renderer like NeRF begins with these rays: it asks [what lies along each of them](nerf-volume-rendering).
 
 A real lens also bends straight lines, most of all near the edges. OpenCV's `projectPoints` moves the quotients $x/z$ and $y/z$ a little before $K$ is applied, with a few numbers that were measured for the lens.
 
