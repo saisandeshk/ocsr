@@ -25,7 +25,7 @@ advanced-algorithms:
   title: Matchings, streams and online decisions
   problems:
     [algorithms-matching-cover, algorithms-count-distinct, algorithms-expert-weights, sketch-count-min,
-    algorithms-cheapest-flow, algorithms-exact-product]
+    algorithms-cheapest-flow, algorithms-exact-product, algorithms-blossoms]
 
 cryptography-foundations:
   title: Secrets, and what a proof says
@@ -238,8 +238,8 @@ convex-optimization:
   title: The best plan, and its proof
   problems: [opt-interior-point]
 bayesian-inference:
-  title: A ball that finds the likely places
-  problems: [bayes-hamiltonian]
+  title: Likely places, and settings that the data choose
+  problems: [bayes-hamiltonian, bayes-learned-lengths]
 formal-methods-for-systems:
   title: Something good, in the end
   problems: [verify-liveness]

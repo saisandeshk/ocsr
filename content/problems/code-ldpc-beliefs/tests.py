@@ -79,6 +79,8 @@ def test_a_word_that_fulfills_the_checks_needs_no_round():
     word, total, done = decode(checks, beliefs, 10)
     assert list(word) == [1, 1, 0, 1, 1] and done == 0
     np.testing.assert_array_equal(total, beliefs)
+    word, _, done = decode(checks, np.array([0.0, 1.0, 2.0, 1.0, 0.5]), 10)
+    assert list(word) == [0, 0, 0, 0, 0] and done == 0
 
 
 def test_the_first_round_by_hand():
