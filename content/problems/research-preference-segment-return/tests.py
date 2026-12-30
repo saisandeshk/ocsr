@@ -73,6 +73,14 @@ def test_large_differences_do_not_break_it():
     )
 
 
+def test_one_step_by_hand():
+    # The sums differ by (2, -4). At the start p is 0.5, so the slope is -0.5 times that.
+    A, B = np.array([[[1.0, 0.0], [2.0, 1.0]]]), np.array([[[1.0, 2.0], [0.0, 3.0]]])
+    y = np.array([1.0])
+    np.testing.assert_allclose(learn(A, B, y, steps=1, lr=0.1), [0.1, -0.2])
+    np.testing.assert_allclose(learn(A, B, y, steps=0, lr=0.1), [0, 0])
+
+
 def test_the_hidden_reward_is_found():
     rng = np.random.default_rng(4)
     hidden = np.array([1.5, 0.0, -1.0, 0.5])

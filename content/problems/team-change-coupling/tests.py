@@ -41,6 +41,8 @@ def test_rare_pairs_and_large_commits_are_left_out():
 def test_the_strongest_tie_comes_first():
     ties = hidden_ties(commits("bd bd ae ae a ce ce"), OWNER, 1, 9)
     assert [tie[:2] for tie in ties] == [("b", "d"), ("c", "e"), ("a", "e")]
+    equal = hidden_ties(commits("bc ad"), OWNER, 1, 9)
+    assert equal == [("a", "d", 1), ("b", "c", 1)]
 
 
 def test_a_move_saves_and_costs():

@@ -36,6 +36,11 @@ def test_without_folding_the_old_part_costs_a_tenth():
     assert total == pytest.approx(100 + (10 + 50) + (15 + 10)) and folds == 0
 
 
+def test_a_talk_that_is_exactly_as_long_as_allowed_is_not_folded():
+    total, folds = cost([55, 45], high=100, low=60, summary=20)
+    assert total == pytest.approx(55 + 5.5 + 45) and folds == 0
+
+
 def test_a_step_with_folding_costs_everything():
     # 300 tokens are too many. The summary, the second and the third are left
     # if low allows it.

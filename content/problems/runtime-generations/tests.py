@@ -72,6 +72,13 @@ def test_new_collects_when_the_space_is_full():
     assert heap.get(last, 0) == 3 and heap.get(heap.roots[0], 0) == 1
 
 
+def test_the_number_of_fields_takes_a_word_too():
+    heap = Heap(5)
+    heap.roots = [heap.new([1, 1])]
+    heap.new([2, 2])
+    assert heap.copied == 3 and heap.spaces["young"] == [2, 2, 2]
+
+
 def test_the_fields_of_a_new_object_survive_its_own_collection():
     heap = Heap(6)
     child = heap.new([42, 43])

@@ -32,6 +32,10 @@ def test_as_many_terms_as_are_needed_and_no_more():
                 assert sine(x, tolerance)[1] == last + 1, (x, tolerance)
 
 
+def test_a_term_as_large_as_the_tolerance_is_added():
+    assert sine(0.5, 0.5) == (0.5, 1)
+
+
 def test_the_error_stays_below_the_tolerance():
     for x in np.linspace(-10, 10, 81):
         for tolerance in (1.0, 0.1, 1e-4, 1e-9):

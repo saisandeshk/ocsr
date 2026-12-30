@@ -36,6 +36,7 @@ def test_the_list_stands_in_both_texts_and_is_the_longest():
 
 def test_a_word_that_comes_twice_counts_twice_only_in_both():
     assert in_common(["the", "the", "the"], ["the", "cat", "the"]) == ["the", "the"]
+    assert in_common("the cat the the".split(), ["the", "cat"]) == ["the", "cat"]
 
 
 def test_precision_and_recall_divide_by_their_own_text():

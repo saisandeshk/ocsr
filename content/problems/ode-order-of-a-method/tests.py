@@ -71,6 +71,15 @@ def test_the_order_of_another_method():
     assert abs(order(midpoint, wave, [1.0], 0, 2, 200, exact) - 2) < 0.05
 
 
+def test_the_largest_error_counts_whatever_its_sign():
+    def lopsided(f, t, y, h):
+        return [y[0] - h * h, y[1] + h**3]
+
+    # After n steps of 1 / n, the errors are -1 / n and 1 / n ** 2.
+    got = order(lopsided, circle, [0.0, 0.0], 0, 1, 10, [0.0, 0.0])
+    assert abs(got - 1) < 1e-9
+
+
 def test_the_number_of_calls():
     for step, calls in ((euler, 1), (rk4, 4)):
         seen = []

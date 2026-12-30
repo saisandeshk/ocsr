@@ -52,6 +52,7 @@ def test_a_negative_power_of_zero_is_an_error():
     with pytest.raises(ValueError):
         matrix_power(g @ g.T, -0.25)
     assert np.isfinite(matrix_power(g @ g.T, 0.25)).all()
+    assert np.isfinite(matrix_power(g @ g.T, 0)).all()
 
 
 def test_whitened_data_are_round():

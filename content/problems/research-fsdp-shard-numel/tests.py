@@ -87,3 +87,6 @@ def test_the_fewest_slots_for_the_best_time():
 def test_a_difference_of_rounding_does_not_count():
     compute, fetch = [0.3, 0.1, 0.2, 0.7, 0.1], [0.1] * 5
     assert fewest_slots(compute, fetch) == 2
+    # With three slots, the last layer waits for the first one to end, at 0.5 + 0.3.
+    # That is no later than the end of the third fetch, at 0.5 + 0.2 + 0.1.
+    assert fewest_slots([0.3, 0.1, 0.1, 0.5], [0.5, 0.2, 0.1, 0.3]) == 3

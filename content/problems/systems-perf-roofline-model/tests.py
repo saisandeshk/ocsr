@@ -18,6 +18,8 @@ def test_a_product_reads_two_matrices_and_writes_one():
 def test_the_slower_of_the_two_sets_the_time():
     assert mod.seconds((5000, 100), **CARD) == 5.0
     assert mod.seconds((1000, 700), **CARD) == 7.0
+    assert mod.seconds((2500, 100), **CARD) == 2.5
+    assert mod.seconds((1000, 750), **CARD) == 7.5
 
 
 def test_the_share_is_full_when_the_arithmetic_decides():

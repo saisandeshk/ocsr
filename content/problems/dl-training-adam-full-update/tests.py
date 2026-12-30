@@ -53,6 +53,13 @@ def test_each_average_uses_a_beta_of_its_own():
     assert np.allclose(before - params[0], 6 / np.sqrt((4 + 2 * 36) / 3))
 
 
+def test_epsilon_is_added_to_the_size():
+    # In the first step, the direction and the size are both 2: 2 / (2 + 3).
+    zeros = [np.zeros(1)], [np.zeros(1)]
+    (param,), _, _ = adam_step([np.ones(1)], [np.full(1, 2.0)], *zeros, 1, lr=1, eps=3)
+    assert np.allclose(param, 1 - 2 / 5)
+
+
 def test_a_weight_without_a_gradient_stays():
     with np.errstate(all="raise"):
         (param,), _, _ = adam_step(

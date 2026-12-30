@@ -19,6 +19,7 @@ def test_the_slower_of_two_things_decides():
 def test_every_layer_waits_for_its_own_reason():
     # 5 and 7 seconds. All together, it would look like max(6, 8).
     assert seconds([(5, 1), (1, 7)], (1, 1)) == pytest.approx(12)
+    assert seconds([(5, 1), (1, 7)], (2, 2)) == pytest.approx(2.5 + 3.5)
 
 
 def test_faster_arithmetic_does_not_help_a_layer_that_waits_for_memory():

@@ -58,6 +58,8 @@ def test_those_put_back_together_keep_the_order_in_which_they_began():
     arrive, work = np.zeros(4), np.array([4.0, 2.5, 1, 1])
     # At 2, both cores are free again: 2 and 3 run, then 0, then 1.
     assert np.allclose(one_queue(arrive, work, 2, piece=2), [5, 3.5, 3, 3])
+    # The turns: 0 and 1, then 2 and 0, 1 and 2, 0 and 1, and 2 alone.
+    assert np.allclose(one_queue(np.zeros(3), np.full(3, 3.0), 2, piece=1), [4, 4, 5])
 
 
 def test_without_pieces_it_agrees_with_a_simpler_way():

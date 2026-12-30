@@ -19,6 +19,7 @@ def test_failed_runs_are_paid_for():
         cost_per_success([1.0, 2.0, 3.0, 4.0], [True, False, True, False]), 5
     )
     assert math.isclose(cost_per_success([1.0, 9.0], [True, False]), 10)
+    assert math.isclose(cost_per_success([1.0, 2.0], [True, True]), 1.5)
 
 
 def test_no_success_has_no_price():

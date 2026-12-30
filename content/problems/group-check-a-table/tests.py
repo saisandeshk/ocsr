@@ -73,6 +73,8 @@ def test_a_missing_inverse_is_named():
     table = [[max(a, b) for b in range(5)] for a in range(5)]
     report = flaw(table)
     assert report[0] == "inverse" and report[1] in (1, 2, 3, 4)
+    # Multiplication of 0 and 1: 1 is neutral, and nothing undoes a 0.
+    assert flaw([[0, 0], [0, 1]]) == ("inverse", 0)
 
 
 def test_the_trap_is_not_associative():

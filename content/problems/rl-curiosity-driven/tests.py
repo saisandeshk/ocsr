@@ -51,6 +51,12 @@ def test_surprise_goes_where_it_was_wrong_the_most():
     assert calls == [("a", 0), ("b", 0), ("a", 1), ("b", 1), ("b", 2)]
 
 
+def test_a_place_with_more_numbers_is_not_more_surprising():
+    # The errors are 9, and the mean of four times 4.
+    places = {"a": lambda t: np.full(1, -3.0), "b": lambda t: np.full(4, 2.0)}
+    assert explore(places, 3, 1.0, 1, "surprise") == {"a": 2, "b": 1}
+
+
 def test_progress_gives_each_place_a_chance_first():
     places = {n: (lambda t: np.zeros(2)) for n in "abc"}
     assert explore(places, 6, 0.5, 1, "progress") == {"a": 2, "b": 2, "c": 2}

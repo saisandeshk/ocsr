@@ -27,6 +27,7 @@ def test_a_straight_line_is_exact_for_every_number():
         assert close(chords(lambda t: (3 * t, 4 * t), 0, 2, n), 10)
         assert close(stairs(lambda t: (3 * t, 4 * t), 0, 2, n), 14)
         assert close(length(lambda t: (3 * t, 4 * t), 0, 2, n), 10)
+        assert close(chords(lambda t: (3 * t, 4 * t), 1, 4, n), 15)
 
 
 def test_chords_in_a_circle_are_a_polygon():

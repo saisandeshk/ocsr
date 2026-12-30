@@ -56,6 +56,13 @@ def test_a_failure_leads_to_another_way_from_there():
     assert reach({"a"}, {"c"}, ROADS, closed) == (True, ["ab", "bc", "bd", "da", "ac"])
 
 
+def test_what_an_action_does_not_touch_stays_true():
+    window = ("window", {"b", "ladder"}, {"c"}, {"b"}, 5)
+    actions = [road("a", "b", 1), road("b", "c", 1), window]
+    got = reach({"a", "ladder"}, {"c"}, actions, lambda name: name != "bc")
+    assert got == (True, ["ab", "bc", "window"])
+
+
 def test_a_failed_action_is_not_attempted_again():
     assert reach({"a"}, {"c"}, ROADS, lambda name: False) == (False, ["ab", "ac"])
 

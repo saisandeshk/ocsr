@@ -52,6 +52,8 @@ def test_a_bundle_may_be_exactly_full():
 
 def test_a_large_gradient_travels_alone():
     assert bundled_seconds(2, [1, 100, 1], 8, **NET) == pytest.approx(3 * 2 + 10.2)
+    # Nothing is sent before the first one, even if it is the large one.
+    assert bundled_seconds(2, [100, 1], 8, **NET) == pytest.approx(2 * 2 + 10.1)
 
 
 def test_each_bundle_takes_the_faster_way():

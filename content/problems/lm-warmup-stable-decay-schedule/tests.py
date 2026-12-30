@@ -43,7 +43,13 @@ def test_it_can_land_right_after_the_warmup():
     assert np.allclose(wsd(4, 1.0, 2, 0, landing=2, decay=2), [0.5, 1, 0.5, 0])
 
 
+def test_it_can_land_from_the_first_step_on():
+    assert np.allclose(wsd(4, 1.0, 0, 0, landing=0, decay=2), [0.5, 0, 0, 0])
+
+
 def test_an_impossible_landing_is_refused():
+    with pytest.raises(ValueError):
+        wsd(10, 1.0, 0, 0, landing=0)
     with pytest.raises(ValueError):
         wsd(10, 1.0, 5, 0, landing=4, decay=2)
     with pytest.raises(ValueError):

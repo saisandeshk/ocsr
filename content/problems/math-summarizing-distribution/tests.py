@@ -40,8 +40,9 @@ def test_only_values_beyond_three_ranges_count():
 
 
 def test_values_far_out_are_counted_on_both_sides():
-    x = np.concatenate([np.repeat([10.0, 11.0, 12.0], 200), [3.0, 4.5, 17.5, 19.0]])
-    # Quartiles 10 and 12: the limits are 4 and 18.
+    ends = [3.0, 4.0, 4.5, 17.5, 18.0, 19.0]
+    x = np.concatenate([np.repeat([10.0, 11.0, 12.0], 200), ends])
+    # Quartiles 10 and 12: the limits are 4 and 18, and count as near.
     assert profile(x)["far"] == 2
 
 

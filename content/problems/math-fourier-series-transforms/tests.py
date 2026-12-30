@@ -46,6 +46,11 @@ def test_the_loudest_notes_from_low_to_high():
     )
 
 
+def test_a_frequency_need_not_be_a_whole_number():
+    # Three turns in 16 numbers, of which 8 are measured per second.
+    assert np.allclose(notes(wave(16, 3), 8, 1), [1.5])
+
+
 def test_a_large_mean_is_no_note():
     signal = 100 + wave(90, 1, 0.1)
     got = notes(signal, 90, 1)

@@ -60,6 +60,12 @@ def test_with_one_try_the_rest_is_dropped():
     assert type(dropped(scores, 1)) is float
 
 
+def test_the_first_choice_is_the_highest_score():
+    # All three want expert 2.
+    scores = np.array([[1.0, 2.0, 9.0], [2.0, 1.0, 8.0], [3.0, 4.0, 7.0]])
+    assert dropped(scores, 1) == pytest.approx(2 / 3)
+
+
 def test_the_scores_stay_as_they_were():
     scores = random_scores(6, 2, 3)
     before = scores.copy()

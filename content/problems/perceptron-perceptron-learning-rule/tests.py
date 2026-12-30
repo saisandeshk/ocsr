@@ -54,6 +54,9 @@ def test_the_limit_with_numbers_by_hand():
     assert got == pytest.approx(10) and most_mistakes(
         X, y, np.array([50.0]), 0.0
     ) == pytest.approx(10)
+    # The longest row counts, however often it comes.
+    X3, y3 = np.array([[3.0], [-1.0], [3.0]]), np.array([1, -1, 1])
+    assert most_mistakes(X3, y3, np.array([1.0]), 0.0) == pytest.approx(10)
     # v = (1, -1): the scores are 2 and -2, and its length is the root of 2,
     # so the gap is too.
     assert (
