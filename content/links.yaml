@@ -242,6 +242,7 @@ topics:
       - mathematics/statistics/information-theory
       - problemset/mathematics/information-theory
       - problemset/mathematics/probability-statistics: [entropy-of-clicks-company-203]
+      - desk/information-theory
     tests:
       - math-foundations/probability-information-bayes: [entropy-cross-entropy-kl]
 

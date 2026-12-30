@@ -25,11 +25,12 @@ advanced-algorithms:
   title: Matchings, streams and online decisions
   problems:
     [algorithms-matching-cover, algorithms-count-distinct, algorithms-expert-weights, sketch-count-min,
-    algorithms-cheapest-flow, algorithms-exact-product]
+    algorithms-cheapest-flow, algorithms-exact-product, algorithms-blossoms]
 
 cryptography-foundations:
   title: Secrets, and what a proof says
-  problems: [crypto-perfect-secrecy, crypto-cpa-game, crypto-schnorr, field-share-a-secret, field-of-bytes]
+  problems:
+    [crypto-perfect-secrecy, crypto-cpa-game, crypto-schnorr, field-share-a-secret, field-of-bytes, crypto-quadratic-sieve]
 
 web-security:
   title: What a page must not believe
@@ -118,7 +119,8 @@ large-scale-system-design:
 
 replication-and-consistency:
   title: Copies that drift apart, and how they meet again
-  problems: [repl-read-your-writes, repl-quorum, repl-version-vectors, repl-merkle-sync, repl-geo-quorum]
+  problems:
+    [repl-read-your-writes, repl-quorum, repl-version-vectors, repl-merkle-sync, repl-geo-quorum, repl-text-together]
 
 batch-and-stream-processing:
   title: Messages that must not get lost
@@ -236,8 +238,11 @@ convex-optimization:
   title: The best plan, and its proof
   problems: [opt-interior-point]
 bayesian-inference:
-  title: A ball that finds the likely places
-  problems: [bayes-hamiltonian]
+  title: Likely places, and settings that the data choose
+  problems: [bayes-hamiltonian, bayes-learned-lengths]
 formal-methods-for-systems:
   title: Something good, in the end
   problems: [verify-liveness]
+information-theory:
+  title: Messages made short, and messages made safe
+  problems: [info-arithmetic-coder, code-ldpc-beliefs]
