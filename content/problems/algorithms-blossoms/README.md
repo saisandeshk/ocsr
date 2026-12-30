@@ -15,13 +15,13 @@ Somebody needs a kidney, and a relative would give one, but the two do not match
 - `largest_matching(near)` returns a matching with as many pairs as possible.
 - `bottleneck(near, partner)` takes such a largest matching and returns the proof, a set `out` of vertices with
 
-$$\text{odd parts without \texttt{out}} \;-\; \text{size of \texttt{out}} \;=\; \text{number of vertices without a partner}$$
+$$\texttt{odd\_parts(near, out)} - |\texttt{out}| = \text{vertices without a partner}$$
 
 Why is this a proof? In a part of odd size, not all can be paired among themselves. One is left over, and it needs a partner from `out`. If there are 5 odd parts and 2 vertices in `out`, at least 3 vertices stay alone, in every matching.
 
 ### Example
 
-First a small graph, in which 1 is paired with 2 and 3 with 4 at the beginning. The only way to a third pair leads around the triangle 2, 3, 4. Then three triangles that hang on one vertex, and 1,000 families with about 1,500 possible swaps.
+First a small graph. Whoever begins with the pairs 1, 2 and 3, 4 gets to a third pair only on a way around the triangle 2, 3, 4. Then three triangles that hang on one vertex, and 1,000 families with about 1,500 possible swaps.
 
 ```python
 def graph(n, edges):

@@ -53,7 +53,8 @@ def test_smooth_does_not_divide_each_number_by_each_prime():
 
 
 def test_even_subsets_by_hand():
-    assert [sorted(s) for s in even_subsets([[5, 0], [3, 2], [6, 2]])] == [[0, 1], [2]]
+    got = even_subsets([[5, 0], [3, 2], [6, 2]])
+    assert sorted(sorted(s) for s in got) == [[0, 1], [2]]
     assert even_subsets([[1, 0, 0], [0, 1, 0], [1, 1, 1]]) == []
     assert even_subsets([]) == []
 

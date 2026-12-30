@@ -62,7 +62,7 @@ The great lengths can come out very different for you. Whether one is 300 or 6,0
 - $E$ has to be right for 600 points, where the determinant itself is rounded to 0. $K$ is positive definite in all tests.
 - `slopes` returns the exact gradient, not one from small changes of the settings. For 300 points and 80 inputs it needs less than 20 MB. One matrix of the size $N \times N$ has 0.7 MB, so a few of them are fine, but not one for each input at the same time.
 - `learn` ends where each slope lies between $-0.01$ and $0.01$, and it raises a `ValueError` if it has not got there after 1,000 calls of `slopes`. Any way of climbing is allowed, also one from a library. In the tests, `start` consists of zeros, `X` has values between $-2$ and $2$, and $N = 80$.
-- There can be several tops. The tests accept any whose evidence is at least that of the settings with which the data were made, minus 1.
+- There can be several tops. The tests use curves like the one in the example. They accept any top whose evidence is at least that of good settings chosen by hand, minus 1, and that finds the same as in the example: short lengths for the inputs that matter, great ones for the others, and a measuring error close to 0.1.
 - The mean of the curve is taken as 0, and nobody subtracts one from `y`.
 - Nothing that is passed in is changed.
 

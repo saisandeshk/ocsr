@@ -17,7 +17,7 @@ Neither is a square, but their product $6400 = 2^8 \cdot 5^2$ is one, since all 
 
 The method: choose a list of small primes. Collect many $x$ for which $x^2 - n$ is a product of these primes alone. Then find some of them whose exponents add up to even numbers. Write three functions.
 
-- `smooth(n, primes, start, length)` returns the list of all $x$ with `start` $\le x <$ `start + length` for which $x^2 - n$ is a product of the given primes, in ascending order.
+- `smooth(n, primes, start, length)` looks at `length` numbers $x$, from `start` on, and returns the list of those for which $x^2 - n$ is a product of the given primes, in ascending order.
 - `even_subsets(rows)` takes $m$ rows of $k$ exponents each, as lists, and returns a list of subsets. A subset is a list of row numbers that is not empty, and in each column, the sum over its rows is even.
 - `factor(n, bound)` returns the two primes as a tuple, the smaller one first. It uses the primes up to `bound` that can divide a number $x^2 - n$ at all, collects $x$ from the first one above $\sqrt n$ on, and goes on until a subset leads to the factors.
 
@@ -52,7 +52,7 @@ Somebody who tries all odd divisors finds the smaller prime after 3.6 billion di
 
 - In `smooth`, `primes` is in ascending order, and $\texttt{start}^2 > n$. A prime can divide a number several times, and all its powers count. The number 1 is a product of no primes and belongs to the result. The list `primes` can contain primes that divide none of the numbers.
 - The numbers do not fit into 64 bits. 150,000 numbers $x$ with 300 primes take less than 4 seconds. Dividing each number by each prime is too slow for this.
-- `even_subsets` returns one subset for each row that is, modulo 2, a sum of rows before it. This row is the one with the largest number in its subset. So there are $m$ minus the rank modulo 2 of them, and with $m > k$ there is at least one. If several subsets are possible for a row, any will do, in any order. No row is twice in a subset. A row of even numbers is a subset by itself.
+- `even_subsets` returns one subset for each row that is, modulo 2, a sum of rows before it. This row is the one with the largest number in its subset. So there are $m$ minus the rank modulo 2 of them, and with $m > k$ there is at least one. A row of even numbers is a subset by itself. If several subsets are possible for another row, any will do. The order does not matter, neither that of the subsets nor that in a subset. No row is twice in one.
 - $n$ is the product of two different odd primes. `bound` is chosen so that there are enough $x$, more of them than primes. For the 20 digits in the example, `factor` has 15 seconds.
 
 ### Hints
