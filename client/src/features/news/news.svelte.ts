@@ -30,6 +30,25 @@ async function example() {
  *  room for forty letters. */
 export const editions: { day: string; line: string; note?: string; things: Thing[] }[] = [
   {
+    day: "2026-12-31",
+    line: "tests that catch more mistakes",
+    things: [
+      {
+        title: "Tests that catch what slipped through",
+        text: "Some 45,000 small mistakes, of the kind that people make, were put into the solutions of all problems. Where no test noticed one that breaks a promise of the page, there is a test now, in more than 160 problems.",
+      },
+      {
+        title: "Right on a busy machine, too",
+        text: "How long an answer takes is counted by the processor's work and no longer by the clock, so that nothing else that runs here makes a right answer too slow.",
+      },
+      {
+        title: "Six more at the highest level",
+        text: "Matching in any graph, a code that repairs itself, a file at the size of its information, a number of twenty digits taken apart, a text that two people write at once, and a model that learns which inputs matter.",
+        try: { label: "Take a number apart", run: () => openDoc("trentorch/crypto-quadratic-sieve") },
+      },
+    ],
+  },
+  {
     day: "2026-12-30",
     line: "maths and systems to solve",
     things: [
