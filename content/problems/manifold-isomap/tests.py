@@ -53,6 +53,11 @@ def test_ways_by_hand():
     ]
 
 
+def test_the_last_point_can_be_a_stop_on_the_way_too():
+    G = np.array([[0, inf, 1], [inf, 0, 2], [1, 2, 0]])
+    assert shortest_ways(G).tolist() == [[0, 3, 1], [3, 0, 2], [1, 2, 0]]
+
+
 def test_where_there_is_no_way_stays_infinity():
     G = np.array([[0, 1, inf], [1, 0, inf], [inf, inf, 0]])
     assert shortest_ways(G).tolist() == G.tolist()

@@ -58,7 +58,7 @@ enqueue 2
 - `explore`: the order of the threads is free at each request, and everything between two requests of a thread belongs to the step before. A thread depends on nothing but the answers that it gets. So two situations are the same if the memory and all answers so far are the same, and each has to be looked at once. Two threads with 12 requests each have 2.7 million orders.
 - If a thread has made `limit` requests and wants another one, raise a `RuntimeError`. All values in the memory can be put into a set. `memory` is not changed.
 - `dequeue` returns the value, or `None` if the queue is empty. Values come out in the order in which their nodes got into the chain.
-- Use only these places and requests. A node is never used a second time.
+- Use only these places and requests. A node is never used a second time. Names and values can be anything except `None`, also 0.
 - If a thread stops forever after any of its requests, another one can still finish its operation, in at most 40 requests of its own.
 
 ### Hints

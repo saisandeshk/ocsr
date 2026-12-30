@@ -59,7 +59,7 @@ The verifier has received 12 lists of 7 numbers, and has computed $g$ at one poi
 - In each round, the verifier first checks that the list has exactly `degree + 1` entries, then the sum, and then calls `rng.randrange(p)` once. It returns `False` at the first check that fails and asks nothing more.
 - `verify` calls `g` exactly once, after the last round, and only if all rounds went well.
 - `prover` gets a list with the numbers that are fixed so far. If it changes this list, the verifier must not notice.
-- What the prover sends may be any whole numbers. They are meant modulo $p$, and so is the claim.
+- What the prover sends may be any whole numbers. They are meant modulo $p$, and so are the claim and what `g` returns.
 - $n \ge 1$, and $p$ is a prime number larger than `degree`.
 
 ### Hints

@@ -50,7 +50,7 @@ The first copy came back with an old value. The read found the new one at the se
 
 - A write that raises `Unavailable` is not undone. The nodes that have taken it keep it, and the notes are kept as well. The caller only knows that it is *not certain*.
 - Of several notes for the same node and key, it is enough to keep the one with the largest version.
-- A node may go down between two calls, also while `get` repairs it. Then the repair is given up, and `get` still returns its result.
+- A node may go down between two calls, also while `get` repairs it. Then the repair of this node is given up, and `get` still repairs the others and returns its result.
 - `get` asks no more nodes than necessary, and `deliver` does not call a node for which there is no note.
 
 ### Hints

@@ -107,6 +107,22 @@ def test_explore_finds_a_thread_that_waits_forever():
     assert explore({"flag": 1}, [waits], limit=1) == {(None,)}
 
 
+def test_as_many_requests_as_the_limit_are_allowed():
+    assert explore({"n": 0}, [adds_one], limit=2) == {(1,)}
+    with pytest.raises(RuntimeError):
+        explore({"n": 0}, [adds_one], limit=1)
+
+
+def test_a_node_and_a_value_can_be_zero():
+    memory = empty_queue()
+    steps, answer = enqueue(0, 0), None
+    while memory["start", "next"] is None:
+        answer = perform(memory, steps.send(answer))
+    # The tail lags behind, and the next one is the node 0.
+    alone(memory, lambda: enqueue("node 1", 1))
+    assert [alone(memory, dequeue)[0] for _ in range(3)] == [0, 1, None]
+
+
 def test_one_thread_gets_its_values_in_order():
     memory = empty_queue()
     result, _ = alone(

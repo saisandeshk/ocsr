@@ -79,6 +79,7 @@ def test_a_comparison_gives_1_or_0():
     results = [result("3 > 2"), result("3 > 2 > 1"), result("!5"), result("!!5")]
     assert results == [1, 0, 0, 1] and all(type(r) is int for r in results)
     assert result("4 && 2") == 1 and result("4 & 2") == 0 and result("0 || 6") == 1
+    assert result("0 || 0") == 0 and result("4 && 0") == 0
 
 
 def test_the_right_side_is_left_alone_when_the_left_one_decides():

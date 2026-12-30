@@ -50,6 +50,7 @@ print(small["threshold"], small["left"], small["right"], sep="\n")
 
 ### Rules
 
+- With `max_depth` 0 the tree is a single leaf. Each question below the top uses up one level of depth.
 - Among equally frequent labels, `default` is the smallest. A leaf predicts its `default`.
 - `prune_tree` does not change the tree that it gets. The new one has the same form, with `default` in every node.
 - If no new row comes by at a node, both numbers are 0, and the leaf takes the place of the branch.

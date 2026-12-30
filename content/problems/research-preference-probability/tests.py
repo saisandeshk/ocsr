@@ -45,6 +45,14 @@ def test_two_players_by_hand():
     )
 
 
+def test_the_rounds_are_counted():
+    # One round from strengths of 1: 3 / (4 / 2), 4 / (4 / 2 + 4 / 2) and 1 / (4 / 2).
+    r = np.log([1.5, 1.0, 0.5])
+    wins = np.array([[0, 3, 0], [1, 0, 3], [0, 1, 0]])
+    assert np.allclose(fit_ratings(wins, rounds=1), r - r.mean())
+    assert np.allclose(fit_ratings(wins, rounds=0), 0)
+
+
 def test_a_chain_of_players_who_have_not_all_met():
     wins = np.array([[0, 3, 0], [1, 0, 3], [0, 1, 0]])
     assert np.allclose(fit_ratings(wins), [np.log(3), 0, -np.log(3)], atol=1e-6)

@@ -75,6 +75,7 @@ def test_the_report_counts_agreement_without_the_errors():
     for x in (0, 1, 2, 3):
         shadow({"x": x})
     assert shadow.report(0.5) == {"requests": 4, "errors": 1, "agree": 2 / 3}
+    assert shadow.report(0.1)["agree"] == 1 / 3
 
 
 def test_a_report_without_any_answer_has_no_share():

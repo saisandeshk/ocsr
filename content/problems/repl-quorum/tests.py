@@ -92,6 +92,22 @@ def test_a_node_that_dies_before_its_repair():
     assert store.get("k") == (2, "new") and not nodes[0].up
 
 
+def test_a_dead_node_does_not_keep_the_next_one_from_its_repair():
+    nodes, store = world(3, 2, 3)
+    nodes[0].dies, nodes[2].pairs = True, {"k": (2, "new")}
+    assert store.get("k") == (2, "new") and not nodes[0].up
+    assert nodes[1].pairs == {"k": (2, "new")}
+
+
+def test_a_node_that_is_still_down_does_not_hold_up_the_notes_of_others():
+    nodes, store = world(3, 1, 1)
+    switch(nodes, (0, 0, 1))
+    store.put("k", 1, "v")
+    switch(nodes, (0, 1, 1))
+    store.deliver()
+    assert nodes[1].pairs == {"k": (1, "v")}
+
+
 def test_notes_wait_for_their_node():
     nodes, store = world()
     nodes[2].up = False

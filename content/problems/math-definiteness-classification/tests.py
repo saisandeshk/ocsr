@@ -52,6 +52,12 @@ def test_the_tolerance_can_be_chosen():
     assert way_down(np.diag([-0.01, 2.0]), tolerance=0.1) is None
 
 
+def test_a_curvature_of_exactly_the_tolerance_counts_as_flat():
+    for values in ([1.0, 2.0], [-1.0, -2.0], [-1.0, 2.0], [-2.0, 1.0]):
+        assert kind_of_point(np.diag(values), tolerance=1.0) == "unclear", values
+    assert way_down(np.diag([-1.0, 2.0]), tolerance=1.0) is None
+
+
 def test_the_steepest_way_down():
     H, Q = with_curvatures([0.5, -4.0, -1.0, 2.0], seed=2)
     got, want = way_down(H), Q[:, 1]

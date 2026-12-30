@@ -80,6 +80,16 @@ def test_without_exploring_it_stops_at_once_forever():
     np.testing.assert_array_equal(Q, np.zeros((13, 2)))
 
 
+def test_it_plays_as_many_games_as_it_is_told():
+    pays = iter(range(1, 100))
+    # Each game is one move, and pays 1, 2, 3 and so on. The mean of 1 to 7 is 4.
+    Q = learn(
+        lambda s, a, rng: (0, float(next(pays)), True),
+        *(1, 1, 7, 0.5, 1.0, np.random.default_rng(0)),
+    )
+    assert Q[0, 0] == pytest.approx(4)
+
+
 def test_it_finds_out_when_to_stop():
     Q = learn(dice, 13, 2, 12_000, 0.2, 1.0, np.random.default_rng(3))
     assert (

@@ -13,7 +13,8 @@ def by_heart(X, y):
 
 
 def test_the_parts_have_the_right_sizes():
-    for fraction, n_val in ((0.2, 2), (0.5, 5), (0.33, 3)):
+    # 0.27 of ten rows are 2.7, and that is rounded to 3.
+    for fraction, n_val in ((0.2, 2), (0.5, 5), (0.33, 3), (0.27, 3)):
         X, y, X_val, y_val = train_val_split(ROWS, LABELS, fraction, seed=0)
         assert X.shape == (10 - n_val, 2) and y.shape == (10 - n_val,)
         assert X_val.shape == (n_val, 2) and y_val.shape == (n_val,)

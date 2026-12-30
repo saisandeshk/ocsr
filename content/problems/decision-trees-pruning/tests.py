@@ -45,6 +45,13 @@ def test_without_a_limit_it_learns_everything_by_heart():
     assert sum(n["leaf"] for n in nodes(tree)) == 4
 
 
+def test_the_depth_is_limited_on_both_sides():
+    # One label on each side of 4.5 is wrong, and one question cannot mend that.
+    y = np.array([0, 1, 0, 0, 1, 1, 0, 1])
+    assert build_tree_pre_pruned(X, y, max_depth=0) == leaf(0)
+    assert build_tree_pre_pruned(X, y, max_depth=1) == ask(4.5, leaf(0), leaf(1))
+
+
 def test_a_question_that_leaves_too_few_rows_is_not_asked():
     tree = build_tree_pre_pruned(X, Y, max_depth=9, min_samples_leaf=2)
     assert tree == ask(4.5, ask(2.5, leaf(0), leaf(0)), leaf(1), default=1)

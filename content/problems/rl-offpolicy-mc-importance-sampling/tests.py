@@ -39,6 +39,12 @@ def test_the_three_numbers_by_hand():
     assert effective == pytest.approx(4.2**2 / (9 + 0.04 + 1))
 
 
+def test_a_game_without_weight_leaves_the_others_theirs():
+    # The target never plays the second game: the weights are 3 and 0.
+    games = [[(0, 1, 4.0)], [(0, 2, 7.0)]]
+    assert off_policy(games, TARGET, BEHAVIOR, 1.0) == pytest.approx((6, 4, 1))
+
+
 def test_the_same_player_gives_the_plain_mean():
     rng = np.random.default_rng(0)
     games = [

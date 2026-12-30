@@ -58,6 +58,9 @@ def test_minus_one_against_one():
     got = [apply("<", a, b) for a, b in zip(left, right)]
     assert got == [(0, "int"), (1, "int"), (1, "int"), (0, "int")]
     assert apply("==", (-1, "int"), (2**32 - 1, "unsigned int")) == (1, "int")
+    # Of equal numbers, none is less or greater.
+    assert apply("<", (3, "int"), (3, "long")) == (0, "int")
+    assert apply(">", (3, "int"), (3, "long")) == (0, "int")
     # The same bits, but both become int before they are compared.
     assert apply("==", (-1, "char"), (255, "unsigned char")) == (0, "int")
 

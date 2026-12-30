@@ -131,6 +131,14 @@ def test_a_prover_can_do_what_it_wants_with_its_list():
     assert verify(total(g, 3) + P, g, 3, 2, P, careless, random.Random(4))
 
 
+def test_what_g_returns_is_meant_modulo_p_too():
+    f = lambda x: 5 * x[0] * x[0] + 4 * x[1] - 30
+    # f(7, 9) is 251, and that is 4 modulo 13.
+    claim, prover = total(f, 2), honest(f, 2, 2, 13)
+    assert verify(claim, f, 2, 2, 13, prover, Fixed(7, 9))
+    assert not verify(claim + 1, f, 2, 2, 13, prover, Fixed(7, 9))
+
+
 def test_the_solutions_of_a_formula_are_counted():
     # (1 or 2) and (not 1 or 3) and (not 2 or not 3 or 4), written as a polynomial.
     def f(x):
