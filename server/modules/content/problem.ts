@@ -185,6 +185,7 @@ def load_solution(ref):
 `;
 const CASES = `"""Every case of this problem, as a test. The cases are in problem.json, and cases_runtime.py compares the answers."""
 
+import copy
 import functools
 import json
 import signal
@@ -205,7 +206,7 @@ MOST = max(1000, 3 * LIMIT)
 
 @pytest.mark.parametrize("case", problem["cases"], ids=lambda case: case["id"])
 def test_case(case):
-    spent = 0.0
+    spent, run = 0.0, solution
 
     @functools.wraps(solution)
     def timed(*args, **kwargs):
@@ -214,14 +215,22 @@ def test_case(case):
         signal.signal(signal.SIGALRM, too_slow)
         signal.setitimer(signal.ITIMER_REAL, MOST / 1000)
         try:
-            return solution(*args, **kwargs)
+            return run(*args, **kwargs)
         finally:
             signal.setitimer(signal.ITIMER_REAL, 0)
             spent += (time.process_time() - start) * 1000
 
-    cases_runtime.check_case(problem, {**case, "visible": True}, timed)
-    if spent > LIMIT:
-        pytest.fail(f"The answer is right, but it took {spent:,.0f} ms. This problem allows {LIMIT:,} ms, so it wants a faster way.")
+    # Whatever else the machine does makes a program slower, and never faster: the best of three counts.
+    # Each begins with a fresh copy of the code, so that nothing is remembered from the one before.
+    best = float("inf")
+    for _ in range(3):
+        spent = 0.0
+        cases_runtime.check_case(problem, {**copy.deepcopy(case), "visible": True}, timed)
+        best = min(best, spent)
+        if best <= LIMIT:
+            return
+        run = getattr(load_solution(__file__), problem["function"]["name"])
+    pytest.fail(f"The answer is right, but it took {best:,.0f} ms. This problem allows {LIMIT:,} ms, so it wants a faster way.")
 
 
 def too_slow(*_):

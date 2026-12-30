@@ -212,6 +212,21 @@ it("an answer that is right and only too slow has no such input, and nobody wait
   assert.ok(r.passed < r.total);
 });
 
+it("a right answer that the machine held up once is right, and one that only remembers the first try is not", async () => {
+  // Some work for the processor, before every answer or before the first one only.
+  const held = (first: string) =>
+    `import sys, time\n\n${first}\n\ndef pivot_index(nums):\n    if not hasattr(keep, "seen"):\n        keep.seen, t = True, time.process_time()\n` +
+    "        while time.process_time() < t + 0.9: pass\n    left, total = 0, sum(nums)\n    for i, x in enumerate(nums):\n" +
+    "        if 2 * left + x == total: return i\n        left += x\n    return -1\n";
+  const once = (await check("pivot-index", held("keep = sys.modules['json']"))).r;
+  assert.equal(once.passed, once.total, JSON.stringify(once.results.filter((t) => !t.ok)));
+  const always = (await check("pivot-index", held("class keep: pass"))).r;
+  assert.ok(
+    always.results.some((t) => !t.ok && /faster way/.test(t.message ?? "")),
+    JSON.stringify(always.results),
+  );
+});
+
 it("an input of one's own is judged by the reference, and what cannot be judged says why", async () => {
   const typed = [
     "[1, 2, 3], 3",
