@@ -20,6 +20,7 @@ except ImportError:
 import _pytest.assertion.rewrite, _pytest.python, _pytest.fixtures, _pytest.capture, _pytest.tmpdir, _pytest.monkeypatch  # noqa: E401,F401
 
 MOST = 1500
+STORY = 8000  # what a test says itself: one of a cluster tells what happened, event by event
 # What the tests of a problem are run with. A mistake is never in there, and nobody wants to be led there.
 HARNESS = ("cases_runtime.py", "sql_runtime.py", "_load.py")
 
@@ -185,11 +186,11 @@ class Watch:
             else:
                 if test: t.update(self.sides(*test))
         if not isinstance(e, AssertionError):
-            t["error"] = type(e).__name__; t["message"] = str(e)[:1200]
+            t["error"] = type(e).__name__; t["message"] = str(e)[:STORY]
             if type(e).__name__ == "Failed": del t["error"]
         elif (m := re.match(r"Wrong answer\.\s*\nInput: .*?\nExpected: (.*?)\nGot: (.*)\Z", str(e), re.S)): t["op"], t["want"], t["got"] = "==", pythonic(m[1])[:MOST], pythonic(m[2])[:MOST]
         elif str(e) and not ("got" in t and str(e).startswith(("assert", "\n", "Arrays are not", "Not equal"))):
-            m = str(e).split("\n"); t["message"] = "\n".join(x for x in m if not re.match(r"^(assert |\s*\+\s+where|\s+\+)", x))[:1600].strip()
+            m = str(e).split("\n"); t["message"] = "\n".join(x for x in m if not re.match(r"^(assert |\s*\+\s+where|\s+\+)", x))[:STORY].strip()
         return t
 
     def sides(self, frame, line):

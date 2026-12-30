@@ -607,6 +607,10 @@
     line-height: 1.55;
     overflow-wrap: anywhere;
   }
+  .why.pre {
+    max-height: 60vh;
+    overflow: auto;
+  }
   .why b {
     color: var(--bad);
     font-weight: 600;

@@ -543,6 +543,16 @@ test("Python: a part of a project finds the rest of it, run alone, tested, stopp
   assert.deepEqual(other.missing, ["paye"]);
   assert.deepEqual([other.unknown.names, /pip install paye$/.test(other.unknown.command)], [["paye"], true]);
 });
+test("Python: a test that tells a long story is heard to its end", async (t) => {
+  const text =
+    "import pytest\n\nSTORY = '\\n'.join(f'{i} a message is lost' for i in range(200)) + '\\nand two of them lead'\n\n" +
+    "def test_assert():\n    lead = 2\n    assert lead < 2, STORY\n\ndef test_fail():\n    pytest.fail(STORY, pytrace=False)\n";
+  await d.api("POST", `/workspaces/${w}/files`, { do: "write", path: "", files: { "test_story.py": text } });
+  const c = (await d.api("POST", "/check/" + w, { path: "test_story.py" })).data;
+  if (c.missing?.includes("pytest")) return t.skip("pytest is not here");
+  assert.equal(c.total, 2);
+  for (const r of c.results) assert.match(r.message, /^0 a message is lost\n[^]*\n *and two of them lead$/, r.name);
+});
 test("Python: figures are shown, one after the other and drawn again", async (t) => {
   const s = await run(
     "plot.py",
