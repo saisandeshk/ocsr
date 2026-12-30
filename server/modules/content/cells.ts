@@ -68,11 +68,15 @@ type Block = {
   out?: Block;
 };
 
+/** A program that only runs on a graphics card: it is written for one, and does not ask whether there is any. */
+const CARD = /^\s*(?:import|from)\s+(?:triton|vllm)\b/m;
+const ON_CARD = /\.cuda\(\)|(?:device\s*=\s*|\.to\(\s*)["']cuda/;
+const onCard = (b: Block) => CARD.test(b.code) || (ON_CARD.test(b.code) && !/cuda\.is_available/.test(b.code));
 const TWO_SESSIONS = /\bsession\s+(?:B|2|two)\b/i;
 const PSQL_ONLY = /^(?:\\\w+|--[^\n]*|\s)*$/;
 const MODULE = /^(?:#\s*|""")([a-z]\w*):\s/;
 /** Packages in a course's code/ folder that its plain blocks import. */
-const LAB: Record<string, string[]> = { databases: ["bookshopdb"] };
+const LAB: Record<string, string[]> = { databases: ["bookshopdb"], "llms-from-scratch": ["pets"] };
 /** Packages from PyPI that the courses use. A module that is neither here nor in the standard library is a file the lesson has the reader write. */
 const PYPI = new Set(
   "numpy torch pytest pandas hypothesis sklearn scipy polars statsmodels triton transformers duckdb vllm pyarrow sentence_transformers matplotlib torchvision tokenizers datasets faiss redis llmcompressor timm prometheus_client peft onnx onnxruntime uvicorn fastapi httpx pydantic numba torch_geometric implicit catboost lightgbm xgboost packaging tqdm requests yaml joblib networkx sympy PIL regex tiktoken einops accelerate safetensors huggingface_hub trl bitsandbytes openai anthropic starlette mypy ruff psutil shap optuna cvxpy lifelines nltk spacy jinja2 rich click flask sqlalchemy psycopg boto3 kafka grpc google outlines xgrammar setuptools wheel pip numexpr threadpoolctl tomli_w".split(
@@ -339,6 +343,8 @@ class Planner {
         if (b.mode === "sh") this.shell(b, l);
         if (b.mode === "c" && b.attrs.file) work.push([b.attrs.file, b]);
         if ("host" in b.attrs) b.note = "The lesson ran it on a machine with a GPU.";
+        else if (!b.note && /^py/.test(b.lang) && [b, ...b.before].some(onCard))
+          b.note = "It needs an NVIDIA graphics card.";
       }
     }
   }
