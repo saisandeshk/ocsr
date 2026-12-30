@@ -69,6 +69,8 @@ def test_removing_by_hand():
         np.array([[3.0, 1.0], [2.0, 2.0], [-5.0, 0.0]]), np.array([1.0, 1.0])
     )
     assert np.allclose(got, [[1, -1], [0, 0], [-2.5, 2.5]])
+    got = remove_direction(np.array([[3.0, 1.0], [2.0, -4.0]]), np.array([0.0, 2.0]))
+    assert np.allclose(got, [[3, 0], [2, 0]])
 
 
 def test_removing_leaves_only_what_is_at_a_right_angle():

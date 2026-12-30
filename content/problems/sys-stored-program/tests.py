@@ -56,6 +56,12 @@ def test_six_times_seven_in_a_loop():
     assert run(bytes(TIMES))[0] == registers
 
 
+def test_a_jump_back_to_the_beginning_is_no_stop():
+    # Takes 1 away until the register, which begins at 0, is 0 again.
+    registers, _ = run([0x50, 0x60, 0, 0x00])
+    assert registers == [0, 0, 0, 0]
+
+
 def test_only_two_bits_choose_the_register():
     memory, registers = machine(0x57, 0x4C, 0xF3, registers=(1, 0, 0, 9))
     assert step(memory, registers, 0) == 1 and registers == [1, 0, 0, 8]

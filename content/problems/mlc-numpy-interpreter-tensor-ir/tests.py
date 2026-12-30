@@ -64,14 +64,15 @@ def test_results_of_different_sizes_are_counted_by_their_bytes():
     program = [
         ("a", "matmul", "x", "up"),
         ("b", "matmul", "a", "down"),
-        ("c", "relu", "b"),
+        ("c", "matmul", "b", "wide"),
     ]
     inputs = {
         "x": x,
         "up": np.ones((2, 50), dtype=np.float32),
         "down": np.ones((50, 1), dtype=np.float32),
+        "wide": np.ones((1, 20), dtype=np.float32),
     }
-    # a has 500 numbers of 4 bytes, b and c have 10.
+    # a has 500 numbers of 4 bytes, b has 10, and c has 200, when a is gone.
     assert run(program, inputs, ["c"])[1] == 2040
 
 

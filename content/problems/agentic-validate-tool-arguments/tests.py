@@ -70,6 +70,19 @@ def test_after_a_wrong_type_nothing_else_is_said():
     ]
 
 
+def test_a_wrong_type_does_not_hide_what_is_wrong_elsewhere():
+    schema = {
+        "a": {"type": "integer"},
+        "b": {"type": "integer", "max": 3},
+        "c": {"type": "string", "required": True},
+    }
+    assert check({"a": "two", "b": 9}, schema) == [
+        "a: expected integer, got string",
+        "b: must be at most 3",
+        "c: missing",
+    ]
+
+
 def test_all_problems_come_at_once_and_sorted():
     schema = {
         "a": {"type": "string", "required": True},

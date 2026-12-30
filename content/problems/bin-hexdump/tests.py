@@ -79,6 +79,7 @@ def test_a_text_ends_before_the_zero():
     data = b"ab\x00\x00cde\x00f\x00"
     assert text(data, 0) == b"ab" and text(data, 1) == b"b"
     assert text(data, 2) == b"" and text(data, 4) == b"cde" and text(data, 8) == b"f"
+    assert text(b"\x00ab\x00", 0) == b""
 
 
 def test_a_text_without_an_end_is_refused():

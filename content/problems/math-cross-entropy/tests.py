@@ -34,6 +34,9 @@ def test_what_never_happens_costs_nothing():
         cross_entropy(np.array([0.0, 0.5, 0.5]), np.array([0.0, 0.5, 0.5])), 1
     )
     assert np.isclose(cross_entropy(np.array([0.0, 1.0]), np.array([0.75, 0.25])), 2)
+    # Two bits for each of the two that happen, whatever was given to the first.
+    p, q = np.array([0.0, 0.5, 0.5]), np.array([0.5, 0.25, 0.25])
+    assert np.isclose(cross_entropy(p, q), 2)
 
 
 def test_the_impossible_that_happens_is_infinite_without_a_warning():

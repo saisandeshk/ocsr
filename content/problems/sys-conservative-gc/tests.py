@@ -12,6 +12,9 @@ def test_a_root_reaches_the_block_it_points_to():
     assert mark(memory, blocks, [10]) == {10}
     assert mark(memory, blocks, [20, 10, 20]) == {10, 20}
     assert mark(memory, blocks, []) == set()
+    roots = [20, 10]
+    mark(memory, blocks, roots)
+    assert roots == [20, 10] and blocks == {10: 3, 20: 2}
 
 
 def test_every_word_of_a_block_counts_and_the_one_behind_it_does_not():

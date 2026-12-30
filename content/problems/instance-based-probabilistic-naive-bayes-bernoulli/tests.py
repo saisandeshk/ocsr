@@ -67,6 +67,13 @@ def test_thousands_of_words_do_not_end_in_zero():
     assert np.allclose(got[:, 1], odds / (1 + odds)) and np.allclose(got.sum(axis=1), 1)
 
 
+def test_thousands_of_words_that_all_say_the_same():
+    p = np.array([np.full(5000, 0.1), np.full(5000, 0.9)])
+    X = np.array([np.ones(5000, dtype=int), np.zeros(5000, dtype=int)])
+    got = bernoulli_posteriors(X, np.array([0.5, 0.5]), p)
+    assert np.allclose(got, [[0, 1], [1, 0]])
+
+
 def test_a_repeated_column_makes_it_too_sure():
     sure = [
         bernoulli_posteriors(

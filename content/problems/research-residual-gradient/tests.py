@@ -12,6 +12,9 @@ def test_one_block_by_hand():
     unit = x / (5 / 2**0.5)
     after = x + 2 * np.array([-unit[1], unit[0]])
     np.testing.assert_allclose(got, [5 / 2**0.5, np.sqrt(np.mean(after**2))])
+    # A block that hands on what it gets adds its size of 1 in the same direction.
+    got = sizes(x, np.eye(2)[None], 1.0)
+    np.testing.assert_allclose(got, [5 / 2**0.5, 5 / 2**0.5 + 1])
 
 
 def test_blocks_come_in_their_order():

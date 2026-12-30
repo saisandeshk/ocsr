@@ -89,6 +89,8 @@ def test_a_step_that_returns_nothing_or_zero_has_gone_well():
 def test_programs_without_steps():
     assert explore({"n": 3}, []) == ({key(n=3): ()}, {})
     assert explore({"n": 3}, [[], []]) == ({key(n=3): ()}, {})
+    # The names in a key are sorted, wherever they stand in the dictionary.
+    assert explore({"b": 1, "a": 2}, [[]]) == ({(("a", 2), ("b", 1)): ()}, {})
 
 
 def test_nothing_that_is_passed_in_changes():

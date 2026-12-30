@@ -11,8 +11,8 @@ total_variation, tv_gradient, denoise = (
 
 
 def test_all_neighbors_below_and_beside_count():
-    x = np.array([[1.0, 4.0], [3.0, 3.0]])
-    assert total_variation(x) == (2 + 1) + (3 + 0) and isinstance(
+    x = np.array([[1.0, 4.0], [3.0, 2.0]])
+    assert total_variation(x) == (2 + 2) + (3 + 1) and isinstance(
         total_variation(x), float
     )
 

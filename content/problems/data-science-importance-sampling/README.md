@@ -46,7 +46,7 @@ print(round(effective_number(np.zeros(4), np.log([1, 1, 1, 1000]))))
 ### Rules
 
 - $N \ge 2$. `values` may be `True` and `False`.
-- For `effective_number`, a constant that is added to `log_p` or `log_q` changes nothing, even one of 1000 or $-1000$. This happens if a density is known only up to a factor.
+- For `effective_number`, a constant that is added to `log_p` or `log_q` changes nothing, even one of 1000 or $-1000$. This happens if a density is known only up to a factor. The logarithms of the weights may also lie 1000 apart from each other.
 - Nothing that is passed in gets changed.
 
 ### Hints
