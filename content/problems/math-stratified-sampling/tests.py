@@ -31,6 +31,13 @@ def test_a_small_class_is_in_both_parts():
     assert set(labels[train]) == set(labels[test]) == {0, 1, 2}
 
 
+def test_the_share_of_a_class_is_rounded():
+    # A fifth of 8 is 1.6, and a fifth of 12 is 2.4.
+    labels = np.array([0] * 8 + [1] * 12)
+    _, test = stratified_split(labels, 0.2, seed=0)
+    assert np.bincount(labels[test]).tolist() == [2, 2]
+
+
 def test_the_seed_decides_which_rows():
     a, b, c = (stratified_split(RARE, 0.2, seed)[1] for seed in (5, 5, 6))
     assert np.array_equal(a, b) and not np.array_equal(a, c)

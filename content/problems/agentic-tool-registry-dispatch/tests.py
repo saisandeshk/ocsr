@@ -83,6 +83,16 @@ def test_the_tools_describe_themselves():
     assert Toolbox().describe() == []
 
 
+def test_blanks_behind_the_first_line_are_left_out():
+    def rest():
+        pass
+
+    rest.__doc__ = "Does nothing.  \n\n    And that slowly."
+    box = Toolbox()
+    box.add(rest)
+    assert box.describe() == ["rest(): Does nothing."]
+
+
 def test_a_name_can_be_taken_only_once():
     box, _ = filled()
 

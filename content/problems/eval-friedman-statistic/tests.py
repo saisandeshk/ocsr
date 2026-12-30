@@ -67,6 +67,14 @@ def test_without_a_difference_at_all_no_pair_is_named():
     assert different_pairs(np.tile([0.3, 0.9, 0.6], (2, 1))) == []
 
 
+def test_a_pair_that_is_far_apart_counts_only_if_the_statistic_does():
+    # Mean ranks 1.75, 2.5, 2.5 and 3.25. CD = 2.569 * sqrt(20 / 60) = 1.483 is
+    # reached, but the statistic is 12 * 10 / 20 * 1.125 = 6.75, and not above 7.81.
+    scores = np.array([[4.0, 2, 2, 1]] * 5 + [[1.0, 1, 1, 1]] * 5)
+    assert friedman(scores) == pytest.approx(6.75)
+    assert different_pairs(scores) == []
+
+
 def test_equal_methods_are_rarely_told_apart():
     rng = np.random.default_rng(1)
     hits = [bool(different_pairs(rng.normal(size=(15, 5)))) for _ in range(400)]

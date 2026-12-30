@@ -54,6 +54,12 @@ def test_the_best_of_the_drawn_questions_is_taken():
     assert random_split(X, y, 1, Fixed([1, 0], 0.5)) == (1, 2.5, 0.0)
 
 
+def test_of_equally_good_questions_the_first_drawn_wins():
+    X, y = np.array([[0.0, 0.0], [2.0, 4.0]]), np.array([0, 1])
+    assert random_split(X, y, 2, Fixed([1, 0], 0.5)) == (1, 2.0, 0.5)
+    assert random_split(X, y, 2, Fixed([0, 1], 0.5)) == (0, 1.0, 0.5)
+
+
 def test_a_constant_column_is_no_question():
     X, y = np.array([[3.0, 1.0], [3.0, 2.0]]), np.array([0, 1])
     rng = Fixed([0, 1], 0.5)

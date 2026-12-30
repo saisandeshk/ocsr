@@ -47,6 +47,7 @@ def test_a_page_of_nothing_but_points_is_a_list():
     assert faults(page([GOOD] * 2 + points * 6)) == []
     # Empty lines do not make the share smaller
     assert faults("\n\n\n".join(points * 6)) == ["lists"]
+    assert faults("\n   \n".join(points * 6)) == ["lists"]
 
 
 def test_a_text_without_common_words_has_a_fault():
@@ -61,11 +62,11 @@ def test_an_empty_page_has_two_faults():
 
 
 def test_only_pages_with_a_single_fault_count_for_a_rule():
-    pages = [GOOD * 5, GOOD, "", GOOD * 6, "to be a I of x " * 10]
+    pages = [GOOD * 5, GOOD, "", GOOD * 6, "to be a I of x " * 10, GOOD * 2]
     kept, alone = clean(iter(pages))
     assert kept == [GOOD * 5, GOOD * 6]
     assert alone == {
-        "length": 1,
+        "length": 2,
         "word length": 1,
         "symbols": 0,
         "cut lines": 0,

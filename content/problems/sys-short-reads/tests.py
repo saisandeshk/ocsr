@@ -79,6 +79,7 @@ def test_nothing_is_read_beyond_a_complete_answer():
     ]
     reader = Reader(Source(b"abc", b"def", ends=False))
     assert reader.line(limit=5) == b"abcde"
+    assert Reader(Source(b"abcde", ends=False)).line(limit=5) == b"abcde"
 
 
 def test_a_long_line_comes_in_pieces():

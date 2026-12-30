@@ -26,6 +26,9 @@ def test_a_value_on_an_edge_belongs_above_it():
     got = psi(np.array([1.0, 2.0, 3.0]), np.array([2.0, 2.0, 2.0]), bins=2)
     p, q = np.array([1.5, 2.5]) / 4, np.array([0.5, 3.5]) / 4
     assert math.isclose(got, float(np.sum((q - p) * np.log(q / p))))
+    # The edge is 1. The shares are 3/8 and 5/8, and then 1/6 and 5/6.
+    got = psi(np.array([0.0, 1.0, 2.0]), np.array([1.0, 2.0]), bins=2)
+    assert math.isclose(got, 5 / 24 * math.log(3))
 
 
 def test_values_far_outside_stay_finite():

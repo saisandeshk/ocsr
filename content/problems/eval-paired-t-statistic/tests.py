@@ -17,6 +17,12 @@ def test_a_case_by_hand():
     )
 
 
+def test_two_scores_are_enough():
+    # Differences 1 and 3: mean 2, variance 2, so the standard error is 1.
+    a, b = np.array([1.0, 3.0]), np.zeros(2)
+    assert math.isclose(paired(a, b), 2) and math.isclose(apart(a, b), 2)
+
+
 def test_only_the_differences_count_in_pairs():
     folds = np.array([0.1, 5.0, -3.0, 2.0])
     lead = np.array([0.2, 0.1, 0.3, 0.2])

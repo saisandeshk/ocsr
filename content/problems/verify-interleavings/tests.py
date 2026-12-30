@@ -148,6 +148,8 @@ def test_bad_counts_before_stuck_and_the_beginning_counts():
     assert find(threads, {}, lambda p, m: True) == ("bad", ())
     assert find(threads, {}, never) == ("stuck", ())
     assert find([[], []], {}, never) is None
+    # A memory without names is a memory too. Only None says that a thread waits.
+    assert find([[lambda m: m]], {}, never) is None
 
 
 def test_random_threads_agree_with_trying_all_orders():

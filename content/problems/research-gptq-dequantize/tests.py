@@ -18,8 +18,9 @@ def test_the_importance_ignores_the_sign():
 
 
 def test_without_protection_it_is_plain_rounding():
-    W = np.array([[7.0, 2.4, -0.6], [0.7, 0.24, -0.06]])
-    assert np.allclose(rounded(W, np.ones(3)), [[7, 2, -1], [0.7, 0.2, -0.1]])
+    W = np.array([[7.0, 2.4, -0.6], [0.7, 0.24, -0.06], [2.4, -0.6, -7.0]])
+    want = [[7, 2, -1], [0.7, 0.2, -0.1], [2, -1, -7]]
+    assert np.allclose(rounded(W, np.ones(3)), want)
 
 
 def test_a_protected_column_is_rounded_more_finely():
@@ -49,12 +50,14 @@ def test_more_levels_bring_the_weights_back():
 
 
 def test_the_best_power_has_the_smallest_error():
-    W, X = some()
     powers = [0, 0.1, 0.25, 0.5, 0.75, 1]
-    errors = [
-        np.mean((X @ rounded(W, importance(X) ** p).T - X @ W.T) ** 2) for p in powers
-    ]
-    assert best_power(W, X, powers) == powers[int(np.argmin(errors))]
+    for seed in range(4):
+        W, X = some(seed=seed)
+        errors = [
+            np.mean((X @ rounded(W, importance(X) ** p).T - X @ W.T) ** 2)
+            for p in powers
+        ]
+        assert best_power(W, X, powers) == powers[int(np.argmin(errors))]
 
 
 def test_protection_pays_for_a_few_large_inputs():

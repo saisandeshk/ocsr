@@ -40,6 +40,12 @@ def test_a_load_that_fits_exactly_needs_no_extra_server():
             ], (n, each, target)
 
 
+def test_the_tolerance_is_a_share_of_the_load():
+    # Too much by a share of 1e-10, and then by one of 1e-8.
+    assert servers(np.array([1000 * (1 + 1e-10)]), 1, 1.0, 1).tolist() == [1000]
+    assert servers(np.array([1000 * (1 + 1e-8)]), 1, 1.0, 1).tolist() == [1001]
+
+
 def test_it_agrees_with_looking_at_every_window():
     rng = np.random.default_rng(0)
     load = rng.uniform(0, 500, 400)

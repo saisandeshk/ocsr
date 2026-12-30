@@ -61,6 +61,11 @@ def test_calls_that_help_too_little_are_left_out():
     )
 
 
+def test_a_call_that_gains_exactly_enough_is_kept():
+    # The answer changes nothing, so the gain is 0.
+    assert annotate("a", [call(0, "F()", [1 / E])], 0) == "[F() -> x] a"
+
+
 def test_positions_belong_to_the_original_text():
     calls = [call(2, "B()", [1.0]), call(0, "A()", [1.0]), call(4, "C()", [1.0])]
     assert annotate("a b c", calls, 0.1) == "[A() -> x] a [B() -> x] b [C() -> x] c"

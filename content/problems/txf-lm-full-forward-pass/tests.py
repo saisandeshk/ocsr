@@ -96,6 +96,16 @@ def test_a_leak_at_a_single_place_is_found():
     assert sees_the_future(forward, np.array([[5, 5, 5, 5]]), 6) is True
 
 
+def test_a_look_at_the_last_word_is_found():
+    def forward(ids):
+        out = np.cumsum(np.eye(6)[ids], axis=1)
+        out[:, 0] += np.eye(6)[ids[:, -1]]
+        return out
+
+    assert sees_the_future(forward, np.array([[1, 2, 3]]), 6) is True
+    assert sees_the_future(forward, np.array([[1, 2]]), 6) is True
+
+
 def test_only_valid_words_are_asked_and_rounding_is_forgiven():
     seen = []
 

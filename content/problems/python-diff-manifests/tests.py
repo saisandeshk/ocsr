@@ -46,6 +46,11 @@ def test_equal_files_are_paired_in_order():
     assert same(got, moved=[("m", "x")], added=["y", "z"])
 
 
+def test_the_moves_are_sorted_by_the_old_path():
+    got = diff({"a": "1", "b": "2"}, {"z": "1", "y": "2"})
+    assert same(got, moved=[("a", "z"), ("b", "y")])
+
+
 def test_an_edited_file_does_not_count_as_a_place_that_was_left():
     # "a" is still there with a new content, and its old content appears at "b".
     assert same(diff({"a": "1"}, {"a": "2", "b": "1"}), changed=["a"], added=["b"])

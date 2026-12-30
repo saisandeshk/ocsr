@@ -45,10 +45,10 @@ def test_contradicting_votes_meet_at_their_mean():
 
 
 def test_simpo_by_hand():
-    # Per word -1 and -2, so z = 3 * 1 - 1 = 2.
-    got = simpo_loss(*_of(-4, -20), np.array([4]), np.array([10]), 3.0, 1.0)
+    # Per word -1.25 and -2.1, so z = 3 * 0.85 - 1 = 1.55.
+    got = simpo_loss(*_of(-5, -21), np.array([4]), np.array([10]), 3.0, 1.0)
     assert isinstance(got, float)
-    assert np.isclose(got, np.log(1 + np.exp(-2)))
+    assert np.isclose(got, np.log(1 + np.exp(-1.55)))
 
 
 def test_the_length_does_not_count_for_simpo():

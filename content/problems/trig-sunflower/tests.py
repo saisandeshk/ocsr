@@ -59,6 +59,12 @@ def test_the_arms_are_fibonacci_numbers():
         assert tuple(arms(k, GOLDEN)) in pairs, k
 
 
+def test_in_a_straight_row_the_last_two_are_the_neighbors():
+    assert tuple(arms(10, 0.0)) == (1, 2)
+    # There are only two older seeds, and the center is none.
+    assert tuple(arms(3, 0.5)) == (1, 2)
+
+
 def test_other_turns_have_other_arms():
     assert tuple(arms(500, 1 / math.pi)) == (22, 44)
     assert tuple(arms(20, math.sqrt(2) - 1)) == (5, 12)

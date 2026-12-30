@@ -13,6 +13,7 @@ def test_three_four_five():
     got = length(np.array([3.0, -4.0]))
     assert np.isclose(got, 5, rtol=1e-15) and isinstance(got, float)
     assert np.allclose(direction(np.array([3.0, -4.0])), [0.6, -0.8])
+    assert np.allclose(direction(np.array([3.0, 0.0, -4.0])), [0.6, 0, -0.8])
 
 
 def test_a_vector_of_zeros():

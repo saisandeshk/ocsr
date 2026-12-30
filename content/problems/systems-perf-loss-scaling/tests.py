@@ -47,6 +47,7 @@ def test_large_numbers_are_not_infinite():
 def test_an_overflow_halves_the_scale():
     assert next_scale(1024.0, 1999, True) == (512, 0)
     assert next_scale(1024.0, 0, True) == (512, 0)
+    assert next_scale(1.0, 5, True) == (0.5, 0)
 
 
 def test_good_steps_are_counted_until_the_scale_doubles():

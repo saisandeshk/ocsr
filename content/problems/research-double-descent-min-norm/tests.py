@@ -62,6 +62,6 @@ def test_many_features_need_no_large_matrix():
 
 
 def test_the_start_is_not_changed():
-    before = START.copy()
-    descend(X, Y, START, 0.05, 3)
-    np.testing.assert_array_equal(START, before)
+    start = np.ones(8)
+    descend(X, Y, start, 0.05, 3)
+    np.testing.assert_array_equal(start, np.ones(8))

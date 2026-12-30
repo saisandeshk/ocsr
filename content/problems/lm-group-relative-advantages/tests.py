@@ -22,6 +22,12 @@ def test_a_group_by_hand():
     assert np.allclose(got, [[-1, 1, -1, 1], [-a, -a, 3 * a, -a]])
 
 
+def test_eps_is_added_to_the_spread():
+    # The distances from the mean are 1, and so is the spread: 1 / (1 + 1).
+    got = group_advantages(np.array([[0.0, 2.0]]), eps=1.0)
+    assert np.allclose(got, [[-0.5, 0.5]])
+
+
 def test_equal_points_teach_nothing():
     with np.errstate(invalid="raise", divide="raise"):
         got = group_advantages(np.array([[1.0, 1, 1], [0, 0, 0], [0, 1, 2]]))

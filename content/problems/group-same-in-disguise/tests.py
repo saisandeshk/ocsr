@@ -71,6 +71,14 @@ def test_the_generators_are_taken_in_order():
         assert list(chosen) == want
 
 
+def test_the_last_element_can_be_a_generator():
+    # A clock with two hours: 1 is the last element, and nothing else makes it.
+    assert list(generators(clocks(2))) == [1]
+    assert list(renaming(clocks(2), clocks(2))) == [0, 1]
+    # The same two elements, with the neutral one at the end.
+    assert list(renaming([[1, 0], [0, 1]], clocks(2))) == [1, 0]
+
+
 def test_the_multiplication_modulo_five():
     times = table([1, 2, 3, 4], lambda x, y: x * y % 5)
     assert works(times, clocks(4), renaming(times, clocks(4)))

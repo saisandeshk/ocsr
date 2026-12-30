@@ -42,6 +42,13 @@ def test_one_product_gives_each_factor_the_other_one():
     }
 
 
+def test_the_wanted_name_can_be_the_second_factor():
+    program = [("y", "mul", "c", "a")]
+    lines, gradients = backward(program, "y", ["a"])
+    values = run(program + lines, {"c": 7.0, "a": 2.0})
+    assert len(lines) == 2 and values[gradients["a"]] == 7.0
+
+
 def test_a_name_that_is_used_twice_gets_the_sum():
     program = [("p", "mul", "a", "b"), ("s", "add", "p", "a"), ("f", "mul", "s", "s")]
     assert slopes(program, "f", {"a": 3.0, "b": 2.0}) == {"a": 54.0, "b": 54.0}

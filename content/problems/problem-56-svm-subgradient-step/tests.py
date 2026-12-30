@@ -23,6 +23,12 @@ def test_the_slopes_by_hand():
     )
 
 
+def test_the_constant_gets_the_mean_too():
+    # Margins 2, 0.5 and 0.25: the last two pull b up, each with a third.
+    X, y = np.array([[2.0], [0.5], [0.25]]), np.array([1, 1, 1])
+    assert np.isclose(svm_subgradient(X, y, np.array([1.0]), 0.0, 0.3)[1], -2 / 3)
+
+
 def test_the_slopes_by_finite_differences():
     X, y, w, b = _random()
     g_w, g_b = svm_subgradient(X, y, w, b, 0.7)

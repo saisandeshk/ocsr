@@ -32,6 +32,8 @@ def test_a_start_that_is_right_takes_one_step():
     A = np.diag([5.0, 1.0])
     value, v, steps = power_iteration(A, np.array([-7.0, 0.0]))
     assert steps == 1 and np.isclose(value, 5) and np.allclose(v, [-1, 0])
+    # A change of 0 is not more than a tolerance of 0.
+    assert power_iteration(A, np.array([1.0, 0.0]), tolerance=0.0)[2] == 1
 
 
 def test_the_largest_one_of_many():

@@ -80,6 +80,7 @@ def test_who_watches_sees_the_sets_that_were_used():
         assert watch(c, lambda: None) == ()
         used = lambda: hits(c, "bank", [16 * 5, 16 * 8 + 3, 16 * 13])
         assert watch(c, used) == (0, 5)
+        assert watch(c, lambda: hits(c, "bank", [16 * 7])) == (7,)
 
 
 def test_a_partition_leaves_nothing_to_see():

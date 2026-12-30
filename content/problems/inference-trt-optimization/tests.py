@@ -106,6 +106,18 @@ def test_a_norm_that_follows_something_else_stays():
     assert np.allclose(_run(folded, x), _run(layers, x))
 
 
+def test_a_norm_behind_a_relu_stays_in_a_network_that_begins_with_weights():
+    rng = np.random.default_rng(7)
+    layers = [
+        ("linear", rng.normal(size=(3, 2)), rng.normal(size=3)),
+        ("relu",),
+        _norm(rng, 3),
+    ]
+    folded, x = fold_network(layers), rng.normal(size=(4, 2))
+    assert [layer[0] for layer in folded] == ["linear", "relu", "batchnorm"]
+    assert np.allclose(_run(folded, x), _run(layers, x))
+
+
 def test_two_norms_in_a_row_are_both_folded():
     rng = np.random.default_rng(4)
     layers = [

@@ -89,14 +89,21 @@ def test_for_clear_groups_the_election_finds_the_best_total():
 
 
 def test_the_new_letters_are_mixed_with_the_old_ones():
-    S = similar([0.0, 1.0, 3.0, 9.0], -3.0)
-    R = A = np.zeros((4, 4))
-    for _ in range(3):
-        R = 0.7 * R + 0.3 * responsibilities(S, A)
-        A = 0.7 * A + 0.3 * availabilities(R)
-    elected = np.flatnonzero(np.diag(A + R) > 0)
-    got = affinity_propagation(S, damping=0.7, rounds=3)
-    assert set(got.tolist()) == (set(elected.tolist()) or {-1})
+    for preference in (-3.0, -8.0):
+        S = similar([0.0, 1.0, 3.0, 9.0], preference)
+        R = A = np.zeros((4, 4))
+        for _ in range(3):
+            R = 0.7 * R + 0.3 * responsibilities(S, A)
+            A = 0.7 * A + 0.3 * availabilities(R)
+        elected = np.flatnonzero(np.diag(A + R) > 0)
+        got = affinity_propagation(S, damping=0.7, rounds=3)
+        assert set(got.tolist()) == (set(elected.tolist()) or {-1})
+
+
+def test_a_single_round_can_elect():
+    # Everybody would rather stand for themselves: 0 is more than any similarity.
+    S = similar([0.0, 1.0, 3.0], 0.0)
+    assert affinity_propagation(S, rounds=1).tolist() == [0, 1, 2]
 
 
 def test_without_rounds_nobody_is_elected():

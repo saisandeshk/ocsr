@@ -59,6 +59,11 @@ def test_unusually_short_gradients_are_fine():
     assert flagged(NormGuard(), norms) == []
 
 
+def test_a_run_that_never_changes_is_not_unusual():
+    # The mean is the logarithm of 2 and the variance 0: x is not above the limit.
+    assert flagged(NormGuard(warmup=3), [2.0] * 10) == []
+
+
 def test_a_norm_of_zero_changes_nothing():
     a, b = NormGuard(), NormGuard()
     norms = some(60)

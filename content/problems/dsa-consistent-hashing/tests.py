@@ -75,6 +75,10 @@ def test_the_copies_are_on_different_servers_in_their_order():
 def test_fewer_servers_than_copies_gives_all_of_them():
     ring = ring_of(["north", "south"], places=10)
     assert sorted(ring.owners("user:1", 5)) == ["north", "south"]
+    # With one place for each, every single one of them has to be looked at.
+    servers = ["north", "south", "east"]
+    ring = ring_of(servers, places=1)
+    assert all(ring.owners(k, 3) == by_hand(servers, 1, k, 3) for k in KEYS[:9])
 
 
 def test_a_new_server_takes_keys_and_no_other_key_moves():

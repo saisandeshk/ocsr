@@ -30,6 +30,8 @@ def test_the_last_object_of_a_cell_replaces_the_others():
 def test_a_center_on_the_edge_belongs_to_the_last_cell():
     grid = to_grid(np.array([[90, 40, 110, 60]]), np.array([0]), S=5, C=1, size=100)
     assert np.allclose(grid[2, 4], [1, 0.5, 0.2, 0.2, 1, 1])
+    grid = to_grid(np.array([[40, 90, 60, 110]]), np.array([0]), S=5, C=1, size=100)
+    assert np.allclose(grid[4, 2], [0.5, 1, 0.2, 0.2, 1, 1])
 
 
 def test_there_and_back_again():

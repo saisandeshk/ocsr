@@ -52,6 +52,11 @@ def test_fewer_heads_for_keys_make_two_matrices_smaller():
     assert count_weights(SMALL | {"kv_heads": 1})["attention"] == 16 + 2 * 8 + 16
 
 
+def test_smaller_matrices_have_smaller_biases():
+    parts = count_weights(SMALL | {"kv_heads": 1, "bias": True})
+    assert parts["attention"] == (16 + 4) + 2 * (8 + 2) + (16 + 4)
+
+
 def test_the_number_of_heads_alone_changes_nothing():
     assert count_weights(SMALL | {"heads": 4, "kv_heads": 4}) == count_weights(SMALL)
 

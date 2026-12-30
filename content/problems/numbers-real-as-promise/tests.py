@@ -65,7 +65,8 @@ def test_a_sum_keeps_the_promise():
 def test_a_product_keeps_the_promise():
     pairs = [(Fraction(1, 3), Fraction(-22, 7)), (Fraction(1000, 3), Fraction(999, 7)),
              (Fraction(0), Fraction(12345)), (Fraction(-50), Fraction(1, 1000)),
-             (Fraction(0), Fraction(0)), (Fraction(3, 2), Fraction(3, 2))]
+             (Fraction(0), Fraction(0)), (Fraction(3, 2), Fraction(3, 2)),
+             (Fraction(-1000), Fraction(1000))]
     for p, q in pairs:
         for seed in range(20):
             assert keeps(times(shaky(p, seed), shaky(q, seed + 50)), p * q)

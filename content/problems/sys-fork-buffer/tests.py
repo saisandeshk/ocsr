@@ -34,6 +34,8 @@ def test_a_small_buffer_is_written_whenever_it_is_full():
         "ijk",
     ]
     assert writes([say("ab"), say("cd")], "full", size=4) == ["abcd"]
+    # It is written as soon as it is full, and not at the end.
+    assert writes([say("ab"), say("cd"), QUIT], "full", size=4) == ["abcd"]
     assert writes([say("ab"), say("cde"), say("fg")], "full", size=3) == [
         "abc",
         "def",

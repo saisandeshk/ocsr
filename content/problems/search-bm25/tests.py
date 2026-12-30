@@ -51,6 +51,9 @@ def test_equal_texts_are_in_the_order_of_their_numbers():
     search = Search(["b a", "x y", "a b", "a b"])
     assert [n for n, _ in search.best("a")] == [0, 2, 3]
     assert [n for n, _ in search.best("a", 2)] == [0, 2]
+    # Two words that are equally rare, in the other order than the texts.
+    search = Search(["sun x", "moon y"])
+    assert [n for n, _ in search.best("moon sun")] == [0, 1]
 
 
 def test_words_that_nobody_has_written():

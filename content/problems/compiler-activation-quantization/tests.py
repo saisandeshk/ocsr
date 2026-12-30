@@ -38,6 +38,12 @@ def test_small_steps_add_up_to_a_stair():
     assert train(w, X, y, 1.0, 0.01, 200).tolist() == [3]
 
 
+def test_of_two_equally_good_weights_the_first_one_counts():
+    # 0 and 1 are equally far from 0.5. The first step goes from 0.4 to 0.9.
+    w, X, y = np.array([0.4]), np.array([[1.0]]), np.array([0.5])
+    assert train(w, X, y, 1.0, 0.5, 1).tolist() == [0]
+
+
 def test_weights_that_fit_are_found_exactly():
     rng = np.random.default_rng(0)
     X = rng.normal(size=(400, 5))

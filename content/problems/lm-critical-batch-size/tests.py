@@ -15,6 +15,7 @@ def test_two_rows_by_hand():
 
 def test_rows_that_agree_need_no_company():
     assert critical_batch(np.tile([1.0, -2.0], (5, 1))) == 0
+    assert critical_batch(np.zeros((3, 2))) == 0
 
 
 def test_a_signal_below_the_noise_is_infinite():
@@ -53,6 +54,7 @@ def test_the_result_is_a_plain_float():
 
 def test_the_steps_for_small_and_large_batches():
     assert steps_needed(100, 100, 500) == 1000
+    assert steps_needed(200, 100, 500) == 750
     assert math.isclose(
         steps_needed(1, 1000, 10) / steps_needed(2, 1000, 10), 2, rel_tol=2e-3
     )

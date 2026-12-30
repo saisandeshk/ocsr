@@ -14,7 +14,7 @@ def test_one_convolution_by_hand():
 
 
 def test_pooling_costs_nothing_and_halves_the_map():
-    got = pairs([("pool",), ("conv", 1, 1)], (3, 7, 10))
+    got = pairs([("pool",), ("conv", 1, 1)], (3, 7, 11))
     assert got == [(0, 0), (4, 3 * 3 * 5)]
 
 

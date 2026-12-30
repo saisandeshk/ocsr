@@ -69,6 +69,12 @@ def test_the_closest_one_behind_the_positive_is_chosen():
     assert (1, 0, 5) in as_set(semi_hard(Z, labels, 46.0))
 
 
+def test_a_negative_exactly_at_the_margin_is_left_out():
+    # From 0 the distances are 1 and 9, and from 1 they are 1 and 4.
+    Z, labels = np.array([[0.0], [1.0], [3.0]]), np.array([0, 0, 1])
+    assert as_set(semi_hard(Z, labels, 8.0)) == {(1, 0, 2)}
+
+
 def test_every_choice_has_a_loss_between_zero_and_the_margin():
     rng = np.random.default_rng(1)
     for margin in (0.2, 1.5):

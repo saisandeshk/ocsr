@@ -77,6 +77,11 @@ def test_the_best_of_all_draws():
     assert found["best_score"] == max(score for _, score in found["all_scores"])
 
 
+def test_of_equal_scores_the_first_draw_wins():
+    found = random_search({"x": ("uniform", 0.0, 1.0)}, 5, lambda p: 1.0, seed=4)
+    assert found["best_params"] == found["all_scores"][0][0]
+
+
 def test_every_round_draws_something_new():
     found = random_search({"x": ("uniform", 0.0, 1.0)}, 20, lambda p: p["x"], seed=2)
     assert len({p["x"] for p, _ in found["all_scores"]}) == 20

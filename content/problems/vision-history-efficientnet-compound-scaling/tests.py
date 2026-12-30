@@ -43,11 +43,15 @@ def test_the_picture_gets_sharper_and_the_reduction_stays():
         and isinstance(side, int)
         and [s[2] for s in new] == [2, 32]
     )
+    # 1.15 * 224 is 257.6.
+    assert scale_network([(1, 16, 2)], 224, 1)[1] == 258
 
 
 def test_the_work_by_hand():
     assert work([(2, 10, 1)], 5) == 2 * 9 * 100 * 25
     assert work([(2, 10, 1), (1, 20, 5)], 5) == 45000 + 9 * 400
+    # The side of the map is taken as it comes: 6 / 4 = 1.5.
+    assert work([(1, 2, 4)], 6) == 9 * 4 * 2.25
 
 
 def test_depth_counts_once_and_the_others_twice():

@@ -58,6 +58,9 @@ def test_no_candidate_is_run_twice():
     grid = np.linspace(0, 1, 9)
     order = search(score, grid, [4], 8)
     assert sorted(order) == list(range(9)) and np.allclose(calls, grid[order])
+    # At last nothing promises a gain any more: the EI of those left is 0 or nearly so.
+    order = search(lambda x: x, np.linspace(0, 1, 41), [0], 40)
+    assert sorted(order) == list(range(41))
 
 
 def test_the_list_that_was_passed_in_stays():

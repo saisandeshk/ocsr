@@ -89,6 +89,12 @@ def test_normalized_words_have_mean_zero_and_spread_one():
     np.testing.assert_array_equal(N[~real], 0)
 
 
+def test_the_better_word_stays_the_better_one():
+    np.testing.assert_allclose(
+        normalized(np.array([[1.0, 5.0, 0.0]]), np.array([2])), [[-1, 1, 0]]
+    )
+
+
 def test_a_wider_batch_changes_nothing_for_the_real_words():
     A, lengths = rng.normal(size=(3, 4)), np.array([4, 2, 3])
     A[np.arange(4) >= lengths[:, None]] = 0

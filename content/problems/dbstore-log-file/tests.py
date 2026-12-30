@@ -16,7 +16,7 @@ def test_a_record_is_a_head_and_a_body():
 
 
 def test_records_are_read_one_after_the_other():
-    bodies = [b"one", b"", b"three\n\x00\xff", b"x" * 1000]
+    bodies = [b"one", b"", b"three\n\x00\xff", b"x" * 1000, b""]
     file = b"".join(map(record, bodies))
     assert read_log(file) == (bodies, len(file))
     assert read_log(b"") == ([], 0) and read_log(bytearray(file))[0] == bodies

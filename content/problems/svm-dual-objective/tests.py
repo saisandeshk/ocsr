@@ -44,6 +44,8 @@ def test_two_points_press_equally_hard():
     assert np.allclose(
         improve_pair(np.zeros(2), np.array([-1, 1]), K, 0.2, 0, 1), [0.2, 0.2]
     )
+    # The only pair there is, (0, 1), belongs to a round.
+    assert np.allclose(smo(np.array([-1, 1]), K, 10.0, 1), [0.5, 0.5])
 
 
 def test_a_step_is_the_best_that_two_rows_can_do():

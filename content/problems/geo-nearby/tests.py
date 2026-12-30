@@ -111,4 +111,6 @@ def test_only_nearby_cells_are_looked_at():
     found = nearby(index, 0.0, 0.0, 0.5)
     assert [name for _, name in found] == ["here"]
     assert found[0][0] == pytest.approx(0.157, abs=0.001)
+    # A place that is exactly as far away as allowed is one of them.
+    assert nearby(index, 0.0, 0.0, found[0][0]) == found
     assert nearby({}, 1, 2, 3) == []

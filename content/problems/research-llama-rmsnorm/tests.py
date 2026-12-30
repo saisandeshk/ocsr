@@ -19,6 +19,13 @@ def test_the_output_has_size_one():
     np.testing.assert_allclose(y, [1.2, -1.6, 0, 0], atol=1e-6)
 
 
+def test_eps_is_added_under_the_root():
+    # The mean of the squares is 1, and the root of 1 + 3 is 2.
+    y = forward(np.array([1.0, -1.0, 1.0, 1.0]), np.ones(4), eps=3.0)
+    np.testing.assert_allclose(y, [0.5, -0.5, 0.5, 0.5])
+    np.testing.assert_array_equal(forward(np.zeros(4), np.ones(4)), np.zeros(4))
+
+
 def test_every_number_has_a_factor_of_its_own():
     y = forward(np.array([[1.0, 1.0], [-5.0, 5.0]]), np.array([2.0, 10.0]))
     np.testing.assert_allclose(y, [[2, 10], [-2, 10]], atol=1e-4)

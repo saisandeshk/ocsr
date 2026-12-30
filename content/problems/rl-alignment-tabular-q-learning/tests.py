@@ -68,6 +68,17 @@ def test_it_finds_the_values_of_a_world_without_chance():
     np.testing.assert_array_equal(Q[[0, 3]], 0)
 
 
+def test_exactly_so_many_games_are_played():
+    begun = []
+
+    def play(s, a, rng):
+        begun.append(s)
+        return 0, 1.0, True
+
+    learn(play, 1, 2, 2, 7, lr=0.1, gamma=0.9, eps=0.1, rng=np.random.default_rng(0))
+    assert begun == [1] * 7
+
+
 def test_no_games_teach_nothing():
     Q = learn(
         corridor, 1, 4, 2, 0, lr=0.1, gamma=0.9, eps=0.1, rng=np.random.default_rng(0)

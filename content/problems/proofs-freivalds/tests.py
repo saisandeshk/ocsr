@@ -83,6 +83,8 @@ def test_large_entries_do_not_overflow():
     B = rng.integers(-(2**62), 2**62, size=(40, 5))
     C = (product(A, B) % p).astype(np.int64)
     assert check_product(A, B, C, p, 10, rng) is True
+    # The same product, with a multiple of p added that makes it nearly 2**62.
+    assert check_product(A, B, C + p * (2**62 // p - 1), p, 10, rng) is True
     # The longest sums that the page allows, with the largest numbers.
     A, B = np.full((2, 4096), p - 1), np.full((4096, 4096), p - 1)
     assert check_product(A, B, np.full((2, 4096), 4096), p, 2, rng) is True

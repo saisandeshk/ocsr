@@ -36,6 +36,12 @@ def test_the_first_step_makes_all_directions_equal():
     assert before == pytest.approx(400) and after == pytest.approx(1.0, abs=1e-3)
 
 
+def test_lopsided_is_the_largest_over_the_smallest():
+    # L ** -0.25 halves the first row: (6, 4) becomes (3, 4).
+    before, after = lopsided(np.diag([6.0, 4.0]), (np.diag([16.0, 1.0]), np.eye(2)))
+    assert before == pytest.approx(1.5) and after == pytest.approx(4 / 3)
+
+
 def test_earlier_gradients_make_later_steps_smaller():
     G, W, state, moves = (
         rng.normal(size=(4, 4)),

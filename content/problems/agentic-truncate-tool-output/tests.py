@@ -17,6 +17,15 @@ def test_long_lines_are_cut_first():
     assert shorten("a" * 100 + "\nend", 60, width=10) == "a" * 9 + "…\nend"
 
 
+def test_what_just_fits_is_left_alone():
+    # The first line has exactly the width.
+    got = shorten("a" * 10 + "\n" + "b" * 100, 60, width=10)
+    assert got == "a" * 10 + "\n" + "b" * 9 + "…"
+    # After the cut there are 50 + 1 + 9 characters.
+    got = shorten("a" * 100 + "\n" + "b" * 9, 60, width=50)
+    assert got == "a" * 49 + "…\n" + "b" * 9
+
+
 def test_the_middle_is_left_out_and_counted():
     # Lines of 9 letters and a break. A quarter of 100 is room for two at the start.
     got = shorten(lines(1000), 100).split("\n")

@@ -167,6 +167,13 @@ def test_a_loop_is_replaced_by_its_invariant():
     assert all(value(f, s) for f in always for s in SUMS)
 
 
+def test_every_loop_of_a_program_gives_its_two_formulas():
+    body = [("set", "x", ("+", "x", 1))]
+    loop = "while", ("<=", "x", 3), ("<=", "x", 4), body
+    branch = "if", ("<=", "y", 0), [loop], []
+    assert len(weakest([loop, branch, loop], ("==", "x", 4))[1]) == 6
+
+
 def test_the_sum_is_proved_with_a_good_invariant_only():
     good = "and", SO_FAR, ("<=", "i", "n")
     assert counterexample(("<=", 0, "n"), summing(good), TWICE, SUMS) is None

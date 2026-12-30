@@ -64,6 +64,11 @@ def test_equations_with_one_solution():
         assert A == before
 
 
+def test_an_equation_can_be_solved_for_every_byte_but_zero():
+    for a in range(1, 256):
+        assert product(a, solve([[a]], [1])[0]) == 1
+
+
 def test_equations_with_many_solutions_or_none():
     assert solve([[1, 1], [2, 2]], [5, 5]) is None
     assert solve([[0]], [0]) == [0] and solve([[0]], [1]) is None

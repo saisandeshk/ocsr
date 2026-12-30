@@ -49,6 +49,14 @@ def test_too_long_steps_explode():
     assert max(map(abs, ground(bump, 30, 0.5, 400))) < 1
 
 
+def test_two_steps_into_the_ground_by_hand():
+    # 8, 0, 0, 0 becomes 8, 2, 0, 0. Then the top is set to 16:
+    # 2 + (16 - 4 + 0) / 4 = 5, and 0 + (2 - 0 + 0) / 4 = 0.5.
+    surface = [8, 16].__getitem__
+    assert close(ground(surface, 4, 0.25, 1), [8, 2, 0, 0])
+    assert close(ground(surface, 4, 0.25, 2), [16, 5, 0.5, 0])
+
+
 def test_no_step_leaves_zeros():
     assert list(ground(lambda k: 5.0, 4, 0.5, 0)) == [0, 0, 0, 0]
 

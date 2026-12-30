@@ -56,6 +56,9 @@ def test_it_stops_after_the_first_block_that_is_good_enough():
 def test_results_that_are_all_equal():
     m, off, n = estimate(Source(lambda rng, n: np.full(n, 0.1)), 1e-3, None, block=7)
     assert m == pytest.approx(0.1) and 0 <= off < 1e-6 and n == 7
+    # An error that is exactly as large as allowed is good enough.
+    twos = Source(lambda rng, n: np.full(n, 2.0), most=5)
+    assert estimate(twos, 0, None, block=4) == (2.0, 0.0, 4)
 
 
 def test_the_true_value_is_mostly_within_two_errors():

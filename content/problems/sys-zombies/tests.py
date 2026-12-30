@@ -107,6 +107,13 @@ def test_a_free_number_is_used_again_only_after_a_round():
     assert [kernel.fork(parent) for _ in range(4)] == [4, 5, 6, 3]
 
 
+def test_the_last_number_can_be_the_only_free_one():
+    kernel = Kernel(3)
+    assert [kernel.fork(1), kernel.fork(1), kernel.fork(1)] == [2, 3, -1]
+    kernel.exit(3, 0)
+    assert kernel.fork(1) == 3
+
+
 def test_without_wait_the_numbers_run_out():
     kernel = Kernel(6)
     parent = kernel.fork(1)

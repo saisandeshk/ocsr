@@ -32,6 +32,8 @@ def test_a_name_is_replaced_and_a_part_of_a_name_is_not():
     macros = {"N": "10"}
     assert expand("int N1 = N; aN = N*N;", macros) == "int N1 = 10 ; aN = 10 * 10 ;"
     assert expand('puts("N");', macros) == 'puts ( "N" ) ;'
+    # A macro with nothing in it is replaced by nothing.
+    assert expand("API int f;", {"API": ""}) == "int f ;"
 
 
 def test_the_argument_goes_in_as_text():

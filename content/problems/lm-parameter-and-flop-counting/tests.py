@@ -27,6 +27,10 @@ def test_cards_and_their_share_divide_the_time():
     assert days(86_400 * 1e15, cards=100, peak=1e13, share=0.25) == pytest.approx(4.0)
 
 
+def test_parts_of_a_second_count():
+    assert days(1.5, cards=1, peak=1.0, share=1.0) == pytest.approx(1.5 / 86_400)
+
+
 def test_the_share_of_the_comparisons():
     assert attention_share(200, 1, 10, 10) == pytest.approx(0.5)
     assert attention_share(200, 1, 10, 30) == pytest.approx(0.75)

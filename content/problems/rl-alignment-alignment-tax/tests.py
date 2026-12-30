@@ -24,6 +24,12 @@ def test_only_the_questions_that_differ_count():
     )
 
 
+def test_the_number_of_questions_need_not_be_round():
+    # Seven questions, two lost and one won.
+    want = 100 / 7, 100 / 7 * np.sqrt(3 - 1 / 7)
+    assert change(*pair(3, 2, 1, 1)) == pytest.approx(want)
+
+
 def test_a_gain_is_a_negative_loss():
     b, a = pair(5, 2, 8, 5)
     assert change(b, a)[0] == pytest.approx(-30) and change(a, b)[0] == pytest.approx(
@@ -73,3 +79,5 @@ def test_two_errors_exactly_are_not_enough():
     assert tax({"x": b}, {"x": a})[1] == ["x"]
     b, a = pair(10_000, 3, 0, 0)
     assert tax({"x": b}, {"x": a})[1] == []
+    # Nothing has changed: the loss is 0, and so are two errors.
+    assert tax({"x": b}, {"x": b}) == (0, [])

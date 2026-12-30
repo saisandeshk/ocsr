@@ -48,6 +48,10 @@ def test_dot_products_pass_although_most_eigenvalues_are_zero():
     )
 
 
+def test_points_that_all_lie_at_zero_have_a_kernel():
+    assert is_kernel(np.zeros((3, 3))) is True
+
+
 def test_a_table_without_a_negative_distance_can_fail_too():
     # Three points that are as far from each other as possible,
     # and one that is close to all of them.

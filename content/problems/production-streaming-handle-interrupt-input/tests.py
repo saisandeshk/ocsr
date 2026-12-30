@@ -32,6 +32,16 @@ def test_a_stop_breaks_off_what_can_be_broken_off():
     )
 
 
+def test_what_was_done_before_the_cut_stays_in_the_log():
+    assert play(STEPS, [(1, "note", "x"), (6, "stop", "")])[0] == [
+        (2, "done", "a"),
+        (2, "read", "x"),
+        (5, "done", "b"),
+        (6, "cut", "c"),
+        (6, "stopped", ""),
+    ]
+
+
 def test_other_steps_are_finished_first():
     assert play(STEPS, [(3, "stop", "")])[0] == [
         (2, "done", "a"),

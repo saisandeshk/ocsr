@@ -14,6 +14,7 @@ def fits(psi, memory, stage, gpus):
 
 def test_one_gpu_holds_a_sixteenth_at_every_stage():
     assert [largest_model(1600, stage, 1) for stage in range(4)] == [100] * 4
+    assert [largest_model(1615, stage, 1) for stage in range(4)] == [100] * 4
 
 
 def test_the_largest_models_in_the_paper():

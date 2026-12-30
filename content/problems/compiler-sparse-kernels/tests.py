@@ -59,6 +59,8 @@ def test_when_it_pays():
     assert most_stored(100, 100, slower=5) == (4949, 2000)
     rows, columns, k = 30, 50, most_stored(30, 50, 7)[0]
     assert 8 * k + 4 * (rows + 1) <= 4 * rows * columns < 8 * (k + 1) + 4 * (rows + 1)
+    # 1,500 products in full, and 7 * 214 = 1,498.
+    assert most_stored(30, 50, 7)[1] == 214
 
 
 def test_a_million_rows_are_multiplied_at_once():

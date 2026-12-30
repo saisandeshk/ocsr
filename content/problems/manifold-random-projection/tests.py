@@ -39,6 +39,9 @@ def test_the_projection_uses_the_numbers_as_described():
     R = np.random.default_rng(7).normal(size=(8, 3)) / 3**0.5
     got = project(X, 3, np.random.default_rng(7))
     assert got.shape == (5, 3) and np.allclose(got, X @ R)
+    # A single column is allowed, and there is nothing to divide by.
+    one = np.random.default_rng(7).normal(size=(8, 1))
+    assert np.allclose(project(X, 1, np.random.default_rng(7)), X @ one)
 
 
 def test_lengths_are_right_on_average():

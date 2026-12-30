@@ -75,6 +75,18 @@ def test_a_point_far_from_everything():
     )
 
 
+def test_a_point_in_one_group_and_far_from_the_other():
+    with np.errstate(over="raise", invalid="raise", divide="raise"):
+        r, total = responsibilities(
+            np.zeros((1, 1)),
+            np.full(2, 0.5),
+            np.array([[0.0], [1000.0]]),
+            np.ones((2, 1, 1)),
+        )
+    assert np.allclose(r, [[1, 0]])
+    assert np.isclose(total, np.log(0.5) - 0.5 * np.log(2 * np.pi))
+
+
 def test_sure_responsibilities_give_plain_means():
     X = np.array([[0.0, 0], [2, 0], [5, 5], [5, 7], [8, 6]])
     r = np.array([[1.0, 0], [1, 0], [0, 1], [0, 1], [0, 1]])

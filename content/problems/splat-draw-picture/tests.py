@@ -107,6 +107,21 @@ def test_a_spot_far_outside_changes_nothing():
         assert not one(x, y, np.eye(2), (7, 9)).any()
 
 
+def test_a_spot_beside_the_picture_does_not_hide_those_behind_it():
+    alone = one(4, 3, np.eye(2), (7, 9), opacity=0.7)
+    for x, y in ((-5, 3), (13, 3), (4, -5), (4, 11)):
+        got = draw(
+            np.array([[x, y], [4.0, 3]]),
+            np.array([np.eye(2)] * 2),
+            np.array([BLUE, RED]),
+            np.array([1.0, 0.7]),
+            np.array([1.0, 2]),
+            (7, 9),
+            BLACK,
+        )
+        assert np.allclose(got[:, :, 0], alone) and not got[:, :, 2].any()
+
+
 def test_thousands_of_small_spots_do_not_touch_every_pixel():
     data = spots(1, 2000, 500, 700)
     begin = time.thread_time()

@@ -38,6 +38,8 @@ def test_sums_and_products_by_their_rules():
     assert derivative(("+", "x", "y"), "x") == 1
     assert derivative(("*", "x", "y"), "x") == "y"
     assert derivative(("*", "x", "x"), "x") == ("+", "x", "x")
+    both = ("+", ("*", "x", "x"), ("*", "x", "y"))
+    assert derivative(both, "x") == ("+", ("+", "x", "x"), "y")
 
 
 def test_the_product_rule_keeps_its_order():

@@ -29,6 +29,14 @@ def test_a_refusal_goes_to_the_front():
     assert leader.message("c").before == 3
 
 
+def test_what_a_follower_has_is_not_sent_again():
+    leader = Leader(["b", "c"], 3, entries("1a 2b"))
+    leader.add("c")
+    leader.add("d")
+    leader.on_reply("b", Reply(3, True, 4))
+    assert leader.message("b") == Append(3, 4, 3, [], 4)
+
+
 def test_more_than_half_of_all_machines():
     for others in range(1, 7):
         names = [f"n{i}" for i in range(others)]

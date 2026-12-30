@@ -53,6 +53,12 @@ def test_equations_that_say_the_same_or_contradict():
             solve_linear(A, np.array(b))
 
 
+def test_a_pivot_exactly_at_the_limit_is_too_small():
+    with pytest.raises(ValueError):
+        solve_linear(np.array([[1e-12]]), np.array([1.0]))
+    assert np.allclose(solve_linear(np.array([[2e-12]]), np.array([4e-12])), [2])
+
+
 def test_whole_numbers_and_unchanged_inputs():
     A, b = np.array([[1, 2], [3, 4]]), np.array([4, 9])
     assert np.allclose(solve_linear(A, b), [1, 1.5])

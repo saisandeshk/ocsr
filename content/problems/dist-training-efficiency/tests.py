@@ -54,3 +54,6 @@ def test_rounding_does_not_cost_a_card():
     for one in (1.0, 0.7, 3.3, 100.0, 1e-3):
         assert fewest_cards(one, 0.1, one * 0.4) == 3
         assert fewest_cards(one, 0.0, one / 7) == 7
+    # Close to the time that no number of cards gets below, small errors grow.
+    for cards in (1000, 20_000):
+        assert fewest_cards(80, 0.7, step_time(80, 0.7, cards)) == cards

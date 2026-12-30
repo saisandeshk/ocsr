@@ -69,6 +69,12 @@ def test_noisy_data_are_told_apart():
         assert which(xs, [b**x * e for x, e in zip(xs, noise)]) == "growth"
 
 
+def test_the_misfit_is_measured_in_the_logarithm_of_y():
+    # The logarithms of y are nearly on a line over x, and x is a large number.
+    xs = [1000, 2000, 3000, 4000]
+    assert which(xs, [math.exp(v) for v in (1.05, 1.95, 3.05, 3.95)]) == "growth"
+
+
 def test_no_power_law_through_zero():
     assert which([0, 1, 2, 3], [1, 2.1, 3.9, 8.2]) == "growth"
     assert which([-1, 1, 2, 3], [1, 2, 8, 27]) == "growth"

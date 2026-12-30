@@ -35,6 +35,9 @@ def test_a_row_is_never_given_to_both():
     assert zeros.tolist() == [0, 2] and ones.tolist() == [1]
     zeros, ones = most_sure(two([0.9]), 5)
     assert zeros.tolist() == [] and ones.tolist() == [0]
+    # Row 0 is the first of the zeros and the second of the ones.
+    zeros, ones = most_sure(two([0.5, 0.5, 0.9]), 2)
+    assert zeros.tolist() == [0, 1] and ones.tolist() == [2]
 
 
 def test_one_round_by_hand():

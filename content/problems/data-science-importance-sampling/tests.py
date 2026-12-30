@@ -57,6 +57,13 @@ def test_a_huge_constant_changes_nothing():
         assert np.isclose(effective_number(log_p, log_q + c), want), c
 
 
+def test_weights_that_are_worlds_apart():
+    # Next to a weight of 1, one of e^-1000 counts for nothing.
+    zeros = np.zeros(3)
+    assert np.isclose(effective_number(np.array([0.0, 1000.0, 0.0]), zeros), 1)
+    assert np.isclose(effective_number(np.array([0.0, -1000.0, 0.0]), zeros), 2)
+
+
 def test_nothing_is_changed():
     values, log_p, log_q = (
         np.array([True, False]),

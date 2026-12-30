@@ -22,6 +22,15 @@ def test_a_reader_sees_the_version_of_their_time():
     assert page.slots == [Row("a", 3, 5, 1), Row("b", 5, 8, 2), Row("c", 8, 10)]
 
 
+def test_a_version_can_end_at_time_zero():
+    page = Page(9)
+    root = page.insert("a", -1)
+    page.update(root, "b", 0, -1)
+    assert [page.read(root, t) for t in (-1, 0)] == ["a", "b"]
+    page.prune(0)
+    assert page.slots == [Redirect(1), Row("b", 0)]
+
+
 def test_the_root_leads_to_the_first_version_that_stays():
     page = Page(9)
     root, other = page.insert("a", 1), page.insert("x", 1)

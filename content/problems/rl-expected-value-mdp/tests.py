@@ -53,6 +53,9 @@ def test_a_room_that_nobody_entered_is_unknown():
 def test_the_error_leaves_unknown_rooms_out():
     got = error_of(np.array([1.0, np.nan, 3.5]), np.array([1.2, 100.0, 3.0]))
     assert got == pytest.approx(0.5) and type(got) is float
+    # An estimate that is too low is as wrong as one that is too high.
+    low = error_of(np.array([1.0, 3.5]), np.array([3.0, 3.0]))
+    assert low == pytest.approx(2)
 
 
 def test_many_walks_come_close_to_the_exact_values():

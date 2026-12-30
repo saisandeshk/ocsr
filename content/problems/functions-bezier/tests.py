@@ -103,6 +103,11 @@ def test_control_points_behind_the_end_are_noticed():
     assert max(x for x, _ in corners) > 4.7
 
 
+def test_a_control_point_exactly_as_far_as_the_tolerance_needs_no_cut():
+    assert polyline([(0, 0), (1, 1), (2, 0)], 1) == [(0, 0), (2, 0)]
+    assert len(polyline([(0, 0), (1, 1), (2, 0)], 0.99)) == 3
+
+
 def test_no_more_cuts_than_needed():
     curve = [(0, 0), (1, 3), (4, 3), (5, 0)]
     numbers = [len(polyline(curve, 4.0**-k)) for k in range(3, 8)]

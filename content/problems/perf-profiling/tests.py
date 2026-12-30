@@ -84,4 +84,4 @@ def test_what_a_faster_function_brings():
 
 def test_gaps_between_the_calls_do_not_count():
     seen = profile([("a", 0, 10), ("b", 90, 100)])
-    assert math.isclose(gain(seen, "a", 2), 20 / 15)
+    assert math.isclose(gain(seen, "a", 4), 20 / 12.5)

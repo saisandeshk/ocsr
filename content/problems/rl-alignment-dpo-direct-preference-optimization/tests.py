@@ -47,6 +47,14 @@ def test_a_pair_that_is_won_clearly_pulls_no_more():
     np.testing.assert_allclose(g, 0, atol=1e-12)
 
 
+def test_two_steps_are_two_steps():
+    w = W_REF
+    for _ in range(2):
+        w = w - 0.5 * dpo_gradient(w, W_REF, FEATURES, PAIRS, beta=2.0)
+    got = train(W_REF, FEATURES, PAIRS, beta=2.0, lr=0.5, steps=2)
+    np.testing.assert_allclose(got, w)
+
+
 def test_training_widens_the_distance_of_every_pair():
     w = train(W_REF, FEATURES, PAIRS, beta=0.5, lr=0.5, steps=300)
     change = log_policy(w, FEATURES) - log_policy(W_REF, FEATURES)

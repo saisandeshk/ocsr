@@ -44,6 +44,8 @@ def test_the_half_is_reached_by_the_first_value():
     assert got == 2.0 and type(got) is float
     assert best_constant(np.array([3.0, 3.0, 3.0])) == 3.0
     assert best_constant(np.array([5.0, 6.0, 7.0])) == 6.0
+    # The weights are tiny here, and so is what counts as equal.
+    assert best_constant(np.array([5e13, 6e13, 7e13])) == 6e13
 
 
 def test_no_other_number_is_better():

@@ -34,6 +34,9 @@ def test_missing_and_unknown_arguments_are_sorted():
         "s: add takes no c",
         "s: add takes no z",
     ]
+    many = {"all": (set("abcdefgh"), set())}
+    want = [f"s: {name} is missing" for name in "abcdefgh"]
+    assert problems([step("s", "all")], many) == want
 
 
 def test_an_unknown_tool_says_nothing_about_arguments():

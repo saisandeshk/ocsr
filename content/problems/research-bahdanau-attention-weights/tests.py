@@ -50,6 +50,7 @@ def test_large_scores_do_not_overflow():
     with _strict():
         assert np.allclose(attention_weights(np.array([1000.0, 1000.0])), [0.5, 0.5])
         assert np.allclose(attention_weights(np.array([-1000.0, -1000.0])), [0.5, 0.5])
+        assert np.allclose(attention_weights(np.array([1000.0, 0.0])), [1, 0])
         # Side by side: each row has a largest score of its own.
         both = np.array([[1000.0, 1000.0], [-1000.0, -1000.0]])
         assert np.allclose(attention_weights(both), 0.5)
