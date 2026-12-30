@@ -241,7 +241,8 @@ export default function (app: App) {
     const at = (f: string) => {
       const [named, spoken] = [readme.indexOf(`labs/${x.id}/${f}`), readme.indexOf(`\`${f}`)];
       const gap =
-        /\.(py|c|s|S)$/.test(f) && /NotImplementedError|^\s*\.\.\.\s*$|TODO/m.test(readFileSync(join(here, f), "utf8"));
+        /\.(py|c|s|S)$/.test(f) &&
+        /raise NotImplementedError|^\s*\.\.\.\s*$|TODO/m.test(readFileSync(join(here, f), "utf8"));
       const aside = basename(f) === "entry.py" ? 1e8 : /\.(md|toml|h)$/.test(f) ? 1e7 : 0;
       const yours = new RegExp(`\`${f.replaceAll(".", "\\.")}\` *\\| *[Yy]our file`).test(readme);
       return aside + (f === x.main || gap || yours ? -1 : named >= 0 ? named : spoken >= 0 ? 1e6 + spoken : 1e9);

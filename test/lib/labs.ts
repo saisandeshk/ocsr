@@ -90,7 +90,8 @@ def main(a):
     "# Lab 1A: A Row that Counts\n\nYou write `row(n)`.\n\n## The task\n\nSee [the first lesson](../../../part-01-counting-letters.md#a-row-of-lamps). Write it in `labs/01A/row.py`.\n\n## Commands\n\n```text\nlab start 01A\n```\n\n## About the hidden ones\n\nThey ask for longer rows.\n",
   [code + "labs/01a-row/handout/row.py"]:
     'def row(n):\n    """A row of n lamps, all on."""\n    raise NotImplementedError\n',
-  [code + "labs/01a-row/handout/look.py"]: "import row\nprint(row.row(3))\n",
+  [code + "labs/01a-row/handout/look.py"]:
+    "import row\ntry:\n    print(row.row(3))\nexcept NotImplementedError:\n    print('not yet')\n",
   [code + "labs/01a-row/tests/visible/test_row.py"]:
     'from pathlib import Path\n\nfrom row import row\n\n\ndef test_no_lamp_at_all():\n    assert row(0) == ""\n\n\ndef test_three_lamps():\n    assert row(3) == "***"\n\n\ndef test_the_code_lies_where_labkit_puts_it():\n    assert (Path.cwd() / "target" / "row.py").is_file()\n',
   [code + "labs/01a-row/tests/heldback/test_more.py"]:
