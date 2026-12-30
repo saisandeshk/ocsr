@@ -23,6 +23,12 @@ def test_a_kept_seed_stays_in_its_group():
     assert labels.tolist() == [0, 0, 0, 1, 1, 1] and np.allclose(centers, [[1], [10]])
 
 
+def test_a_single_group_takes_everybody():
+    X, seeds = np.array([[0.0], [2.0], [10.0]]), np.array([0, -1, -1])
+    labels, centers = seeded_kmeans(X, seeds)
+    assert labels.tolist() == [0, 0, 0] and centers.tolist() == [[4]]
+
+
 def test_no_rounds_give_the_nearest_first_centers():
     X = np.array([[0.0], [4.0], [5.0], [6.0], [10.0]])
     labels, centers = seeded_kmeans(X, np.array([0, -1, -1, -1, 1]), rounds=0)

@@ -39,7 +39,7 @@ def test_blocks_are_separated_by_one_empty_line():
 
 
 def test_an_example_that_is_too_long_is_skipped():
-    # The question takes 4 words, the first and the third example 8 each,
+    # The question takes 3 words, the first and the third example 8 each,
     # the second one 14
     prompt = build_prompt(EXAMPLES, "new", 20, words)
     assert "q3" in prompt and "q1" in prompt and "q2" not in prompt
@@ -49,6 +49,8 @@ def test_a_budget_that_is_met_exactly_is_enough():
     full = build_prompt(EXAMPLES, "new", 1000, len)
     assert build_prompt(EXAMPLES, "new", len(full), len) == full
     assert len(build_prompt(EXAMPLES, "new", len(full) - 1, len)) < len(full)
+    # The question alone takes 3 words.
+    assert build_prompt(EXAMPLES, "new", 3, words) == "Q: new\nA:"
 
 
 def test_the_whole_prompt_is_counted_with_its_empty_lines():

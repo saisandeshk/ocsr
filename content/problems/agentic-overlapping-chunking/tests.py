@@ -69,6 +69,14 @@ def test_chunks_that_are_far_apart_stay_apart():
     ]
 
 
+def test_neighbors_behind_a_gap_are_joined_too():
+    # The chunks 5 and 6 start at 15 and 18.
+    assert join_hits(list(range(40)), [6, 0, 5], 5, 2) == [
+        [0, 1, 2, 3, 4],
+        list(range(15, 23)),
+    ]
+
+
 def test_chunks_that_touch_are_joined():
     assert join_hits(list(range(12)), [0, 1, 3], 3, 0) == [
         [0, 1, 2, 3, 4, 5],

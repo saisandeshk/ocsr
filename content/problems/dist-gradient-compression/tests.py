@@ -50,9 +50,9 @@ def test_a_small_steady_entry_gets_its_turn():
 def test_two_cards_are_added_place_by_place():
     messages = [
         (np.array([0, 2]), np.array([4.0, 6.0])),
-        (np.array([2, 3]), np.array([2.0, -8.0])),
+        (np.array([2, 3]), np.array([2.0, -7.0])),
     ]
-    assert mean_of(messages, 5).tolist() == [2, 0, 4, -4, 0]
+    assert mean_of(messages, 5).tolist() == [2, 0, 4, -3.5, 0]
 
 
 def test_the_gradient_that_is_passed_in_stays():

@@ -51,6 +51,11 @@ def test_a_common_prefix_is_cut_off():
     assert report["taken"] == ["a.w", "b.w"] and (weights["a.w"] == 1).all()
 
 
+def test_the_names_of_the_target_need_no_dot():
+    _, report = take_over(net(1, module_scale=2, module_a_w=4), net(0, scale=2, a_w=4))
+    assert report["taken"] == ["a.w", "scale"] and report["unused"] == []
+
+
 def test_a_prefix_that_the_target_has_as_well_stays():
     weights, report = take_over(net(1, a_x=4, a_y=4), net(0, a_x=4, a_y=4, b_x=1))
     assert report["taken"] == ["a.x", "a.y"] and report["not_in_source"] == ["b.x"]
@@ -78,6 +83,11 @@ def test_too_little_is_an_error_and_numbers_count():
     assert len(take_over(source, target, least=0.05)[1]["taken"]) == 3
     with pytest.raises(ValueError):
         take_over(net(1, x_a_w=4, y_a_w=4), net(0, a_w=4))
+
+
+def test_exactly_the_least_share_is_enough():
+    _, report = take_over(net(1, a_w=4), net(0, a_w=4, b_w=4), least=0.5)
+    assert report["taken"] == ["a.w"]
 
 
 def test_an_empty_source_changes_nothing():

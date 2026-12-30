@@ -53,6 +53,13 @@ def test_the_row_of_a_day_long_ago():
     assert key_at(rows, "nobody", 5) is None
 
 
+def test_day_zero_is_a_day_like_any_other():
+    rows = load(load([], {"a": "X"}, -1), {"a": "Y"}, 0)
+    assert rows == [Row(1, "a", "X", -1, 0), Row(2, "a", "Y", 0)]
+    assert load(rows, {"a": "Y"}, 3) == rows
+    assert key_at(rows, "a", -1) == 1 and key_at(rows, "a", 0) == 2
+
+
 def test_two_reports_of_the_same_orders():
     rows = [
         Row(1, "a", "X", 0, 5),

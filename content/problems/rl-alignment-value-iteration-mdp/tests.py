@@ -53,6 +53,13 @@ def test_the_rounds_are_counted_with_the_last_one():
     np.testing.assert_allclose(V, [1.75])
 
 
+def test_values_can_also_fall_from_round_to_round():
+    # The same world with a cost: -1, -1.5, -1.75, ...
+    V, _, rounds = plan(np.ones((1, 1, 1)), -np.ones((1, 1)), 0.5, tolerance=0.25)
+    assert rounds == 3
+    np.testing.assert_allclose(V, [-1.75])
+
+
 def test_without_looking_ahead_one_round_and_a_check_are_enough():
     P, R = world(seed=1)
     V, best, rounds = plan(P, R, 0.0)

@@ -60,6 +60,11 @@ def test_the_limit_can_be_chosen():
     X = np.array([[1.0, 1.0], [2.0, 3.0], [3.0, 2.0]])
     # The correlation is 0.5.
     assert twins(X, limit=0.49) == [(0, 1)] and twins(X, limit=0.51) == []
+    # Columns of 1 and -1 that agree in 12 of 16 rows: exactly 8 / 16.
+    a = np.repeat([1.0, -1.0], 8)
+    b = a.copy()
+    b[[0, 1, 8, 9]] *= -1
+    assert twins(np.column_stack([a, b]), limit=0.5) == [(0, 1)]
 
 
 def test_three_of_a_kind_are_three_pairs():

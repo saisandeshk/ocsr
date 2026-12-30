@@ -48,6 +48,13 @@ def test_the_smallest_change_is_relative():
     assert closest_flip(scores, {"b": 4, "a": 10})[0] == "a"
 
 
+def test_the_smallest_change_can_be_one_upward():
+    # p leads by 3x + 3y - 5z. z can go up to 1.2, x and y down to 2/3.
+    scores = {"p": {"x": 3, "y": 3, "z": 0}, "q": {"x": 0, "y": 0, "z": 5}}
+    got = closest_flip(scores, {"x": 1, "y": 1, "z": 1})
+    assert got == ("z", pytest.approx(1.2))
+
+
 def test_an_option_that_is_better_everywhere_never_loses():
     scores = {"bad": {"x": 1, "y": 2}, "good": {"x": 3, "y": 2}}
     weights = {"x": 1, "y": 7}

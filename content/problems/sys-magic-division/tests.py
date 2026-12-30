@@ -33,6 +33,14 @@ def test_small_cases_against_trying_everything(limit):
         assert not any(right_for_all(d, -(-(2**t) // d), t, limit) for t in range(s))
 
 
+def test_a_limit_right_below_a_multiple():
+    # The limit itself is the most dangerous number here.
+    for d, limit in ((3, 8), (6, 11), (7, 27), (15, 29)):
+        m, s = magic(d, limit)
+        assert right_for_all(d, m, s, limit)
+        assert not any(right_for_all(d, -(-(2**t) // d), t, limit) for t in range(s))
+
+
 def test_the_constants_that_gcc_writes():
     # From the listings of x / 7, x / 10, x / 100 and x / 1000 for an int.
     want = {7: (0x92492493, 34), 10: (0x66666667, 34)}

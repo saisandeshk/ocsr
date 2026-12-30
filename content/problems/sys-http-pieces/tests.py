@@ -132,6 +132,10 @@ def test_a_body_that_is_too_long_is_refused_before_it_comes():
     assert status(head + b"10\r\n\r\n", max_body=10) is None
 
 
+def test_a_request_without_a_first_line_is_refused():
+    assert status(b"\r\n\r\n") == 400
+
+
 def test_an_error_stays_and_earlier_requests_are_kept():
     parser = Parser()
     parser.feed(GET + b"nonsense\r\n\r\n" + GET)

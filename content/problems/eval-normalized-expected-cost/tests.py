@@ -66,6 +66,12 @@ def test_equal_models_give_the_range_to_the_first():
     assert [m for m, _, _ in got] == [1, 0] and got[0][2] == pytest.approx(0.5)
 
 
+def test_a_model_that_is_cheapest_at_one_point_only_has_no_range():
+    # All three lines meet at (0.5, 0.5).
+    got = best_ranges(np.array([[0.5, 0.5], ALWAYS, NEVER]))
+    assert got == [(2, 0.0, 0.5), (1, 0.5, 1.0)]
+
+
 def test_the_ranges_agree_with_a_fine_grid():
     rng = np.random.default_rng(1)
     s = np.linspace(0, 1, 2001)

@@ -68,6 +68,7 @@ def test_what_cannot_be_answered_is_an_error():
         ([1, 2], [1, 1]),
         ([1, 2], [0, 0]),
         ([1, 2], [0, 2]),
+        ([1, 2, 3, 4], [0, 0, 1, 2]),
         ([1, 2, 3], [0, 1]),
     ):
         with pytest.raises(ValueError):

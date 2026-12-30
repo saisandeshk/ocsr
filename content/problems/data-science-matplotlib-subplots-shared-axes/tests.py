@@ -70,10 +70,10 @@ def test_one_entry_makes_a_list_of_one():
 
 
 def test_percent_of_the_first_value():
-    got = indexed({"x": np.array([50, 100, 25]), "y": np.array([-2.0, -1.0, 2.0])})
+    got = indexed({"x": np.array([80, 160, 90]), "y": np.array([-2.0, -1.0, 2.0])})
     assert (
         list(got) == ["x", "y"]
-        and got["x"].tolist() == [100, 200, 50]
+        and got["x"].tolist() == [100, 200, 112.5]
         and got["y"].tolist() == [100, 50, -100]
     )
 

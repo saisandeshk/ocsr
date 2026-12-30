@@ -90,6 +90,15 @@ def test_a_page_whose_entries_are_saved_needs_no_flush():
     assert power.used == ["log", "a", "log", "b"]
 
 
+def test_a_flush_for_one_page_serves_the_others_too():
+    db, disk, log, power = start(a=1, b=2)
+    db.write("t", "a", 5)
+    db.write("t", "b", 6)
+    db.evict("a")
+    db.evict("b")
+    assert power.used == ["log", "a", "b"]
+
+
 def test_a_page_without_changes_is_not_written():
     db, disk, log, power = start(a=1)
     db.read("a")

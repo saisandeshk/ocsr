@@ -52,7 +52,9 @@ def test_the_cheaper_way_is_taken():
     for shape, first in (
         ((9, 2, 9, 1), ((2, 9), (9, 1))),
         ((1, 9, 2, 9), ((1, 9), (9, 2))),
-        ((4, 4, 4, 4), ((4, 4), (4, 4))),
+        ((9, 1, 9, 2), ((1, 9), (9, 2))),
+        # Both ways cost 72 here, so the left side comes first.
+        ((3, 6, 3, 2), ((3, 6), (6, 3))),
     ):
         Noted.seen = []
         product_of_three(*(a.view(Noted) for a in some(*shape)))

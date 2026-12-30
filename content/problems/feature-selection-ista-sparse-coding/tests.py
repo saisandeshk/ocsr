@@ -49,6 +49,13 @@ def test_two_rounds_of_ista_by_hand():
     assert np.allclose(ista(D, y, 1.0, 2), [1.75, 0.75 + 3.25 / 4 - 0.25])
 
 
+def test_more_measurements_than_atoms():
+    # The numbers of the test above, with a row that no atom reaches.
+    D, y = np.array([[2.0, 0.0], [0.0, 0.0], [0.0, 1.0]]), np.array([4.0, 9.0, 4.0])
+    for way in (ista, fista):
+        assert np.allclose(way(D, y, 1.0, 2), [1.75, 0.75 + 3.25 / 4 - 0.25])
+
+
 def test_the_third_round_of_fista_starts_beyond_the_second():
     D, y = np.array([[2.0, 0.0], [0.0, 1.0]]), np.array([4.0, 4.0])
     step = lambda v: v + (4 - v) / 4 - 0.25  # for the second entry

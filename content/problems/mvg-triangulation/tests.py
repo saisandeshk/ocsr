@@ -95,7 +95,7 @@ def test_noisy_pixels_are_balanced_as_the_page_says():
 
 def test_the_error_is_a_distance_in_the_picture():
     cameras = np.array([camera(0, 0), camera(0.2, 0)])
-    points = np.array([[0.4, 0, 8], [0, 0, 2], [0, 0, 4]])
+    points = np.array([[0.4, 0, 8], [0, 0, 2], [0.1, 0.1, 3]])
     pixels = look(cameras, points)
     pixels[1, 0] += [3, -4]
     pixels[0, 2] = np.nan

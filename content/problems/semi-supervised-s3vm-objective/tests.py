@@ -81,6 +81,7 @@ def test_the_balance_compares_with_the_labels():
     X_u = np.array([[-2.0], [2.0], [4.0], [6.0]])
     lines = [(np.array([5.0]), -15.0), (np.array([5.0]), 0.0)]
     assert best_line(lines, X_l, y_l, X_u, 0.0, 0.0, balance=0.05) == 1
+    assert best_line(lines, X_l, y_l, X_u, 0.0, 0.0, balance=0) == 1
     with pytest.raises(ValueError):
         best_line(lines[:1], X_l, y_l, X_u, 0.0, 0.0, balance=0.05)
 

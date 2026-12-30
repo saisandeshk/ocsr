@@ -50,6 +50,8 @@ def test_hills_are_higher_than_both_neighbors():
     grid = np.arange(8.0)
     assert hills(grid, np.array([0, 2, 1, 1, 3, 5, 4, 6.0])).tolist() == [1, 5]
     assert hills(grid, np.arange(8.0)).tolist() == []
+    # Neither of two equal places is higher than the other.
+    assert hills(np.arange(4.0), np.array([0, 1, 1, 0.0])).tolist() == []
 
 
 def test_a_wide_bell_hides_the_second_hill():

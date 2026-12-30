@@ -21,6 +21,11 @@ def test_words_that_everybody_has_count_nothing():
     assert choose("what is in a house", TOOLS, 4) == [] and choose("", TOOLS, 3) == []
 
 
+def test_a_word_of_more_than_half_still_counts_a_little():
+    tools = {"a": "red file", "b": "blue file", "c": "file", "d": "box", "e": "car"}
+    assert choose("file", tools, 5) == ["a", "b", "c"]
+
+
 def test_equal_scores_keep_the_order_of_the_tools():
     assert choose("car or apple?", TOOLS, 4) == ["a", "b", "c", "d"] and choose(
         "red", TOOLS, 1

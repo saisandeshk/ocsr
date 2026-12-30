@@ -46,8 +46,15 @@ def test_a_similar_run_counts_for_more_than_a_distant_one():
     assert e.best_plan("a b c") == ["near"]
 
 
+def test_the_two_halves_of_the_score_belong_to_one_fraction():
+    # 1 / 1.5 for the first plan, and 1.5 / 2.5 for the second one.
+    e = filled(("a", "one", True), ("a b", "two", True), ("b", "two", False))
+    assert e.best_plan("a b") == ["one"]
+
+
 def test_words_are_compared_without_their_capitals():
     assert filled(("Open Jar", "twist", True)).best_plan("open lid") == ["twist"]
+    assert filled(("open jar", "twist", True)).best_plan("OPEN lid") == ["twist"]
 
 
 def test_of_equal_plans_the_first_one_stored_wins():

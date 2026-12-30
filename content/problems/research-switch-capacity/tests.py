@@ -25,7 +25,8 @@ def test_a_whole_number_of_seats_stays_as_it_is():
 
 
 def test_the_share_agrees_with_all_possible_cases():
-    for words, experts, factor in ((4, 2, 1.0), (6, 3, 1.0), (6, 3, 1.5), (5, 2, 1.2)):
+    cases = ((4, 2, 1.0), (6, 3, 1.0), (6, 3, 1.5), (5, 2, 1.2), (4, 1, 0.5))
+    for words, experts, factor in cases:
         want = by_trying_all(words, experts, seats(words, experts, factor))
         assert lost_share(words, experts, factor) == pytest.approx(want, abs=1e-9)
 

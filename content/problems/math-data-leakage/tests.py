@@ -35,6 +35,11 @@ def test_a_column_that_is_only_filled_in_one_case():
     assert suspicious(columns(filled, rng.normal(size=100), empty), Y) == [0, 2]
 
 
+def test_a_gap_is_lower_than_every_number():
+    # As the lowest value, the gap wins as many pairs as it loses.
+    assert suspicious(columns([nan, 5, 1, 2]), np.array([0, 0, 1, 1])) == []
+
+
 def test_gaps_at_random_say_nothing():
     rng = np.random.default_rng(3)
     x = np.where(rng.random(100) < 0.3, nan, rng.normal(size=100))
@@ -61,6 +66,12 @@ def test_the_limit_can_be_chosen():
         suspicious(columns(x), Y, limit=0.6) == [0]
         and suspicious(columns(x), Y, limit=0.999) == []
     )
+
+
+def test_a_strength_equal_to_the_limit_is_enough():
+    # Three of the four pairs are in the right order.
+    X, y = columns([1, 3, 2, 4]), np.array([0, 0, 1, 1])
+    assert suspicious(X, y, limit=0.75) == [0] and suspicious(X, y, limit=0.76) == []
 
 
 def test_plain_numbers_and_an_unchanged_table():

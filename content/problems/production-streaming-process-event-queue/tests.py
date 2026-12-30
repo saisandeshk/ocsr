@@ -62,6 +62,13 @@ def test_the_one_that_is_needed_always_gets_in():
     )
 
 
+def test_what_was_handled_takes_no_room():
+    line = InOrder(1)
+    assert line.receive(0, "a") == ["a"] and line.receive(0, "a") == []
+    assert line.receive(2, "c") == [] and line.missing() == [1]
+    assert line.receive(1, "b") == ["b", "c"]
+
+
 def test_a_known_message_takes_no_second_place():
     line = InOrder(2)
     line.receive(1, "b")

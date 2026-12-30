@@ -18,11 +18,11 @@ def test_one_bite_is_one_step():
 
 
 def test_the_mean_is_taken_over_the_tokens():
-    # 10 + 2 by 1 + 3 tokens is 3. The mean of the means would be 5.33.
+    # 10 + 3 by 1 + 3 tokens is 3.25. The mean of the means would be 5.5.
     w, _ = train(
-        np.zeros(1), [(np.array([10.0]), 1), (np.array([2.0]), 3)], 2, 1.0, FREE
+        np.zeros(1), [(np.array([10.0]), 1), (np.array([3.0]), 3)], 2, 1.0, FREE
     )
-    assert np.allclose(w, [-3])
+    assert np.allclose(w, [-3.25])
 
 
 def test_the_bites_do_not_change_the_step():
@@ -41,8 +41,8 @@ def test_the_limit_is_for_the_whole_step():
 
 
 def test_a_long_gradient_is_cut_to_the_limit():
-    w, _ = train(np.zeros(2), [(np.array([30.0, 40.0]), 1)], 1, 1.0, 5.0)
-    assert np.allclose(w, [-3, -4])
+    w, _ = train(np.zeros(2), [(np.array([30.0, 40.0]), 1)], 1, 1.0, 4.0)
+    assert np.allclose(w, [-2.4, -3.2])
 
 
 def test_the_rest_makes_a_last_step():
