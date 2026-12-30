@@ -187,6 +187,13 @@ test("practice shows only what is still open, if one wants that", async (t) => {
   await row.waitFor({ state: "detached" });
   await page.getByRole("button", { name: "Only open ones" }).click();
   await shown(page, row);
+  // However somebody writes it: with a hyphen, a colon, or in quotation marks.
+  for (const q of ["number-of-islands", "Islands: number", "“Number of Islands”"]) {
+    await page.getByLabel("Find something to practice").fill(q);
+    await shown(page, row);
+    await page.getByLabel("Find something to practice").fill("nothing like it");
+    await row.waitFor({ state: "detached" });
+  }
   assert.deepEqual(a.errors, []);
 });
 

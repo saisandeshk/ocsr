@@ -29,6 +29,7 @@
   import Station from "../topic/Station.svelte";
   import { doneIn, gym, isMade, levels, nextIn, openedAt, type Item, type Set } from "./gym.svelte";
   import Mistakes from "./Mistakes.svelte";
+  import { asked, plain } from "./words";
   void roadmap.load();
   void loadProgress();
   void hunts.load();
@@ -78,14 +79,14 @@
   /** What is found by a word: the sets that are called so, and single problems. */
   const found = $derived.by(() => {
     if (!text || kind === "mistake") return { sets: [], items: [] };
-    const asked = text.toLowerCase().split(/\s+/);
-    const plain = (s: string) => " " + s.toLowerCase().replace(/[^\p{L}\p{N}+#]+/gu, " ");
+    const words = asked(text);
+    if (!words.length) return { sets: [], items: [] };
     /** Every word has to be there, in its name or around it. What begins with one of them is closer than what has it inside. */
     const score = (name: string, more: string) => {
       const own = plain(name);
       const all = own + plain(more);
-      if (!asked.every((w) => all.includes(w))) return 0;
-      return 1 + asked.filter((w) => own.includes(" " + w)).length * 2 + (own.startsWith(" " + asked[0]) ? 1 : 0) - own.length / 200; // prettier-ignore
+      if (!words.every((w) => all.includes(w))) return 0;
+      return 1 + words.filter((w) => own.includes(" " + w)).length * 2 + (own.startsWith(" " + words[0]) ? 1 : 0) - own.length / 200; // prettier-ignore
     };
     const best = <T,>(l: T[], name: (x: T) => [string, string], most: number) =>
       l

@@ -6,6 +6,7 @@ import { desk } from "../../core/desk.svelte";
 import { registerFinder, registerScreen, registerSlot } from "../../core/registry";
 import { go } from "../../core/router.svelte";
 import { doneIn, gym, nextIn } from "./gym.svelte";
+import { asked, plain } from "./words";
 
 registerScreen({ view: "practice", title: () => "Practice", load: () => import("./Practice.svelte") });
 registerSlot({ place: "home", id: "gym", order: 15, load: () => import("./Home.svelte"), when: () => !!gym.next });
@@ -50,13 +51,10 @@ registerFinder({
   find: async (q) => {
     if (q.length < 3) return [];
     await roadmap.load();
-    const words = q
-      .toLowerCase()
-      .split(/\s+/)
-      .filter((w) => !/^(practi[cs]e|problems?|exercises?|sets?)$/.test(w));
+    const words = asked(q).filter((w) => !/^(practi[cs]e|problems?|exercises?|sets?)$/.test(w));
     if (!words.length) return [];
     return gym.sets
-      .filter((s) => words.every((w) => ` ${s.title.toLowerCase()}`.includes(" " + w)))
+      .filter((s) => words.every((w) => plain(s.title).includes(" " + w)))
       .slice(0, 4)
       .map((s) => {
         const n = doneIn(s);
