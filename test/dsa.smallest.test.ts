@@ -220,6 +220,12 @@ it("a right answer that the machine held up once is right, and one that only rem
     "        if 2 * left + x == total: return i\n        left += x\n    return -1\n";
   const once = (await check("pivot-index", held("keep = sys.modules['json']"))).r;
   assert.equal(once.passed, once.total, JSON.stringify(once.results.filter((t) => !t.ok)));
+  // Another program had the processor meanwhile: the clock on the wall has gone on, and nothing was worked.
+  const waited = held("class keep: pass")
+    .replace(/while time.*: pass/, "time.sleep(1.6)")
+    .replace("not hasattr", "len(nums) > 9 and not hasattr");
+  const slept = (await check("pivot-index", waited)).r;
+  assert.equal(slept.passed, slept.total, JSON.stringify(slept.results.filter((t) => !t.ok)));
   const always = (await check("pivot-index", held("class keep: pass"))).r;
   assert.ok(
     always.results.some((t) => !t.ok && /faster way/.test(t.message ?? "")),

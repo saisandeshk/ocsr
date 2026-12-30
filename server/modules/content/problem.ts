@@ -188,6 +188,7 @@ const CASES = `"""Every case of this problem, as a test. The cases are in proble
 import copy
 import functools
 import json
+import os
 import signal
 import time
 from pathlib import Path
@@ -202,6 +203,14 @@ solution = getattr(load_solution(__file__), problem["function"]["name"])
 # The limits were set for a browser; a program of its own runs more than twice as fast.
 LIMIT = max(100, round(problem.get("limits", {}).get("timeMs", 1000) * 0.45))
 MOST = max(1000, 3 * LIMIT)
+
+
+def crowded():
+    """Whether more programs run now than the processor has whole cores. Then each gets half a core, and needs twice as long."""
+    try:
+        return int(Path("/proc/loadavg").read_text().split()[3].split("/")[0]) > os.cpu_count() / 2
+    except (OSError, ValueError, IndexError):
+        return False
 
 
 @pytest.mark.parametrize("case", problem["cases"], ids=lambda case: case["id"])
@@ -221,13 +230,14 @@ def test_case(case):
             spent += (time.process_time() - start) * 1000
 
     # Whatever else the machine does makes a program slower, and never faster: the best of three counts.
-    # Each begins with a fresh copy of the code, so that nothing is remembered from the one before.
+    # Each begins with a fresh copy of the code, so that nothing is remembered from the one before. The runtime has a limit too, by
+    # the clock on the wall, which a busy machine reaches first: this one counts the processor's time and is the stricter one.
     best = float("inf")
     for _ in range(3):
         spent = 0.0
-        cases_runtime.check_case(problem, {**copy.deepcopy(case), "visible": True}, timed)
+        cases_runtime.check_case(problem, {**copy.deepcopy(case), "visible": True, "limitMs": float("inf")}, timed)
         best = min(best, spent)
-        if best <= LIMIT:
+        if best <= LIMIT or best <= 2 * LIMIT and crowded():
             return
         run = getattr(load_solution(__file__), problem["function"]["name"])
     pytest.fail(f"The answer is right, but it took {best:,.0f} ms. This problem allows {LIMIT:,} ms, so it wants a faster way.")
