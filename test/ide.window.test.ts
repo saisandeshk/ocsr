@@ -427,7 +427,8 @@ test("a text too long to be loaded shows its lines and stays at its end; what a 
   await page.locator(".view-line", { hasText: "entry 180 of" }).waitFor();
 });
 
-test("whoever opens a file and writes at once writes in that file", async () => {
+test("whoever opens a file and writes at once writes in that file", async (t) => {
+  t.after(() => d.api("PATCH", "/prefs", { vim: false }));
   const id = await space("Quick", { "a.c": "// a\n", "b.c": "// b\n", "c.c": "// c\n", "d.c": "// d\n" }, ["a.c"]);
   const { keyboard } = a.page;
   await a.page.locator(".view-line").first().click();
@@ -470,7 +471,9 @@ test("whoever opens a file and writes at once writes in that file", async () => 
   await is("d.c", "// d\n\nint n;");
   // Without a file there is nothing that could have a mode.
   const tabs = a.page.getByRole("tab", { name: /\.c$/ });
-  for (let n = await tabs.count(); n; n--) {
+  // One that is not saved yet is called otherwise for a moment.
+  await until("four tabs, all saved", async () => (await tabs.count()) === 4);
+  for (let n = 4; n; n--) {
     await keyboard.press("Alt+w");
     await until("one tab less", async () => (await tabs.count()) < n);
   }

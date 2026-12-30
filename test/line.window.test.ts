@@ -239,13 +239,19 @@ test("a narrow window says that the line is gone, and nothing in its bar lies ov
   const off = a.page.locator("header .off");
   await off.waitFor();
   assert.equal((await off.textContent())!.trim(), "Reconnecting");
-  await a.page.waitForTimeout(300); // a slow machine lays the bar out a moment later
-  const boxes = await a.page
-    .locator("header.bar button, header .off")
-    .evaluateAll((all) => all.map((x) => x.getBoundingClientRect().toJSON()).filter((b) => b.width));
-  boxes.sort((x, y) => x.left - y.left);
-  for (const [i, b] of boxes.slice(1).entries()) assert.ok(b.left >= boxes[i].right - 1, JSON.stringify([boxes[i], b]));
-  assert.ok(boxes.at(-1).right <= 450);
+  // A slow machine lays the bar out a moment later.
+  let bad = "";
+  for (let i = 0; i < 40 * patience; i++) {
+    await a.page.waitForTimeout(100);
+    const boxes = await a.page
+      .locator("header.bar button, header .off")
+      .evaluateAll((all) => all.map((x) => x.getBoundingClientRect().toJSON()).filter((b) => b.width));
+    boxes.sort((x, y) => x.left - y.left);
+    const over = boxes.slice(1).findIndex((b, i) => b.left < boxes[i].right - 1);
+    bad = over >= 0 ? JSON.stringify(boxes.slice(over, over + 2)) : boxes.at(-1).right > 450 ? "It ends too late." : "";
+    if (!bad) break;
+  }
+  assert.equal(bad, "");
   await a.page.evaluate(() => document.documentElement.style.removeProperty("--bar-right"));
   way.mend();
   await off.waitFor({ state: "detached" });
