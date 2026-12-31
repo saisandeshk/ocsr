@@ -144,7 +144,8 @@ test("a sentence somebody remembers is found first where it was said word for wo
   await keyboard.type("pivot element");
   await a.page.locator("#found [role=option]", { hasText: "Quicksort" }).first().waitFor();
   await labels.filter({ hasText: "Said in a video" }).waitFor();
-  assert.doesNotMatch(await labels.first().innerText(), /said in a video/i, "two words are said in many places");
+  // Two words are said in many places, so that is not what stands first once every answer is there.
+  await labels.first().filter({ hasNotText: "Said in a video" }).waitFor();
   await keyboard.press("Control+a");
   await keyboard.type("pivot is an element");
   await labels.first().filter({ hasText: "Said in a video" }).waitFor();
