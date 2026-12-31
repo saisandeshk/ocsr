@@ -88,9 +88,19 @@ test("starting one makes the workspace of the course, and what it says fails fir
   assert.equal(now.passed, false);
   assert.deepEqual([now.attempts[0].status, now.attempts[0].counts.heldback?.failed], ["fail", 1]);
   assert.equal((await d.api("POST", "/lab/unlock", { ref: ROW })).status, 403);
+  // Which of them it was is told after a second try with other code.
+  const reveal = () => d.api("POST", "/lab/reveal", { ref: ROW });
+  assert.match(now.names?.why ?? "", /change something/);
+  assert.equal((await reveal()).status, 403);
+  writeFileSync(file, 'def row(n):\n    return "***" if n > 0 else ""\n');
+  now = await judged(ROW, "submit");
+  assert.deepEqual(now.names, { why: null, seen: false });
+  assert.deepEqual((await reveal()).data.names, ["tests/heldback/test_more.py::test_a_long_row[40]"]);
+  assert.equal((await state(ROW)).names?.seen, true);
   writeFileSync(file, 'def row(n):\n    return "*" * n\n');
   now = await judged(ROW, "submit");
-  assert.deepEqual([now.passed, now.open, now.attempts.length], [true, true, 2]);
+  assert.deepEqual([now.passed, now.open, now.attempts.length], [true, true, 3]);
+  assert.equal((await reveal()).status, 403, "nothing fails any more");
   assert.ok((await marks())[ROW].passed);
   assert.deepEqual((await d.api("POST", "/lab/unlock", { ref: ROW })).data.files, [
     "labs/01A/solution/WHY.md",

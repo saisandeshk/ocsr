@@ -5,6 +5,7 @@
     bridge.py forge 06A                     the course's forge as it is before that part, in place of one's own, which git keeps
     bridge.py test | submit | final | grade 06A
     bridge.py unlock 06A                    the solution into labs/06A/solution, when it may be read
+    bridge.py reveal 06A                    the names of the hidden tests that fail, after a second try with other code
     bridge.py state 06A                     where it stands, with its attempts
 
 It goes through labkit's own command wherever there is one, so that what is done here and in a terminal is the same. LAB_HOME, BMS_CODE
@@ -118,6 +119,8 @@ def state(it):
     action = workspace.deciding_action(it)
     folder = workspace.lab_folder(it)
     refusal = workspace.unlock_refusal(it, board)
+    # A course may come with a labkit from before it could show names.
+    names = {"why": workspace.reveal_refusal(it, board), "seen": bool(board.revealed(it.id))} if hasattr(workspace, "reveal_refusal") else None
     rows = []
     for r in reversed(board.attempts(it.id)):
         d = json.loads(r["details"] or "{}")
@@ -129,7 +132,7 @@ def state(it):
         })  # fmt: skip
     return {
         "begun": folder.is_dir(), "passed": board.has_pass(it.id, action), "decides": action, "used": board.finals_used(it.id), "open": refusal is None,
-        "why": refusal, "unlocked": board.unlocked(it.id), "attempts": rows[:40], "stage": (s := stage(it)) and s.parent.name, **spec(it),
+        "why": refusal, "names": names, "unlocked": board.unlocked(it.id), "attempts": rows[:40], "stage": (s := stage(it)) and s.parent.name, **spec(it),
     }  # fmt: skip
 
 
@@ -155,6 +158,8 @@ def main(what, *rest):
         folder = workspace.lab_folder(it) / "solution"
         return {"code": code, "text": text, "files": sorted(str(p.relative_to(folder)) for p in folder.rglob("*") if p.is_file())[:400] if not code else []}
     code, text = lab(what, it.id)
+    if what == "reveal":
+        return {"code": code, "text": text, "names": [line.strip() for line in text.split("\n") if line.startswith("  ")]}
     return {"code": code, "text": text, "state": state(it)}
 
 

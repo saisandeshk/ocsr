@@ -41,10 +41,15 @@ class Board:
     def has_pass(self, i, action): return any(r["action"] == action and r["status"] == "pass" for r in self.attempts(i))
     def finals_used(self, i): return sum(r["action"] == "final" for r in self.attempts(i))
     def unlocked(self, i): return False
+    def revealed(self, i): return (paths.lab_home() / f".lab/revealed-{i}").exists()
 def scoreboard(): return Board()
 def lab_folder(x): return paths.lab_home() / "labs" / x.id
 def deciding_action(x): return "final" if x.kind == "metric" else "submit"
 def unlock_refusal(x, board): return None if board.has_pass(x.id, deciding_action(x)) else "the solution unlocks after you pass it"
+def reveal_refusal(x, board):
+    tried = [json.loads(r["details"]) for r in board.attempts(x.id) if r["action"] == "submit"]
+    if not tried or not tried[-1].get("heldback", {}).get("failed"): return "no held-back test failed"
+    return None if len({d["code"] for d in tried if d["heldback"]["failed"]}) > 1 else "change something, and submit it once more"
 def start(x, force):
     to = lab_folder(x)
     if to.exists() and not force: raise WorkspaceError(f"labs/{x.id} already exists")
@@ -67,10 +72,15 @@ def main(a):
             why = workspace.unlock_refusal(x, board)
             if why: raise workspace.WorkspaceError(why, 4)
             shutil.copytree(x.dir / "solution", workspace.lab_folder(x) / "solution", dirs_exist_ok=True); return 0
+        if a[0] == "reveal":
+            why = workspace.reveal_refusal(x, board)
+            if why: raise workspace.WorkspaceError(why, 4)
+            if not suite(x, "heldback")["failed"]: print("every held-back test passes now"); return 0
+            (paths.lab_home() / f".lab/revealed-{x.id}").touch(); print("held-back tests that fail, by name:\\n  tests/heldback/test_more.py::test_a_long_row[40]\\nwhat they do stays sealed"); return 0
     except workspace.WorkspaceError as e: print(f"error: {e}"); return e.status
     if a[0] == "submit" and x.kind == "build":
         v, h = suite(x, "visible"), suite(x, "heldback"); ok = not v["failed"] and not h["failed"]
-        board.add(lab=x.id, action="submit", status="pass" if ok else "fail", visible=1.0, heldback=1.0, details=json.dumps({"visible": v, "heldback": h}))
+        board.add(lab=x.id, action="submit", status="pass" if ok else "fail", visible=1.0, heldback=1.0, details=json.dumps({"visible": v, "heldback": h, "code": (workspace.lab_folder(x) / "row.py").read_text()}))
         print(f"visible tests: passed {v['passed']}"); return 0 if ok else 1
     if x.kind == "metric":
         time.sleep(0.4); good = "bright" in (workspace.lab_folder(x) / "solution.py").read_text()

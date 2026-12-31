@@ -116,7 +116,7 @@ function said(readme: string[], file: string) {
     if (at < 0 || !/^[\s\-*|\d.]*$/.test(x.slice(0, x.lastIndexOf("[", at)))) continue;
     const rest = x
       .slice(at + file.length + 3)
-      .replace(/^[\s*|:—–-]+|[\s|]+$/g, "")
+      .replace(/^[\s*|.:—–-]+|[\s|]+$/g, "")
       .replace(/\s*\*References?:.*$/, "");
     if ((rest.match(/\p{L}{2,}/gu) ?? []).length > 2) return sentences(capital(words(rest)));
   }

@@ -29,6 +29,8 @@ export type LabState = {
   used: number;
   /** Whether the solution may be read now, and if not, why. */ open: boolean;
   why: string | null;
+  /** Whether the names of failed hidden tests may be seen, and if not, why; and whether somebody has seen some. */
+  names?: { why: string | null; seen: boolean } | null;
   attempts: Attempt[];
   target?: { metric: string; threshold: number | null; higher: boolean; families: string[] };
   budgets: Record<string, number>;
@@ -59,3 +61,17 @@ export const spoken = (id: string) => {
     .trim();
   return said.charAt(0).toUpperCase() + said.slice(1) + (one ? `: ${one}` : "");
 };
+/** Names of tests in words, those of one test with many inputs in one line: "A long row: 40, 80 and 5 more". */
+export function gathered(ids: string[], most = 3) {
+  const by = new Map<string, string[]>();
+  for (const id of ids) {
+    const [, test, one] = /^(.*?)(?:\[(.*)\])?$/s.exec(id)!;
+    by.set(test, [...(by.get(test) ?? []), ...(one ? [one] : [])]);
+  }
+  return [...by].map(([test, all]) => {
+    // One left over is told, and not counted.
+    const shown = all.length > most + 1 ? all.slice(0, most) : all;
+    const more = all.length - shown.length;
+    return spoken(test) + (shown.length ? `: ${shown.join(", ")}` : "") + (more ? ` and ${more} more` : "");
+  });
+}

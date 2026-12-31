@@ -299,6 +299,17 @@ export default function (app: App) {
     if (r.code) throw new Fail(403, r.text.replace(/^error: /, ""));
     return { files: (r.files as string[]).map((f) => `labs/${x.id}/solution/${f}`) };
   });
+  /** Which hidden tests fail, by name: none of them, when the code has been mended since. */
+  app.route("POST", "/api/lab/reveal", async (c) => {
+    const x = lab(String((await c.json()).ref));
+    const w = placeOf(x.course);
+    if (!w) throw new Fail(409, "Start the lab first.");
+    if (running.has(x.ref)) throw new Fail(409, "This lab is being judged just now.");
+    ranHere(spaces.dir(w));
+    const r = await bridge(x.course, w, ["reveal", x.id]);
+    if (r.code) throw new Fail(r.code === 4 ? 403 : 500, r.text.replace(/^error: /, ""));
+    return { names: r.names };
+  });
   /** The open tests of a lab, to read. */
   app.route("GET", "/api/lab/tests", (c) => {
     const x = lab(String(c.query("ref")));

@@ -26,7 +26,7 @@ Read [Part 0](part-00-a-lamp.md) first, and then the rest.
 ## The parts
 
 - [Part 0: A Lamp](part-00-a-lamp.md): what \`one\` lamp can remember. *References: none.*
-- [Part 1: Counting Letters](part-01-counting-letters.md) — rows of lamps that count.
+- **[Part 1: Counting Letters](part-01-counting-letters.md).** rows of lamps that count.
 
 ## Course Contents
 

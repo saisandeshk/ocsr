@@ -6,6 +6,7 @@
     Check,
     ChevronRight,
     Ellipsis,
+    Eye,
     Flag,
     Lock,
     Play,
@@ -13,7 +14,7 @@
     Square,
     X,
   } from "@lucide/svelte";
-  import type { LabAction } from "../../../../shared/labs";
+  import { gathered, type LabAction } from "../../../../shared/labs";
   import type { Doc } from "../../../../shared/types";
   import { run } from "../../core/commands.svelte";
   import { desk } from "../../core/desk.svelte";
@@ -62,6 +63,12 @@
   const last = $derived(kind === "open" ? "grade" : "submit");
   /** What has been handed in keeps to its budgets: now the score on the hidden data decides. */
   const saved = $derived(s.decides === "final" && s.attempts.find((a) => a.action === "submit")?.status === "pass");
+  /** Hidden tests that failed when it was handed in last. */
+  const missed = $derived.by(() => {
+    const h = s.attempts.find((a) => a.action === "submit" && a.status !== "error")?.counts.heldback;
+    return h ? h.failed + h.errored : 0;
+  });
+  const names = $derived(labs.hidden[d.ref]);
   const menu = $derived([
     ...(d.lab!.tests ? [{ label: "Read the open tests", run: () => void labs.tests(d.ref) }] : []),
     ...(s.stage
@@ -159,6 +166,27 @@
               />{/if}{:else}<span class="goal">{r.of ?? "Not tried yet"}</span>{/if}
         </dd>{/each}
     </dl>{/if}
+  {#if here && s.names && missed && !s.running}{#if names}<div class="names">
+        <p>These fail. What they do stays hidden:</p>
+        <ul>
+          {#each gathered(names) as n (n)}<li>{n}</li>{/each}
+        </ul>
+      </div>{:else if !s.names.why}<div class="do">
+        <Button
+          icon={Eye}
+          busy={labs.asking === d.ref}
+          about="Their names, and not what they do. It is noted that you have looked"
+          onclick={() => void labs.reveal(d.ref)}
+        >
+          Show what failed
+        </Button>
+      </div>{:else}<p class="lock">
+        <Eye size={13} />Read the page again, change something and submit once more. If some still fail, you can see
+        which.
+      </p>{/if}{/if}
+  {#if passed && here && s.names?.seen}<p class="lock">
+      <Eye size={13} />Solved with a look at the names of hidden tests.
+    </p>{/if}
   {#if passed && here}<div class="do">
       <Button icon={BookOpenCheck} onclick={() => void labs.solution(d.ref)}>
         Read the reference solution
@@ -258,6 +286,18 @@
     color: var(--ink-3);
     font-size: 13.5px;
   }
+  .names {
+    padding: 12px 14px;
+    border: 1px solid var(--line-2);
+    border-radius: var(--r-3);
+    color: var(--ink-2);
+    font: 450 14px/1.55 var(--sans);
+  }
+  .names ul {
+    margin: 6px 0 0;
+    padding-left: 18px;
+    color: var(--ink);
+  }
   .lamp {
     flex: none;
     width: 7px;
@@ -341,6 +381,13 @@
   }
   li .bad {
     color: var(--ink-2);
+  }
+  .names li {
+    display: list-item;
+    margin: 3px 0;
+    padding: 0;
+    color: inherit;
+    font: inherit;
   }
   pre {
     margin: 8px 0 0;

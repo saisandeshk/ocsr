@@ -98,6 +98,22 @@ class Labs {
       fail(e);
     }
   }
+  /** The hidden tests that fail, by name, where somebody has asked for them since the last attempt. */
+  hidden = $state.raw<Record<string, string[]>>({});
+  asking = $state("");
+  async reveal(ref: string) {
+    this.asking = ref;
+    try {
+      const { names } = await api.post<{ names: string[] }>("/lab/reveal", { ref });
+      if (names.length) this.hidden = { ...this.hidden, [ref]: names };
+      else toast("Every hidden test passes now. Submit it again.", { kind: "ok" });
+      await this.look(ref);
+    } catch (e) {
+      fail(e);
+    } finally {
+      this.asking = "";
+    }
+  }
   /** The open tests, to read. */
   async tests(ref: string) {
     try {
@@ -133,7 +149,12 @@ class Labs {
 export const labs = new Labs();
 on("lab", ({ ref, state }: { ref: string; state: LabState }) => {
   labs.states = { ...labs.states, [ref]: state };
-  if (state.running) return;
+  if (state.running) {
+    // What was seen belongs to the code of that time.
+    const { [ref]: _, ...rest } = labs.hidden;
+    labs.hidden = rest;
+    return;
+  }
   const x = labs.of(ref);
   const [last] = state.attempts;
   if (
@@ -263,7 +284,7 @@ export function verdict(s: LabState): { ok: boolean; text: string } | null {
   if (hidden)
     return {
       ok: false,
-      text: `All open tests pass, and ${hidden.toLocaleString("en")} of ${(hidden + h!.passed).toLocaleString("en")} hidden ones do not. They ask the same of harder input. Which they are stays hidden; the page says what they look at.`,
+      text: `All open tests pass, and ${hidden.toLocaleString("en")} of ${(hidden + h!.passed).toLocaleString("en")} hidden ones do not. They ask the same of harder input, and the page says what they look at.`,
     };
   if (a.action === "final") return { ok: false, text: "The score on the hidden data is not good enough yet." };
   return { ok: false, text: trouble ?? "Not yet." };

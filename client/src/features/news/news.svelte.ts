@@ -34,6 +34,10 @@ export const editions: { day: string; line: string; note?: string; things: Thing
     line: "more that runs, stricter tests",
     things: [
       {
+        title: "Stuck on a hidden test",
+        text: "When hidden tests of a lab still fail after a second try with changed code, Show what failed gives their names. What they do stays hidden, and the lab notes that you have looked.",
+      },
+      {
         title: "Programs that need what came before",
         text: "A lesson's program may read a file that an earlier one wrote, or use a library that was built further up. All of that is done first now, whichever program you run. One that needs a graphics card says so before.",
       },
