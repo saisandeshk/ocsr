@@ -343,8 +343,8 @@ export class Library {
   }
   async plan(id: string): Promise<Plans> {
     const course = this.courses.get(id)!;
-    // 2: what needs a graphics card says so. Another number when the rules in cells.ts change.
-    const name = `plans-${id}-2-${this.stamp}.json`;
+    // Another number when the rules in cells.ts change. 3: a program runs behind those that write its files.
+    const name = `plans-${id}-3-${this.stamp}.json`;
     const f = join(this.dir, name);
     if (existsSync(f))
       try {

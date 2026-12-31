@@ -239,6 +239,24 @@ function mentions(code: string): Set<string> {
   }
   return out;
 }
+/** The name of a file in a Python text, and how one is written. */
+const FILE = /["']([\w./-]*[\w-]\.[A-Za-z]\w{0,9})["']/g;
+const READ = (name: string) =>
+  new RegExp(
+    `(?:read_\\w+|load\\w*|open|Path)\\(\\s*["'][\\w./-]*${name.replaceAll(".", "\\.")}["']\\s*[,)](?!\\s*["'][wax])(?!\\.write_)`,
+  );
+function written(code: string): Set<string> {
+  const out = new Set<string>();
+  const name = `["']([\\w./-]*[\\w-]\\.[A-Za-z]\\w{0,9})["']`;
+  for (const how of [
+    `\\.(?:to_(?!datetime)\\w+|save\\w*|savefig|write_\\w+|write)\\(\\s*${name}`,
+    `\\bopen\\(\\s*${name}\\s*,\\s*(?:mode\\s*=\\s*)?["'][wax]`,
+    `\\bPath\\(\\s*${name}\\s*\\)\\.(?:write_\\w+|open\\(\\s*["'][wax])`,
+    `\\bto\\s+${name}`,
+  ])
+    for (const [, path] of code.matchAll(new RegExp(how, "gi"))) out.add(path.split("/").at(-1)!);
+  return out;
+}
 /** What a block leaves behind in the folder. */
 function makes(b: Block): string[] {
   if (b.mode === "c") return ["prog"];
@@ -337,9 +355,13 @@ class Planner {
       for (const b of l) {
         for (const item of (b.attrs.copy || "").split(",")) if (item.trim()) work.push([item.trim(), null]);
         if (b.mode === "file") work.push([b.attrs.file, b]);
-        else if (b.mode === "nb") this.notebook(b);
-        else if (b.mode === "script") this.script(b, [...work]);
-        else if (b.mode === "c" || b.mode === "sh") b.work = [...work];
+        else if (b.mode === "nb") {
+          this.notebook(b);
+          if (work.length && /^py/.test(b.lang)) this.beside(b, l, work);
+        } else if (b.mode === "script") {
+          if (/^py/.test(b.lang)) b.before = this.writers(b, l, new Set(work.map(([p]) => p.split("/").at(-1)!)));
+          this.script(b, [...work]);
+        } else if (b.mode === "c" || b.mode === "sh") b.work = [...work];
         if (b.mode === "sh") this.shell(b, l);
         if (b.mode === "c" && b.attrs.file) work.push([b.attrs.file, b]);
         if ("host" in b.attrs) b.note = "The lesson ran it on a machine with a GPU.";
@@ -458,6 +480,46 @@ class Planner {
       return;
     }
     this.python(b, local);
+  }
+  /** An answer in a lesson of whole programs: it may import a file that they were given, or read one that they wrote. */
+  private beside(b: Block, l: Block[], work: [string, Block | null][]) {
+    if (!b.names || (b.why && !b.why.startsWith("imports "))) return;
+    const there = new Set(work.map(([p]) => p.split("/").at(-1)!));
+    const above = this.writers(b, l, there);
+    const reads = [...b.code.matchAll(FILE)].some(
+      ([, p]) => there.has(p.split("/").at(-1)!) || there.has(p.split("/")[0]),
+    );
+    const local = new Set([...there].map((p) => p.replace(/\.py$/, "")));
+    if (!above.length && !reads && !b.names.modules.some((m) => local.has(m))) return;
+    b.why = "";
+    b.work = [...work];
+    b.before = [...new Set([...b.before, ...above])].sort(rank);
+    this.python(b, local);
+  }
+  /** The programs above this one that write a file it reads: each has a folder of its own, so they have to run in this one first. */
+  private writers(b: Block, l: Block[], there: Set<string>): Block[] {
+    const above = l.filter(
+      (x) => x.n < b.n && x.mode === "script" && /^py/.test(x.lang) && !x.attrs.exit && !x.attrs.signal,
+    );
+    const found = new Set<Block>();
+    for (const todo = [b]; todo.length;) {
+      const x = todo.pop()!;
+      const own = written(x.code);
+      for (const [, path] of x.code.matchAll(FILE)) {
+        const name = path.split("/").at(-1)!;
+        const by = there.has(name) ? undefined : above.findLast((y) => y.n < x.n && written(y.code).has(name));
+        // What a program writes itself before it reads it needs nobody else.
+        if (!by || found.has(by) || (own.has(name) && !READ(name).test(x.code))) continue;
+        found.add(by);
+        todo.push(by);
+      }
+    }
+    // A folder that both name, and that one of them has filled.
+    const folders = (x: Block) => [...x.code.matchAll(/["']([\w-][\w.-]*(?:\/[\w.-]+)+)\/?["']/g)].map((m) => m[1]);
+    const read = new Set(folders(b));
+    const by = above.findLast((y) => /\.write_(?:text|bytes)\(/.test(y.code) && folders(y).some((f) => read.has(f)));
+    if (by) found.add(by);
+    return [...found].sort(rank);
   }
   private script(b: Block, work: [string, Block | null][]) {
     b.work = work;
