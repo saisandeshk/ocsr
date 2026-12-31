@@ -31,8 +31,12 @@ async function example() {
 export const editions: { day: string; line: string; note?: string; things: Thing[] }[] = [
   {
     day: "2026-12-31",
-    line: "tests that catch more mistakes",
+    line: "more that runs, stricter tests",
     things: [
+      {
+        title: "Programs that need what came before",
+        text: "A lesson's program may read a file that an earlier one wrote, or use a library that was built further up. All of that is done first now, whichever program you run. One that needs a graphics card says so before.",
+      },
       {
         title: "Tests that catch what slipped through",
         text: "Some 45,000 small mistakes, of the kind that people make, were put into the solutions of all problems. Where no test noticed one that breaks a promise of the page, there is a test now, in more than 160 problems.",

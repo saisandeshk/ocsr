@@ -488,6 +488,7 @@ topics:
       - reinforcement-learning/classical-mdps-bellman-planning: [sequential-decisions-interaction-boundary, states-markov-actions-transitions, value-iteration-backward-induction]
   scientific-python:
     lessons:
+      applied-python: [0, 1, 2, 3, 4]
       building-ml-software: [6, 10]
     problems:
       - python/data-libraries
