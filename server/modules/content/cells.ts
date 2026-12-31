@@ -253,6 +253,8 @@ function written(code: string): Set<string> {
     `\\bopen\\(\\s*${name}\\s*,\\s*(?:mode\\s*=\\s*)?["'][wax]`,
     `\\bPath\\(\\s*${name}\\s*\\)\\.(?:write_\\w+|open\\(\\s*["'][wax])`,
     `\\bto\\s+${name}`,
+    // save_checkpoint(model, "digits.ckpt")
+    `\\bsave\\w*\\((?:[^()"']|\\([^()]*\\))*?${name}`,
   ])
     for (const [, path] of code.matchAll(new RegExp(how, "gi"))) out.add(path.split("/").at(-1)!);
   return out;
@@ -519,6 +521,13 @@ class Planner {
     const read = new Set(folders(b));
     const by = above.findLast((y) => /\.write_(?:text|bytes)\(/.test(y.code) && folders(y).some((f) => read.has(f)));
     if (by) found.add(by);
+    // A folder that was copied for it may be made ready in a shell further up: a library is built there, or a file taken away.
+    const uses = new Set([...(b.names?.modules ?? []), ...folders(b).map((f) => f.split("/")[0])]);
+    for (const y of l) {
+      if (y.n >= b.n || y.mode !== "sh" || "host" in y.attrs) continue;
+      const dir = /^\s*(?:make\b[^\n]*?\s-C\s+|rm\s+(?:-\w+\s+)?)([\w-]+)\//m.exec(y.code + "/")?.[1];
+      if (dir && there.has(dir) && uses.has(dir)) found.add(y);
+    }
     return [...found].sort(rank);
   }
   private script(b: Block, work: [string, Block | null][]) {

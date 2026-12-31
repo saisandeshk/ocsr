@@ -33,12 +33,18 @@ test("a program that reads a file runs behind the ones that write it, and an ans
     ["python", "from kettle import sales\nprint(sales())"], // c9: an answer that imports
     ["python run", 'import duckdb\nduckdb.sql("copy (select 1) to \'one.parquet\'")'], // c10
     ["python run", 'import duckdb\nprint(duckdb.sql("from \'one.parquet\'"))'], // c11
+    ["python run copy=forge", 'import forge\nforge.save_checkpoint(forge.model(2), "m.ckpt")'], // c12
+    ["python run", 'import forge\nprint(forge.load("m.ckpt"))'], // c13
+    ["bash run", "make -s -C forge/csrc"], // c14
+    ["bash run", "rm forge/old.py"], // c15
+    ["bash run", "ls forge"], // c16: changes nothing
+    ["python run", "import forge\nprint(forge.fast)"], // c17
   ]; // prettier-ignore
   const fences = blocks.map(([info, text]) => ({ t: "fence" as const, info, text }));
   const plans = (await planCourse("some-course", [{ ref: "some-course/one", fences }], new Map()))["some-course/one"];
   assert.deepEqual(
     plans.map((p) => p?.uses?.join(" ") ?? ""),
-    ["", "c1", "c1 c2", "", "", "c5", "", "c1", "", "", "c10"],
+    ["", "c1", "c1 c2", "", "", "c5", "", "c1", "", "", "c10", "", "c12", "", "", "", "c14 c15"],
   );
   assert.deepEqual(
     [plans[8]?.mode === "show", plans[8]?.work?.length],

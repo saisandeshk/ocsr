@@ -343,8 +343,8 @@ export class Library {
   }
   async plan(id: string): Promise<Plans> {
     const course = this.courses.get(id)!;
-    // Another number when the rules in cells.ts change. 3: a program runs behind those that write its files.
-    const name = `plans-${id}-3-${this.stamp}.json`;
+    // Another number when the rules in cells.ts change. 5: a program runs behind those that write its files or build its library.
+    const name = `plans-${id}-5-${this.stamp}.json`;
     const f = join(this.dir, name);
     if (existsSync(f))
       try {
@@ -581,9 +581,17 @@ export class Library {
       out.main = "main.py";
       const own = joined({ x, p });
       if (earlier.length) {
+        const shell = earlier.filter((e) => e.x.lang === "bash");
+        if (shell.length) put("earlier.sh", shell.map((e) => e.x.code.trimEnd()).join("\n\n"));
+        const first = shell.length
+          ? `import subprocess\n\nsubprocess.run(["bash", "earlier.sh"], stdout=subprocess.DEVNULL)  # what the lesson builds in a shell\n\n`
+          : "";
         put(
           "earlier.py",
-          `# What this lesson defined before the block you are running. Its own printing is off.\nprint = lambda *args, **kwargs: None\n\n${earlier.map((e) => joined(e).trimEnd()).join("\n\n\n")}\n\n\ndel print\n__all__ = [name for name in dir() if not name.startswith("__")]\n`,
+          `# What this lesson defined before the block you are running. Its own printing is off.\nprint = lambda *args, **kwargs: None\n\n${first}${earlier
+            .filter((e) => e.x.lang !== "bash")
+            .map((e) => joined(e).trimEnd())
+            .join("\n\n\n")}\n\n\ndel print\n__all__ = [name for name in dir() if not name.startswith("__")]\n`,
         );
         const future = /^(?:from __future__ import .*\n)+/.exec(own)?.[0] ?? "";
         put(
