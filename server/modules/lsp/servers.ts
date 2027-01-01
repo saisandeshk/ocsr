@@ -424,7 +424,7 @@ export const specs: Record<string, Spec> = {
           useLibraryCodeForTypes: true,
           autoSearchPaths: true,
           diagnosticMode: "openFilesOnly",
-          inlayHints: { variableTypes: true, callArgumentNames: true, functionReturnTypes: true, genericTypes: false },
+          inlayHints: { variableTypes: true, callArgumentNames: false, functionReturnTypes: true, genericTypes: false },
           // Red is for what will not run. Python runs happily when only the types disagree, so those are amber.
           diagnosticSeverityOverrides: {
             reportMissingModuleSource: "none",

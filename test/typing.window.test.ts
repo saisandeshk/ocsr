@@ -48,7 +48,7 @@ const types = async (n: number, what: RegExp) => {
   assert.match((await line(n)) ?? "", what);
 };
 
-test("the bar stands right behind the last letter, however fast one writes, and leans in slanted text", async () => {
+test("the bar stands right behind the last letter, however fast one writes, and leans in slanted text alone", async () => {
   await a.page.keyboard.press("Control+End");
   for (const c of "total = size * 3") {
     await a.page.keyboard.type(c);
@@ -58,9 +58,14 @@ test("the bar stands right behind the last letter, however fast one writes, and 
     assert.equal(b.lean, "none");
   }
   await a.page.keyboard.type("  # so");
-  assert.match((await bar()).lean, /^matrix\(1, 0, -0\.158/);
+  assert.equal((await bar()).lean, "none", "a comment stands upright");
+  await a.page.waitForFunction(() => {
+    const said = [...document.querySelectorAll(".view-line span[class*=mtk]")].find((x) =>
+      x.textContent!.includes("#"),
+    );
+    return !!said && getComputedStyle(said).fontStyle === "normal";
+  });
   await a.page.keyboard.press("Enter");
-  assert.equal((await bar()).lean, "none");
 });
 
 test("types come while Ctrl and Alt are held, and not into the line that is being written", async () => {
@@ -68,7 +73,7 @@ test("types come while Ctrl and Alt are held, and not into the line that is bein
   assert.equal(await line(3), "size = math.floor(2.5)");
   await a.page.keyboard.down("Control");
   await a.page.keyboard.down("Alt");
-  await types(3, /^size: int = math\.floor\(/);
+  await types(3, /^size: int = math\.floor\(2\.5\)$/); // and without the names of the arguments
   await a.page.keyboard.up("Alt");
   await a.page.keyboard.up("Control");
   await types(3, /^size = math\.floor\(2\.5\)$/);
@@ -140,4 +145,45 @@ test("a list of suggestions that is out of date takes no Enter and no Tab", asyn
   // Behind a word, Tab asks for its best ending first. There is none, and so it goes on by four columns.
   await types(2, /^total = 3 {3}$/);
   assert.deepEqual(a.errors, []);
+});
+
+/** Another workspace with one file, in front. */
+const other = async (file: string, text: string) => {
+  const id = (await d.api("POST", "/workspaces", { name: file })).data.id;
+  writeFileSync(`${d.home}/workspaces/${id}/${file}`, text);
+  await d.api("PATCH", "/workspaces/" + id, { ide: { tabs: [file], active: file } });
+  await a.go("/w/" + id);
+};
+test("the bar leans where the letters do", async () => {
+  await other("words.md", "*so*\n");
+  await a.page.getByRole("button", { name: "Edit" }).click();
+  await a.page.click(".monaco-editor .view-line >> nth=0");
+  await a.page.keyboard.press("Home");
+  await a.page.keyboard.press("ArrowRight");
+  await a.page.waitForFunction(() => {
+    const c = document.querySelector(".cursors-layer .cursor");
+    return !!c && /^matrix\(1, 0, -0\.158/.test(getComputedStyle(c).transform);
+  });
+});
+
+test("what a call takes stands in a box while it is written, and never in the line", async () => {
+  await d.api("PATCH", "/prefs", { inlay: true });
+  await other(
+    "area.py",
+    'def area(width, height):\n    """How big it is."""\n    return width * height\n\nsize = abs(3)\narea(2, 3)\n',
+  );
+  await a.page.click(".monaco-editor .view-line >> nth=0");
+  await types(5, /^size: int = abs\(3\)$/);
+  assert.equal(await line(6), "area(2, 3)");
+  await a.page.keyboard.press("Control+End");
+  await a.page.keyboard.type("area(");
+  const box = a.page.locator(".parameter-hints-widget.visible");
+  await box.filter({ hasText: "(width, height)" }).filter({ hasText: "How big it is." }).waitFor();
+  await a.page.keyboard.type("4, 5)");
+  await a.page.keyboard.press("Enter");
+  await a.page.keyboard.type("more = abs(1)");
+  await a.page.keyboard.press("Enter");
+  await types(8, /^more: int = abs\(1\)$/);
+  assert.equal(await line(7), "area(4, 5)");
+  await d.api("PATCH", "/prefs", { inlay: false });
 });

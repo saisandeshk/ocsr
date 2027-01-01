@@ -30,6 +30,16 @@ async function example() {
  *  room for forty letters. */
 export const editions: { day: string; line: string; note?: string; things: Thing[] }[] = [
   {
+    day: "2027-01-01",
+    line: "comments that are easy to read",
+    things: [
+      {
+        title: "Comments in blue, and upright",
+        text: "Comments and docstrings no longer slant, and have a color of their own in lessons and in the editor. A finished Python call stays as you wrote it, without the names of its arguments in the line. What it takes still stands in a box while you type.",
+      },
+    ],
+  },
+  {
     day: "2026-12-31",
     line: "more that runs, stricter tests",
     things: [

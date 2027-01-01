@@ -25,7 +25,7 @@ export function syntaxTheme(name: string, type: "dark" | "light", c: Colors, ui:
     colors: { "editor.foreground": c.text, ...ui },
     settings: [
       { settings: { foreground: c.text } },
-      r(["comment", "punctuation.definition.comment", "string.quoted.docstring"], c.comment, "italic"),
+      r(["comment", "punctuation.definition.comment", "string.quoted.docstring"], c.comment, ""),
       r(
         [
           "keyword",
