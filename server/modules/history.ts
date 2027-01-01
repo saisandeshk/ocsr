@@ -237,7 +237,10 @@ export default function (app: App) {
   });
   const files = () => app.use<Files>("files");
 
-  app.route("GET", "/api/history/:ws", (c) => ({ versions: all.list(c.params.ws, c.query("path")) }));
+  app.route("GET", "/api/history/:ws", (c) => {
+    files().settle(); // with what was typed a moment ago
+    return { versions: all.list(c.params.ws, c.query("path")) };
+  });
   app.route("GET", "/api/history/:ws/deleted", (c) => all.deleted(c.params.ws));
   app.route("GET", "/api/history/:ws/version/:id", (c) => {
     const v = all.get(c.params.ws, Number(c.params.id));

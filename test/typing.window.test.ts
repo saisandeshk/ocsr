@@ -1,12 +1,13 @@
 // What somebody who writes Python fast sees: the bar right behind the last letter, and nothing pushed in between the letters.
 import assert from "node:assert/strict";
-import { writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { after, before, test } from "node:test";
 import { openApp, startDesk, type Desk } from "./lib/desk.ts";
 
 let d: Desk;
 let a: Awaited<ReturnType<typeof openApp>>;
 let id = "";
+let here = "";
 before(async () => {
   d = await startDesk();
   id = (await d.api("POST", "/workspaces", { name: "Typing" })).data.id;
@@ -152,6 +153,7 @@ const other = async (file: string, text: string) => {
   const id = (await d.api("POST", "/workspaces", { name: file })).data.id;
   writeFileSync(`${d.home}/workspaces/${id}/${file}`, text);
   await d.api("PATCH", "/workspaces/" + id, { ide: { tabs: [file], active: file } });
+  here = id;
   await a.go("/w/" + id);
 };
 test("the bar leans where the letters do", async () => {
@@ -186,4 +188,40 @@ test("what a call takes stands in a box while it is written, and never in the li
   await types(8, /^more: int = abs\(1\)$/);
   assert.equal(await line(7), "area(4, 5)");
   await d.api("PATCH", "/prefs", { inlay: false });
+});
+
+test("each letter is on the disk at once, and the history hears of it when there is a pause", async () => {
+  await other("quick.py", "a = 1\n");
+  const at = here;
+  const file = `${d.home}/workspaces/${at}/quick.py`;
+  const versions = async () => (await d.api("GET", `/history/${at}?path=quick.py`)).data.versions.length;
+  await a.page.click(".monaco-editor .view-line >> nth=0");
+  await a.page.keyboard.press("Control+End");
+  const before = await versions();
+  const took: number[] = [];
+  let want = "";
+  for (const c of "# one two three") {
+    await a.page.keyboard.type(c);
+    const began = performance.now();
+    want += c;
+    while (readFileSync(file, "utf8").split("\n")[1] !== want) {
+      assert.ok(performance.now() - began < 2000, `"${want}" is not on the disk: ${readFileSync(file, "utf8")}`);
+      await new Promise((r) => setTimeout(r, 2));
+    }
+    took.push(performance.now() - began);
+  }
+  const middle = took.sort((x, y) => x - y)[took.length >> 1];
+  assert.ok(middle < 150, `a letter takes ${Math.round(middle)} ms to the disk`);
+  assert.ok((await versions()) - before <= 3, "no version for every letter");
+
+  // Without waiting for anything: what was typed stands there, once, and nobody is asked whose text it is.
+  const text = "b = [" + Array.from({ length: 60 }, (_, i) => i).join(", ");
+  await a.page.keyboard.press("Enter");
+  await a.page.keyboard.press("Home");
+  await a.page.keyboard.type(text, { delay: 8 });
+  await a.page.waitForTimeout(1500);
+  assert.equal(readFileSync(file, "utf8"), `a = 1\n# one two three\n${text}]\n`.replace(/\n$/, ""));
+  const seen = await a.page.locator(".view-lines").evaluate((x) => x.textContent!.replaceAll("\u00a0", " "));
+  assert.ok(seen.includes("59]"), seen);
+  assert.deepEqual(a.errors, []);
 });

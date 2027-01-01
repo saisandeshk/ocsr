@@ -49,6 +49,11 @@ export class Doc {
   since = 0;
   keep = 0;
   changed = 0;
+  /** What the last saves of this window have left on the disk, by time. A word of them that comes late is no news. */
+  mine: number[] = [];
+  /** Saves that nobody else here has heard of yet: since when, and the timer that tells of them. */
+  quiet = 0;
+  telling = 0;
   constructor(path: string, model: M.editor.ITextModel) {
     this.path = path;
     this.model = model;
@@ -145,17 +150,18 @@ export class Docs {
     if (!d.model.isDisposed() && d.lang === lang && this.monaco!.languages.getLanguages().some((l) => l.id === id))
       this.monaco!.editor.setModelLanguage(d.model, id);
   }
-  // Saved 0.7s after the last key, and every 3s of typing without a pause. Very long texts wait longer.
+  // Saved with every key; what is typed while a save is under way goes in the next one. Long texts wait for a pause.
   soon(d: Doc) {
     if (d.virtual && !d.write) return;
-    const heavy = d.model.getValueLength() > 1e6;
+    const size = d.model.getValueLength();
+    const heavy = size > 1e6;
     const now = Date.now();
     d.changed = now;
     d.since ||= now;
     clearTimeout(d.timer);
     d.timer = window.setTimeout(
-      () => void this.push(d).catch(fail),
-      heavy ? 3000 : Math.max(0, Math.min(700, d.since + 3000 - now)),
+      () => void this.push(d, false, true).catch(fail),
+      heavy ? 3000 : size > 1e5 ? Math.max(1, Math.min(300, d.since + 1500 - now)) : 1,
     );
     if (!d.virtual)
       d.keep ||= window.setTimeout(
@@ -199,16 +205,30 @@ export class Docs {
   drop(d: Doc) {
     clearTimeout(d.timer);
     clearTimeout(d.keep);
+    this.tell(d);
     this.closing(d);
     this.all.delete(d.path);
     d.model.dispose();
   }
 
-  /** Sends what changed. One request at a time per file; what was typed meanwhile goes in the next. */
-  async push(d: Doc, force = false): Promise<void> {
+  /** Says that a file was saved, to what builds or checks then: 0.7s after the last key, every 3s of typing without a pause, and at
+   *  once when somebody saves. */
+  private tell(d: Doc, typing = false) {
+    clearTimeout(d.telling);
+    if (!typing) {
+      if (d.quiet) emit("saved", { path: d.path });
+      d.quiet = 0;
+      return;
+    }
+    d.quiet ||= Date.now();
+    d.telling = window.setTimeout(() => this.tell(d), Math.max(0, Math.min(700, d.quiet + 3000 - Date.now())));
+  }
+  /** Sends what changed. One request at a time per file; what was typed meanwhile goes in the next. `typing`: nobody asked for it. */
+  async push(d: Doc, force = false, typing = false): Promise<void> {
     while (d.busy) await d.busy;
-    if (d.model.isDisposed() || d.moving || (!d.dirty && !force)) return;
-    const job = this.send(d, force);
+    if (d.model.isDisposed() || d.moving) return;
+    if (!d.dirty && !force) return typing ? undefined : this.tell(d);
+    const job = this.send(d, force, typing);
     d.busy = job
       .catch(() => {})
       .then(() => {
@@ -219,7 +239,7 @@ export class Docs {
     await job;
     if (!d.dirty && !d.virtual && !this.shown(d.path) && this.all.get(d.path) === d) this.drop(d);
   }
-  private async send(d: Doc, force: boolean) {
+  private async send(d: Doc, force: boolean, typing: boolean) {
     clearTimeout(d.timer);
     d.since = 0;
     const ws = this.ws;
@@ -244,11 +264,12 @@ export class Docs {
       if (d.tried.at(-1) !== text) d.tried = [...d.tried.slice(-4), text];
       const r = await api.put<{ at: number }>(
         this.url(d.path),
-        { text: sent, at: d.at, force, encoding: d.encoding },
+        { text: sent, at: d.at, force, encoding: d.encoding, typing },
         { signal: AbortSignal.timeout(12_000 + sent.length / 50) },
       );
       if (ws !== this.ws || d.model.isDisposed()) return;
       d.at = r.at;
+      d.mine = [...d.mine.slice(-99), r.at];
       d.base = text;
       d.saved = v;
       d.tried = [];
@@ -262,7 +283,8 @@ export class Docs {
       }
       if (!d.dirty) await drafts.drop(ws, d.path);
       else this.soon(d);
-      emit("saved", { path: d.path });
+      d.quiet ||= Date.now();
+      this.tell(d, typing);
       if (d.broken) void this.look(d.path);
     } catch (e: any) {
       if (e.status === 409) {
@@ -403,13 +425,15 @@ export class Docs {
     const d = this.all.get(path);
     if (!d || d.virtual) return;
     while (d.busy) await d.busy;
-    if (at === d.at || d.model.isDisposed() || ws !== this.ws) return;
+    if (at === d.at || d.mine.includes(at!) || d.model.isDisposed() || ws !== this.ws) return;
     if (at === 0) {
       d.gone = true;
       return;
     }
     const f = await api.get(this.url(path)).catch((e) => (e.status === 404 ? null : undefined));
+    while (d.busy) await d.busy;
     if (f === undefined || this.all.get(path) !== d) return;
+    if (f && f.at !== d.at && d.mine.includes(f.at)) return; // read before our last save, and answered after it
     if (!f) {
       d.gone = true;
       return;

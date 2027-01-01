@@ -37,6 +37,10 @@ export const editions: { day: string; line: string; note?: string; things: Thing
         title: "Comments in blue, and upright",
         text: "Comments and docstrings no longer slant, and have a color of their own in lessons and in the editor. A finished Python call stays as you wrote it, without the names of its arguments in the line. What it takes still stands in a box while you type.",
       },
+      {
+        title: "Saved with every key",
+        text: "A file is on the disk a moment after each letter. Its history still gets one version for each pause, so it stays easy to read.",
+      },
     ],
   },
   {

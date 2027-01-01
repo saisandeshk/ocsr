@@ -276,13 +276,48 @@ export class Files {
       console.error("The history could not be written:", e);
     }
   }
-  /** `still`: nothing the history would show has changed. */
-  put(id: string, path: string, data: Buffer | string, o: { why?: string; still?: boolean } = {}) {
+  /** Files that somebody is writing in, by where they are. Each key is saved; the history and the other windows hear of it 0.7s after
+   *  the last one, and every 3s of typing without a pause. */
+  private typed = new Map<
+    string,
+    { id: string; path: string; data: Buffer; at: number; since: number; timer: NodeJS.Timeout }
+  >();
+  onSettled: (id: string, path: string) => unknown = () => {};
+  typing = (file: string) => this.typed.has(file);
+  /** Writes down what was typed until now: in one file, or in all of them. */
+  settle(file?: string) {
+    for (const [f, t] of file ? [[file, this.typed.get(file)] as const] : [...this.typed]) {
+      if (!t) continue;
+      clearTimeout(t.timer);
+      this.typed.delete(f);
+      this.past(() => this.history.keep(t.id, t.path, { data: t.data, at: Math.round(t.at) }));
+      this.onSettled(t.id, t.path);
+    }
+  }
+  /** `still`: nothing the history would show has changed. `typing`: one of many, while somebody writes. */
+  put(id: string, path: string, data: Buffer | string, o: { why?: string; still?: boolean; typing?: boolean } = {}) {
     const dir = this.spaces.dir(id);
     const f = inside(dir, path);
     const b = typeof data === "string" ? Buffer.from(data) : data;
     if (f === dir) throw new Fail(400, "That file has no name.");
     const p = relative(dir, f);
+    const was = this.typed.get(f);
+    const now = o.typing && !o.why && statSync(f, { throwIfNoEntry: false });
+    if (now) {
+      // What stands there is kept first, unless it is what was typed a moment ago.
+      if (was?.at !== now.mtimeMs) {
+        this.settle(f);
+        this.past(() => this.history.keep(id, p));
+      }
+      replace(f, b, join(dir, ".ocsr"));
+      const at = statSync(f).mtimeMs;
+      const since = this.typed.get(f)?.since ?? Date.now();
+      clearTimeout(was?.timer);
+      const timer = setTimeout(() => this.settle(f), Math.max(0, Math.min(700, since + 3000 - Date.now())));
+      this.typed.set(f, { id, path: p, data: b, at, since, timer });
+      return { at };
+    }
+    this.settle(f);
     if (!o.still)
       this.past(() => {
         this.history.keep(id, p, { why: o.why });
@@ -296,6 +331,7 @@ export class Files {
     const dir = this.spaces.dir(id);
     const f = inside(dir, path);
     if (f === dir) throw new Fail(400, "Choose something inside the workspace.");
+    this.settle();
     const much = !sure && tooMuch(f);
     if (much) throw new Fail(413, `${basename(f)} ${much}.`);
     if (!tooMuch(f)) this.past(() => this.history.gone(id, relative(dir, f)));
@@ -309,7 +345,13 @@ export default function (app: App) {
   const files = new Files(spaces, history);
   const at = (id: string, path: string) => inside(spaces.dir(id), path);
   app.offer("files", files);
-  type Watched = { w: { close(): void }; idle: NodeJS.Timeout; known: Set<string>; past: Map<string, NodeJS.Timeout> };
+  type Watched = {
+    w: { close(): void };
+    idle: NodeJS.Timeout;
+    known: Set<string>;
+    past: Map<string, NodeJS.Timeout>;
+    touch(path: string): void;
+  };
   const watchers = new Map<string, Watched>();
   /** What the tree lists. A folder stands there twice when its content is listed too: as itself and as "folder/". */
   const paths = (list: Entry[], into = new Set<string>(["/"])) => {
@@ -385,6 +427,7 @@ export default function (app: App) {
             p,
             setTimeout(() => {
               past.delete(p);
+              if (files.typing(join(dir, p))) return;
               try {
                 const most = files.guise(p) ? 16 << 20 : 512 << 10; // of a notebook only the cells are kept
                 if ((statSync(join(dir, p), { throwIfNoEntry: false })?.size ?? Infinity) < most) history.keep(id, p);
@@ -400,6 +443,10 @@ export default function (app: App) {
     const env_ = /(^|\/)\.?venv(\/|$)/;
     const packages = /(^|\/)\.?venv(\/lib(\/python[\d.]+(\/site-packages(\/[^/]+)?)?)?)?$/;
     const installed = new Set<string>();
+    const touch = (path: string) => {
+      changed.add(path);
+      timer ??= setTimeout(tell, 60);
+    };
     let env: NodeJS.Timeout | undefined;
     try {
       const w = watchTree(
@@ -422,8 +469,7 @@ export default function (app: App) {
             }, 400);
             return;
           }
-          changed.add(path);
-          timer ??= setTimeout(tell, 60);
+          if (!files.typing(join(dir, path))) touch(path);
         },
         {
           skip: (path) =>
@@ -435,11 +481,13 @@ export default function (app: App) {
           gone: stop,
         },
       );
-      watchers.set(id, { w, idle: idle(), known: paths(now), past });
+      watchers.set(id, { w, idle: idle(), known: paths(now), past, touch });
     } catch (e) {
       app.log("Cannot watch", dir, e);
     }
   }
+  files.onSettled = (id, path) => watchers.get(id)?.touch(path);
+  app.onClose(() => files.settle());
   app.onClose(() =>
     watchers.forEach((o) => {
       o.w.close();
@@ -490,7 +538,7 @@ export default function (app: App) {
   });
   // `at` is the version the editor started from (0: there was no file yet). If the file changed on disk since then, the editor decides what to do.
   app.route("PUT", "/api/workspaces/:id/file/*path", async (c) => {
-    const { text, at: seen, force, encoding, why } = await c.json();
+    const { text, at: seen, force, encoding, why, typing } = await c.json();
     if (typeof text !== "string") throw new Fail(400, "Expected text.");
     const f = at(c.params.id, c.params.path);
     const now = statSync(f, { throwIfNoEntry: false });
@@ -505,7 +553,7 @@ export default function (app: App) {
       if (seen !== undefined && !force && !g?.same(own, seen, now.mtimeMs))
         throw new Fail(409, "This file changed on disk.");
     }
-    const r = files.put(c.params.id, c.params.path, data, { why });
+    const r = files.put(c.params.id, c.params.path, data, { why, typing: !!typing && !g });
     done?.(r.at);
     return r;
   });
@@ -537,6 +585,7 @@ export default function (app: App) {
       if (existsSync(t) && !(o.do === "move" && t.toLowerCase() === f.toLowerCase()))
         throw new Fail(409, `${basename(t)} is already there.`);
       mkdirSync(dirname(t), { recursive: true });
+      files.settle();
       if (o.do === "move") {
         // A program that becomes a notebook, or the other way round, is written as that.
         const turns = /\.py$/i.test(files.guise(f) ? t : f) && !files.guise(f) !== !files.guise(t);
