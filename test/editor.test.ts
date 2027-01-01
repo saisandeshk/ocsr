@@ -245,7 +245,7 @@ test("a save whose answer was lost is known again, also when the window closes a
   await code();
   await key("Control+End");
   line.set("deaf");
-  await type("// written, and nobody was told\n");
+  await page.keyboard.insertText("// written, and nobody was told\n"); // in one save: the next would wait for the answer
   await until(() => disk("main.c")!.endsWith("// written, and nobody was told\n"), "written");
   line.set("cut");
   await type("// and more\n");
@@ -259,13 +259,31 @@ test("a save whose answer was lost is known again, also when the window closes a
     "all three changes on the disk",
   );
 });
+test("letters typed while no answer comes are all there, once, when the line is back", async () => {
+  await code();
+  await key("Control+End");
+  await until(async () => !/Kept on this laptop/.test(await page.locator("body").innerText()), "all is saved");
+  const whole = disk("main.c")!;
+  for (const [n, words] of ["// one letter after another", "// and the same once more"].entries()) {
+    const before = disk("main.c")!;
+    line.set("deaf");
+    await page.keyboard.type(words, { delay: 15 });
+    await until(() => disk("main.c") !== before, "the first of them arrived");
+    if (n) line.set("cut");
+    await page.keyboard.type(", to the end\n", { delay: 15 });
+    line.set("up");
+    await until(() => disk("main.c") === before + words + ", to the end\n", "every letter on the disk", 30_000);
+  }
+  writeFileSync(join(dir, "main.c"), whole);
+  await until(async () => !(await text()).includes("to the end"), "the window follows the disk");
+});
 test("what is taken back while nobody answers is taken back on the disk too", async () => {
   await code();
   await key("Control+End");
   await until(async () => !/Kept on this laptop/.test(await page.locator("body").innerText()), "all is saved");
   const whole = disk("main.c")!;
   line.set("deaf");
-  await type("//oops");
+  await page.keyboard.insertText("//oops");
   await until(() => disk("main.c") === whole + "//oops", "written, and nobody was told");
   line.set("cut");
   await key("Control+z");
@@ -394,7 +412,7 @@ test("two windows on one file: both texts stay, and where they meet the owner ch
   ]);
   const both = "// the start, slowly\n" + files["main.c"] + "// the end, slowly\n";
   await until(() => disk("main.c") === both, "both on the disk");
-  await until(async () => (await text(0, page)).startsWith("// the start, slowly"), "and in the first window");
+  await until(async () => (await text(0, page)).startsWith("// the start, slowly\n"), "and in the first window");
   await other.close();
   // The same line, changed on the disk and here, before either knows of the other.
   line.set("cut");
@@ -406,7 +424,9 @@ test("two windows on one file: both texts stay, and where they meet the owner ch
   await note.waitFor({ timeout: 15_000 * patience });
   assert.match(disk("main.c")!, /^theirs /, "nothing is written over");
   await note.getByRole("button", { name: "Keep mine" }).click();
-  await until(() => disk("main.c") === "mine " + both, "the choice is on the disk");
+  await until(() => disk("main.c") === "mine " + both, "the choice is on the disk").catch((e) =>
+    assert.equal(disk("main.c"), "mine " + both, e.message),
+  );
   const kept = (await d.api("GET", `/history/${ws.id}?path=main.c`)).data.versions;
   const texts = await Promise.all(
     kept.map(async (v: any) => (await d.api("GET", `/history/${ws.id}/version/${v.id}`)).data.text),

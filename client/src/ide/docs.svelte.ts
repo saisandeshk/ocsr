@@ -54,6 +54,8 @@ export class Doc {
   /** Saves that nobody else here has heard of yet: since when, and the timer that tells of them. */
   quiet = 0;
   telling = 0;
+  /** Something was typed while a save was under way. */
+  more = false;
   constructor(path: string, model: M.editor.ITextModel) {
     this.path = path;
     this.model = model;
@@ -161,7 +163,8 @@ export class Docs {
     clearTimeout(d.timer);
     d.timer = window.setTimeout(
       () => void this.push(d, false, true).catch(fail),
-      heavy ? 3000 : size > 1e5 ? Math.max(1, Math.min(300, d.since + 1500 - now)) : 1,
+      // Where no answer comes, not every letter has to knock.
+      heavy ? 3000 : d.late || d.trouble ? 700 : size > 1e5 ? Math.max(1, Math.min(300, d.since + 1500 - now)) : 1,
     );
     if (!d.virtual)
       d.keep ||= window.setTimeout(
@@ -225,6 +228,7 @@ export class Docs {
   }
   /** Sends what changed. One request at a time per file; what was typed meanwhile goes in the next. `typing`: nobody asked for it. */
   async push(d: Doc, force = false, typing = false): Promise<void> {
+    if (typing && d.busy) return void (d.more = true);
     while (d.busy) await d.busy;
     if (d.model.isDisposed() || d.moving) return;
     if (!d.dirty && !force) return typing ? undefined : this.tell(d);
@@ -233,6 +237,8 @@ export class Docs {
       .catch(() => {})
       .then(() => {
         d.busy = null;
+        if (d.more && d.dirty && !d.clash && !d.late && !d.trouble && !d.model.isDisposed()) this.soon(d);
+        d.more = false;
         this.late = [...this.all.values()].some((x) => x.late);
       });
     await d.busy;
@@ -261,6 +267,13 @@ export class Docs {
       return;
     }
     try {
+      // After a save without an answer: first whether anybody is there. A text that is sent may arrive, and has to be remembered
+      // until it is known; of those that never could, a long wait would bring more than can be kept.
+      if (d.late && !force)
+        await fetch("/health", { cache: "no-store", signal: AbortSignal.timeout(6000) }).catch(() => {
+          throw new ApiError(0, "The desk does not answer.");
+        });
+      if (ws !== this.ws || d.model.isDisposed()) return;
       if (d.tried.at(-1) !== text) d.tried = [...d.tried.slice(-4), text];
       const r = await api.put<{ at: number }>(
         this.url(d.path),
@@ -338,6 +351,7 @@ export class Docs {
     d.gone = false;
     if (whole === null) {
       d.clash = disk;
+      d.late = false; // somebody answered
       void drafts.put(this.draft(d));
       return;
     }
