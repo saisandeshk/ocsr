@@ -1,6 +1,6 @@
 // The numbers beside the code, the panel under it, and what they do when a line changes or the program is counted again.
 import assert from "node:assert/strict";
-import { existsSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { delimiter, join } from "node:path";
 import { after, before, test } from "node:test";
@@ -93,7 +93,12 @@ test("what is written above moves the numbers along; a line that changes loses i
 });
 
 test("counted again, it says what has become of it", { skip }, async () => {
-  writeFileSync(at("m.c"), source("k", "j")); // beside the line that was typed, so that both are there afterwards
+  // What was typed and taken back is on the disk, before another program writes there.
+  const typed = "// a line more\n" + source("j", "k");
+  for (const end = Date.now() + 5000; readFileSync(at("m.c"), "utf8") !== typed; await a.page.waitForTimeout(20))
+    assert.ok(Date.now() < end, readFileSync(at("m.c"), "utf8"));
+  await a.page.waitForTimeout(100);
+  writeFileSync(at("m.c"), "// a line more\n" + source("k", "j"));
   await a.page.locator(".view-line", { hasText: "for (int k" }).first().waitFor();
   await a.page.waitForTimeout(400);
   await panel().getByRole("button", { name: "Count again" }).click();

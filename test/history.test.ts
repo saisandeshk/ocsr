@@ -201,3 +201,14 @@ test("git tells which files changed, which it ignores and what the last commit h
   assert.equal((await d.api("GET", `/workspaces/${w}/git/head/a.c`)).data.text, "one\n");
   assert.equal((await d.api("GET", `/workspaces/${w}/git/head/${encodeURIComponent("ü b.c")}`)).data.text, null);
 });
+
+test("what was typed a moment ago is in the history, even when a program writes over it at once", async () => {
+  const w = await make("quick");
+  await put(w, "a.c", "one\n");
+  for (const t of ["one\nt", "one\ntw", "one\ntwo\n"]) await put(w, "a.c", t, { typing: true });
+  assert.equal((await get(w, "a.c")).text, "one\ntwo\n");
+  writeFileSync(join(d.home, "workspaces", w, "a.c"), "other\n");
+  const v = await past(w, "a.c");
+  assert.equal(v.length, 2, "one version for all that was typed");
+  assert.equal(await text(w, v[0].id), "one\ntwo\n");
+});
