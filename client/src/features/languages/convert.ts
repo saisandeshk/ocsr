@@ -1,5 +1,7 @@
 // Between the language server protocol's words and Monaco's. Lines and columns count from 0 there and from 1 here.
 import type * as M from "monaco-editor/editor/editor.api.js";
+import type { Whose } from "../../../../shared/lsp.ts";
+import { ordinary } from "../../../../shared/ordinary.ts";
 import type { Problem, Severity } from "../../../../shared/types";
 
 type Model = M.editor.ITextModel;
@@ -60,7 +62,9 @@ export function beside(i: any, lang: string): M.IMarkdownString | undefined {
 const kinds = [18, 18, 0, 1, 2, 3, 4, 5, 7, 8, 9, 12, 13, 15, 17, 28, 19, 20, 21, 23, 16, 14, 6, 10, 11, 24];
 const spans = (e: any) => (e.insert ? { insert: range(e.insert), replace: range(e.replace) } : range(e.range || e));
 /** Monaco keeps the item it was given, so the original travels along for the moment it is resolved. */
-export type Suggestion = M.languages.CompletionItem & { lsp: any; lang: string };
+export type Suggestion = M.languages.CompletionItem & { lsp: any; lang: string; whose?: Whose };
+/** What changes another line than the one that is written brings an import, or a header. */
+const brings = (i: any, line: number) => !!i.additionalTextEdits?.some((e: any) => e.range.start.line !== line);
 export function suggestions(
   r: any,
   m: Model,
@@ -84,6 +88,8 @@ export function suggestions(
       return {
         lsp: base.data !== undefined && i.data === undefined ? { ...i, data: base.data } : i,
         lang: m.getLanguageId(),
+        whose:
+          i.whose ?? (!brings(i, p.lineNumber - 1) ? undefined : ordinary.has(i.filterText ?? label) ? "any" : "known"),
         label: i.labelDetails ? { label, ...i.labelDetails } : label,
         kind: kinds[i.kind || 1],
         insertText: text,

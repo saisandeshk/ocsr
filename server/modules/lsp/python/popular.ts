@@ -3,7 +3,7 @@
 
 const modules: Record<string, string> = {
   // The packages themselves.
-  "": "torch numpy pandas matplotlib sklearn math random collections os sys time json re typing functools itertools pathlib dataclasses datetime scipy seaborn transformers torchvision tqdm heapq bisect copy string statistics subprocess threading asyncio argparse logging csv sqlite3 pickle contextlib enum abc operator requests pytest unittest einops datasets polars sympy networkx PIL cv2 io shutil glob struct socket queue multiprocessing concurrent tempfile textwrap timeit decimal fractions inspect traceback warnings uuid hashlib base64 urllib http",
+  "": "torch numpy pandas matplotlib sklearn math random collections os sys time json re typing functools itertools pathlib dataclasses datetime scipy seaborn transformers torchvision tqdm heapq bisect copy string statistics subprocess threading asyncio argparse logging csv sqlite3 pickle contextlib enum abc operator requests pytest unittest einops datasets polars sympy networkx PIL cv2 io shutil glob struct socket queue multiprocessing concurrent tempfile textwrap timeit decimal fractions inspect traceback warnings uuid hashlib base64 urllib http ast shlex platform zipfile importlib ctypes weakref secrets atexit tomllib resource numbers pprint selectors tracemalloc tarfile difflib unicodedata gzip zlib linecache faulthandler fcntl cProfile",
   torch:
     "tensor zeros ones randn arange cat stack Tensor nn no_grad matmul rand randint manual_seed linspace eye optim float32 long where full sum mean max argmax exp log sqrt softmax sigmoid relu tanh einsum device cuda from_numpy zeros_like ones_like randn_like save load topk clamp bmm tril triu norm equal allclose multinomial randperm empty Generator utils float64 int64 bool abs sort unique split chunk flatten unsqueeze squeeze meshgrid autograd compile inference_mode outer cumsum",
   "torch.nn":
@@ -44,7 +44,8 @@ const modules: Record<string, string> = {
   "sklearn.linear_model": "LinearRegression LogisticRegression Ridge Lasso SGDClassifier SGDRegressor ElasticNet",
   "sklearn.preprocessing": "StandardScaler OneHotEncoder MinMaxScaler LabelEncoder PolynomialFeatures",
   "sklearn.ensemble":
-    "RandomForestClassifier RandomForestRegressor GradientBoostingClassifier GradientBoostingRegressor",
+    "RandomForestClassifier RandomForestRegressor GradientBoostingClassifier GradientBoostingRegressor HistGradientBoostingClassifier HistGradientBoostingRegressor",
+  "sklearn.feature_extraction.text": "TfidfVectorizer CountVectorizer",
   "sklearn.datasets":
     "load_iris load_digits make_classification make_blobs make_moons fetch_california_housing load_breast_cancer make_regression",
   "sklearn.cluster": "KMeans DBSCAN AgglomerativeClustering",
@@ -79,7 +80,43 @@ const modules: Record<string, string> = {
   "statsmodels.api":
     "OLS add_constant Logit GLM WLS families stats tsa qqplot datasets GLS Poisson MixedLM Probit RLM graphics",
   "statsmodels.formula.api": "ols logit glm wls mixedlm probit poisson",
-  typing: "Any Callable Literal NamedTuple Protocol TypeVar Optional Union Iterator Iterable TypedDict Generic Self",
+  typing:
+    "Any Callable Literal NamedTuple Protocol TypeVar Optional Union Iterator Iterable TypedDict Generic Self TYPE_CHECKING IO ClassVar Final cast overload",
+  "collections.abc":
+    "Iterable Iterator Callable Sequence Mapping Generator MutableMapping Hashable Sized Collection Container Iterable Reversible Set MutableSequence Awaitable Coroutine AsyncIterator",
+  types: "SimpleNamespace ModuleType MappingProxyType TracebackType FrameType FunctionType MethodType",
+  io: "StringIO BytesIO TextIOWrapper",
+  fractions: "Fraction",
+  decimal: "Decimal getcontext localcontext ROUND_HALF_UP ROUND_HALF_EVEN",
+  bisect: "bisect_left bisect_right insort bisect insort_left insort_right",
+  copy: "deepcopy copy",
+  tempfile: "TemporaryDirectory NamedTemporaryFile mkdtemp TemporaryFile gettempdir mkstemp",
+  shutil: "rmtree copyfile copy2 copytree which move",
+  textwrap: "dedent indent fill shorten wrap",
+  inspect: "signature getsource isclass isfunction Parameter",
+  traceback: "print_exc format_exc",
+  warnings: "warn catch_warnings simplefilter filterwarnings",
+  argparse: "ArgumentParser Namespace",
+  logging: "getLogger basicConfig StreamHandler FileHandler",
+  csv: "DictReader DictWriter reader writer QUOTE_MINIMAL",
+  sqlite3: "connect Row IntegrityError OperationalError",
+  socket: "socket AF_INET SOCK_STREAM create_connection create_server",
+  multiprocessing: "Process Pool cpu_count Queue Manager",
+  "multiprocessing.shared_memory": "SharedMemory",
+  queue: "Queue Empty PriorityQueue SimpleQueue LifoQueue Full",
+  uuid: "uuid4 UUID uuid5",
+  hashlib: "sha256 md5 sha1 blake2b",
+  base64: "b64encode b64decode urlsafe_b64encode",
+  secrets: "token_hex token_urlsafe",
+  weakref: "WeakKeyDictionary WeakValueDictionary WeakSet",
+  unittest: "TestCase main mock",
+  "unittest.mock": "MagicMock Mock patch AsyncMock",
+  "urllib.parse": "urlparse urlencode urljoin urlsplit parse_qs parse_qsl quote unquote",
+  "urllib.request": "urlopen urlretrieve Request",
+  "urllib.error": "HTTPError URLError",
+  "http.server": "BaseHTTPRequestHandler HTTPServer ThreadingHTTPServer SimpleHTTPRequestHandler",
+  "scipy.sparse": "csr_matrix coo_matrix csc_matrix lil_matrix hstack vstack",
+  "scipy.special": "expit logsumexp softmax",
   dataclasses: "dataclass field asdict replace",
   pathlib: "Path",
   abc: "ABC abstractmethod",
@@ -198,6 +235,8 @@ const things: [mark: string, names: string][] = [
 ];
 const ranks = (names: string) => new Map(names.split(" ").map((n, i) => [n, i]));
 const ofModules = new Map(Object.entries(modules).map(([m, names]) => [m, ranks(names)]));
+/** Which place a name has among those that people take from a module, if they do. */
+export const place = (module: string, name: string) => ofModules.get(module)?.get(name);
 const ofThings = things.map(([mark, names]) => [mark, ranks(names)] as const);
 const anything = ofThings.at(-1)![1];
 

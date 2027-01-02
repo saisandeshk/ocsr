@@ -23,6 +23,18 @@ declare module "monaco-editor/base/common/cancellation.js" {
 declare module "monaco-editor/editor/contrib/rename/browser/renameWidget.js" {
   export const RenameWidget: { prototype: any };
 }
+declare module "monaco-editor/editor/contrib/suggest/browser/completionModel.js" {
+  export const CompletionModel: any;
+}
+declare module "monaco-editor/editor/contrib/suggest/browser/suggestAlternatives.js" {
+  export const SuggestAlternatives: any;
+}
+declare module "monaco-editor/editor/contrib/suggest/browser/suggestController.js" {
+  export const SuggestController: { prototype: any };
+}
+declare module "monaco-editor/editor/contrib/suggest/browser/suggestWidget.js" {
+  export const SuggestWidget: { prototype: any };
+}
 declare module "monaco-editor/editor/contrib/suggest/browser/suggestWidgetDetails.js" {
   export const SuggestDetailsWidget: any;
 }

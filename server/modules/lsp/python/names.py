@@ -4,7 +4,8 @@
                         and in it, under "", how much its documentation uses each name: {"module": {name: 1 to 1000}}, "" for all that is no module
     names.py - FILE…    the same for files of the reader's own, one line of JSON for each
 
-Everything is read, nothing is run. Only the standard library's modules without source are asked for their names.
+Everything is read, nothing is run. Only the standard library's modules are asked for their names where reading does not tell them: they have
+no source, or make the list when they run, or take it from a part without source.
 """
 
 import ast
@@ -20,9 +21,10 @@ import time
 import warnings
 from collections import Counter
 from concurrent.futures import ProcessPoolExecutor
+from importlib import import_module
 from multiprocessing import parent_process
 
-FORM = 2  # of the files: with another one all is read again
+FORM = 3  # of the files: with another one all is read again
 DEPTH = 4  # torch.utils.data.distributed
 MOST = 4000  # files of one package
 ASIDE = {
@@ -60,7 +62,7 @@ class File:
     """The names in one file: its own, and those it takes from others."""
 
     def __init__(self, path, module, package):
-        self.own, self.taken, self.stars, self.all = {}, {}, [], None
+        self.own, self.taken, self.stars, self.all, self.made = {}, {}, [], None, False
         with open(path, "rb") as f:
             source = f.read(4 << 20)
         with warnings.catch_warnings():
@@ -92,6 +94,7 @@ class File:
                         if isinstance(n, ast.Name):
                             if n.id == "__all__":
                                 self.all = (self.all or []) + listed(s.value) if s.value else self.all
+                                self.made = self.made or not isinstance(s.value, (ast.List, ast.Tuple))
                             else:
                                 self.own.setdefault(n.id, "v")
             elif isinstance(s, ast.Expr) and isinstance(s.value, ast.Call) and isinstance(s.value.func, ast.Attribute):
@@ -104,6 +107,7 @@ class Package:
     def __init__(self, name, path):
         self.name, self.files, self.known = name, {}, {}
         self.places = {}
+        self.standard = os.path.dirname(os.path.realpath(path)) == os.path.realpath(sysconfig.get_path("stdlib"))
         self.find(name, path, 1)
 
     def find(self, module, path, depth):
@@ -185,10 +189,12 @@ class Package:
             return {}
         package = self.places[module][1]
         out = {}
+        if self.standard and (f.made or any(s.split(".")[0] != self.name for s in f.stars)):
+            out = {n: k for k, names in asked(module).items() for n in names}
         if f.all:
             for n in f.all:
                 if n.isidentifier() and not n.startswith("_"):
-                    out[n] = self.kind(module, n) or "v"
+                    out[n] = self.kind(module, n) or out.get(n, "v")
         for s in f.stars:
             if s.split(".")[0] == self.name:
                 for n, k in self.public(s, (*seen, module)).items():
@@ -286,20 +292,20 @@ def readmes():
         return {}
 
 
-def without_source(name):
-    """A module of the standard library that is not written in Python says itself what it has."""
+def asked(name):
+    """What a module of the standard library itself says that it has."""
     try:
         with warnings.catch_warnings():
             warnings.simplefilter("ignore")
-            m = __import__(name)
+            m = import_module(name)
     except BaseException:
         return {}
     kinds = {}
-    for n in dir(m):
-        if shown(n):
-            x = getattr(m, n, None)
+    for n in getattr(m, "__all__", None) or dir(m):
+        x = getattr(m, n, None)
+        if shown(n) and not isinstance(x, type(os)):
             kinds.setdefault("c" if isinstance(x, type) else "f" if callable(x) else "v", []).append(n)
-    return {name: kinds}
+    return kinds
 
 
 def top():
@@ -352,7 +358,7 @@ def one(job):
     name, path, to, readme = job
     try:
         package = Package(name, path) if path else None
-        offers = package.offers() if package else without_source(name)
+        offers = package.offers() if package else {name: asked(name)}
         if package:
             offers[""] = often(package, readme)
     except Exception as e:  # one strange package does not cost all the others

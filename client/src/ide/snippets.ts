@@ -158,7 +158,7 @@ export const offerSnippets = (monaco: typeof M, files: M.languages.LanguageSelec
     provideCompletionItems(m, p) {
       const w = m.getWordUntilPosition(p);
       const before = m.getLineContent(p.lineNumber).slice(0, w.startColumn - 1);
-      if (!w.word || /[.>:"'#$\w]$/.test(before)) return { suggestions: [] };
+      if (!w.word || /[.>:"'#$@\w]$/.test(before)) return { suggestions: [] };
       const lang = m.getLanguageId();
       const all = { ...own[lang], ...mine.all, ...mine[lang] };
       const range = {
