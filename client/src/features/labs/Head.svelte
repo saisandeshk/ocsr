@@ -25,7 +25,6 @@
   import { pretty } from "../../ui/tip";
   import { checker } from "../practice/checker.svelte";
   import { runner } from "../run/run.svelte";
-  import { openDoc } from "../search/open";
   import { figure, labs, rowsOf, verdict } from "./labs.svelte";
   let { d }: { d: Doc } = $props();
   const s = $derived(labs.state(d.ref));
@@ -190,7 +189,7 @@
   {#if passed && here}<div class="do">
       <Button icon={BookOpenCheck} onclick={() => void labs.solution(d.ref)}>
         Read the reference solution
-      </Button>{#if d.next}<Button look="path" icon={ArrowRight} onclick={() => void openDoc(d.next!.ref)}>
+      </Button>{#if d.next}<Button look="path" icon={ArrowRight} onclick={() => void labs.start(d.next!.ref)}>
           Next, {d.next.no}: {d.next.title}
         </Button>{/if}
     </div>{:else if s.begun && s.why && here && s.attempts.some((a) => a.action !== "test")}<p class="lock">

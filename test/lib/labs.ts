@@ -1,4 +1,4 @@
-// The course of lamps (material.ts) with three labs, and a small stand-in for labkit, the courses' own program: the same names, and as
+// The course of lamps (material.ts) with labs of every kind, and a small stand-in for labkit, the courses' own program: the same names, and as
 // much behind them as the desk asks for. What is hidden is hidden in the material here, and not encrypted.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -28,8 +28,9 @@ def find(i):
     for f in sorted((paths.code_dir() / "labs").glob("*/lab.toml")):
         t = tomllib.loads(f.read_text())
         if t["id"] == i:
-            g = t.get("target", {})
+            g, c = t.get("target", {}), t.get("tests", {})
             return N(id=i, title=t["title"], kind=t["kind"], part=t["part"], dir=f.parent, handout=N(target=t["handout"]["target"]), finals=N(max=2),
+                     tests=N(regression=c.get("regression", ""), min_regression_failures=c.get("min_regression_failures", 0), original=c.get("original", ""), timeout=c.get("timeout", 60)),
                      target=N(metric=g.get("metric"), threshold=g.get("threshold"), higher_is_better=True, families=[]), budget_dict=lambda: t.get("budgets", {}))
     raise WorkspaceError(f"no lab with ID {i!r}")
 class Board:
@@ -46,7 +47,7 @@ class Board:
     def revealed(self, i): return (paths.lab_home() / f".lab/revealed-{i}").exists()
 def scoreboard(): return Board()
 def lab_folder(x): return paths.lab_home() / "labs" / x.id
-def deciding_action(x): return "final" if x.kind == "metric" else "submit"
+def deciding_action(x): return {"metric": "final", "open": "grade"}.get(x.kind, "submit")
 def unlock_refusal(x, board): return None if board.has_pass(x.id, deciding_action(x)) else "the solution unlocks after you pass it"
 def reveal_refusal(x, board):
     tried = [json.loads(r["details"]) for r in board.attempts(x.id) if r["action"] == "submit"]
@@ -58,15 +59,21 @@ def start(x, force):
     shutil.copytree(x.dir / "handout", to, dirs_exist_ok=True)
     shutil.copy2(x.dir / "README.md", to / "README.md")
 `,
-  [kit + "cli.py"]: `import json, os, shutil, subprocess, sys, tempfile, time
+  [kit + "cli.py"]: `import json, os, re, shutil, subprocess, sys, tempfile, time
 from pathlib import Path
 from labkit import paths, workspace
-def suite(x, name):
+def run(tests, target):
     with tempfile.TemporaryDirectory() as d:
-        shutil.copytree(workspace.lab_folder(x), Path(d, "target")); shutil.copytree(x.dir / "tests" / name, Path(d, "tests"))
-        r = subprocess.run([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", "tests"], cwd=d, capture_output=True, text=True, env={**os.environ, "PYTHONPATH": str(Path(d, "target"))})
-    failed = r.stdout.count("FAILED ")
-    return {"passed": len(list((x.dir / "tests" / name).glob("*.py"))[0].read_text().split("def test_")) - 1 - failed, "failed": failed, "errored": 0, "skipped": 0}
+        shutil.copytree(target, Path(d, "target")); shutil.copytree(tests, Path(d, "tests"))
+        r = subprocess.run([sys.executable, "-m", "pytest", "-q", "-rA", "-p", "no:cacheprovider", "tests"], cwd=d, capture_output=True, text=True, env={**os.environ, "PYTHONPATH": str(Path(d, "target"))})
+    return {how: {n.split(" - ")[0] for n in re.findall(f"^{how} (.*)$", r.stdout, re.M)} for how in ("PASSED", "FAILED", "ERROR")}
+def suite(x, name):
+    r = run(x.dir / "tests" / name, workspace.lab_folder(x)); return {"passed": len(r["PASSED"]), "failed": len(r["FAILED"]), "errored": len(r["ERROR"]), "skipped": 0}
+def own(x):
+    mine = workspace.lab_folder(x) / x.tests.regression
+    if not mine.is_dir(): return None
+    was, now = run(mine, x.dir / x.tests.original), run(mine, workspace.lab_folder(x))
+    return len((was["FAILED"] | was["ERROR"]) & now["PASSED"])
 def main(a):
     x = workspace.find(a[1]); board = workspace.scoreboard()
     try:
@@ -81,10 +88,25 @@ def main(a):
             if not suite(x, "heldback")["failed"]: print("every held-back test passes now"); return 0
             (paths.lab_home() / f".lab/revealed-{x.id}").touch(); print("held-back tests that fail, by name:\\n  tests/heldback/test_more.py::test_a_long_row[40]\\nwhat they do stays sealed"); return 0
     except workspace.WorkspaceError as e: print(f"error: {e}"); return e.status
-    if a[0] == "submit" and x.kind == "build":
-        v, h = suite(x, "visible"), suite(x, "heldback"); ok = not v["failed"] and not h["failed"]
-        board.add(lab=x.id, action="submit", status="pass" if ok else "fail", visible=1.0, heldback=1.0, details=json.dumps({"visible": v, "heldback": h, "code": (workspace.lab_folder(x) / "row.py").read_text()}))
-        print(f"visible tests: passed {v['passed']}"); return 0 if ok else 1
+    if a[0] in ("test", "submit") and x.kind in ("build", "fix"):
+        v = suite(x, "visible"); h = suite(x, "heldback") if a[0] == "submit" else None; need = x.tests.min_regression_failures
+        bad = any(c["failed"] or c["errored"] for c in (v, h) if c); details = {"visible": v}; lines = [f"visible tests: passed {v['passed']}"]; status = "fail" if bad else "pass"
+        if h: details |= {"heldback": h, "code": "".join(p.read_text() for p in sorted(workspace.lab_folder(x).glob("*.py")))}
+        if h and need:
+            got = own(x)
+            if got is None: status = "error"; lines.append(f"error: no regression tests: labs/{x.id}/{x.tests.regression}/ does not exist")
+            else:
+                details |= {"regression_catching": got, "regression_needed": need}; lines.append(f"regression tests: {got} fail on the original and pass on your fix (need {need})")
+                if got < need: status = "fail"
+        board.add(lab=x.id, action=a[0], status=status, visible=1.0, heldback=1.0 if h else None, details=json.dumps(details))
+        print("\\n".join([*lines, f"result: {status}"])); return 0 if status == "pass" else 1
+    if x.kind == "open":
+        if a[0] == "submit": print(f"Lab {x.id} is an Open lab: use \`lab grade {x.id}\`"); return 2
+        there = (workspace.lab_folder(x) / "report.md").read_text(); long = len(there.split()) > 5
+        checks = [["the report has a title", there.startswith("# ")], ["the report says something", long]]; problems = [] if "scored" in there else ["R1: not scored"]
+        ok = all(c[1] for c in checks) and (a[0] == "test" or not problems)
+        board.add(lab=x.id, action=a[0], status="pass" if ok else "fail", details=json.dumps({"checks": checks, **({"problems": problems, "points": 0, "max_points": 2, "pass_line": 1.4, "meets_pass_line": False} if a[0] == "grade" else {})}))
+        print("automatic checks:\\n" + "\\n".join(f"  [{'pass' if ok else 'FAIL'}] {n}" for n, ok in checks)); return 0 if ok else 1
     if x.kind == "metric":
         time.sleep(0.4); good = "bright" in (workspace.lab_folder(x) / "solution.py").read_text()
         board.add(lab=x.id, action=a[0], status="pass" if good else "fail", visible=0.9 if good else 0.2, heldback=0.8 if good and a[0] == "final" else None, budgets=json.dumps({"fit_seconds": 1.5}))
@@ -122,6 +144,54 @@ def main(a):
   [code + "labs/01b-light/README.md"]:
     "# Lab 1B: Enough Light\n\nMake it bright.\n\n## The task\n\nChange `solution.py`.\n",
   [code + "labs/01b-light/handout/solution.py"]: "light = 'dim'\n",
+  [code + "labs/01c-dark/lab.toml"]: toml(
+    "01C",
+    "A Lamp that Stays Dark",
+    "fix",
+    1,
+    "1.2",
+    `[handout]\ncopy = ["handout"]\ntarget = "lab"\n\n[tests]\nvisible = "tests/visible"\noriginal = "before"\nregression = "regression_tests"\nmin_regression_failures = 2\ntimeout = 60\n`,
+  ),
+  [code + "labs/01c-dark/README.md"]:
+    "# Lab 1C: A Lamp that Stays Dark\n\nTwo mistakes are in `switch.py`.\n\n## What you fix\n\nMend `switch.py`, and write a test for each mistake in `regression_tests/`.\n",
+  [code + "labs/01c-dark/handout/switch.py"]:
+    "def on(lamp):\n    return lamp == 'on '\n\n\ndef turn(lamp):\n    return 'off'\n",
+  [code + "labs/01c-dark/handout/regression_tests/test_own.py"]: "# One test for each mistake.\n",
+  [code + "labs/01c-dark/before/switch.py"]:
+    "def on(lamp):\n    return lamp == 'on '\n\n\ndef turn(lamp):\n    return 'off'\n",
+  [code + "labs/01c-dark/tests/visible/test_switch.py"]:
+    "from switch import on\n\n\ndef test_a_lamp_that_is_on():\n    assert on('on') is True\n",
+  [code + "labs/01c-dark/tests/heldback/test_more.py"]:
+    "from switch import turn\n\n\ndef test_it_can_be_turned_on():\n    assert turn('off') == 'on'\n",
+  [code + "labs/01c-dark/solution/switch.py"]:
+    "def on(lamp):\n    return lamp == 'on'\n\n\ndef turn(lamp):\n    return 'off' if on(lamp) else 'on'\n",
+  [code + "labs/01d-count/lab.toml"]: toml(
+    "01D",
+    "Count the Lamps",
+    "build",
+    1,
+    "1.2",
+    `[handout]\ncopy = ["handout"]\ntarget = "lab"\n\n[tests]\nvisible = "tests/visible"\ntimeout = 60\n`,
+  ),
+  [code + "labs/01d-count/README.md"]:
+    "# Lab 1D: Count the Lamps\n\n## The task\n\nWrite the question in `lamps.sql`. `ask.py` asks it.\n",
+  [code + "labs/01d-count/handout/ask.py"]:
+    "# Asks what is in lamps.sql. You do not need to change this file.\nimport sqlite3\nfrom pathlib import Path\n\n\ndef ask():\n    db = sqlite3.connect(':memory:')\n    db.executescript('create table lamps (lit int); insert into lamps values (1), (0), (1)')\n    return db.execute(Path(__file__).with_name('lamps.sql').read_text()).fetchone()[0]\n",
+  [code + "labs/01d-count/handout/lamps.sql"]: "-- How many lamps are lit?\nselect 0;\n",
+  [code + "labs/01d-count/tests/visible/test_count.py"]:
+    "from ask import ask\n\n\ndef test_two_lamps_are_lit():\n    assert ask() == 2\n",
+  [code + "labs/01d-count/tests/heldback/test_more.py"]: "def test_nothing_more():\n    pass\n",
+  [code + "labs/01e-report/lab.toml"]: toml(
+    "01E",
+    "A Report on Light",
+    "open",
+    1,
+    "1.2",
+    `[handout]\ncopy = ["handout"]\ntarget = "lab"\n\n[open]\nrubric = "rubric.md"\n`,
+  ),
+  [code + "labs/01e-report/README.md"]:
+    "# Lab 1E: A Report on Light\n\n## What you write\n\n`report.md`: what you saw.\n",
+  [code + "labs/01e-report/handout/report.md"]: "Nothing yet\n",
   // Not one of ours: its file says nothing that the desk knows.
   [code + "labs/zz-broken/lab.toml"]: "schema = 1\n",
 };

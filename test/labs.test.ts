@@ -43,6 +43,9 @@ test("they stand with their course, open from their lesson, and have pages of th
     [
       ["01A", "build", 1, "computer-systems/a-row-of-lamps", undefined],
       ["01B", "metric", 1, "computer-systems/letters-in-a-row", undefined],
+      ["01C", "fix", 1, "computer-systems/letters-in-a-row", undefined],
+      ["01D", "build", 1, "computer-systems/letters-in-a-row", undefined],
+      ["01E", "open", 1, "computer-systems/letters-in-a-row", undefined],
     ],
   );
   const { data: page } = await d.api("GET", "/doc/" + ROW);
@@ -143,4 +146,24 @@ test("one with a score is judged by its program alone, and its command works in 
   now = await state(LIGHT);
   assert.deepEqual([now.passed, now.used, now.finals], [true, 1, 2]);
   assert.ok((await marks())[LIGHT].passed);
+});
+
+test("a lab opens on what is written in it, in any language, and on what was written in last when somebody comes back", async () => {
+  const start = async (id: string) =>
+    (await d.api("POST", "/lab/start", { ref: "lab/computer-systems/" + id })).data.open as string[];
+  // All at once, as from two windows: they take turns.
+  assert.deepEqual(await Promise.all(["01C", "01D", "01E", "01D"].map(start)), [
+    ["labs/01C/switch.py"],
+    ["labs/01D/lamps.sql"],
+    ["labs/01E/report.md"],
+    ["labs/01D/lamps.sql"],
+  ]);
+  const at = (f: string) => join(d.home, "workspaces/lamps/labs", f);
+  const more = (f: string, text: string) => writeFileSync(at(f), readFileSync(at(f), "utf8") + text);
+  more("01D/ask.py", "# looked at\n");
+  assert.deepEqual(await start("01D"), ["labs/01D/lamps.sql"], "what is given is not where one goes on");
+  more("01C/regression_tests/test_own.py", "def test_one():\n    pass\n");
+  assert.equal((await start("01C"))[0], "labs/01C/regression_tests/test_own.py");
+  more("01C/switch.py", "\n");
+  assert.equal((await start("01C"))[0], "labs/01C/switch.py");
 });
