@@ -20,6 +20,7 @@ const isLab = (path: string) => /^labs\/[A-Z0-9]{2,4}$/.test(path);
 type Of = {
   code?: string;
   at?: number;
+  /** A lab: the last attempt that there was then, if that was known. */ tried?: number;
   /** A lab: the folder that is judged, the texts of its files that were open then, and which of its files are others by now. */
   under?: string;
   texts?: Map<string, string>;
@@ -106,6 +107,13 @@ class Checker {
   stale = $derived(!!this.now && this.changed.has(this.path));
   /** When it was checked, if that is not from just now. */
   at = $derived(this.now && this.about[this.path]?.at);
+  /** What the open tests of a lab said when it was handed in, if that was about newer code than the check. */
+  handed = $derived.by(() => {
+    const ref = this.stale && this.what?.lab?.ref;
+    const a = ref ? labs.state(ref).attempts.find((x) => x.action === "submit" && x.counts.visible) : undefined;
+    const { at, tried } = this.about[this.path] ?? {};
+    return a && (at ? Date.parse(a.started) > at : tried !== undefined && a.id > tried) ? a.counts.visible : undefined;
+  });
   has = $derived(!!this.path && (!!this.what || this.own(this.path).length > 0));
 
   /** Whether the time machine can follow a test of this file: it needs a program it can record, and tests that have a run of their own. */
@@ -239,7 +247,9 @@ class Checker {
     this.began = performance.now();
     if (show && ide.panel !== "tests") ide.show("tests");
     await ide.saveAll();
-    const of: Of = lab ? this.lies(lab.under, path) : { code: ide.model(path)?.getValue() };
+    const of: Of = lab
+      ? { ...this.lies(lab.under, path), tried: labs.states[lab.ref] && (labs.state(lab.ref).attempts[0]?.id ?? 0) }
+      : { code: ide.model(path)?.getValue() };
     try {
       const was = this.results[path];
       const r = await api.post<Checked>(

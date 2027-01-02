@@ -159,6 +159,9 @@ A course can bring labs (`code/labs/<id>-<slug>/`: `lab.toml`, `README.md`, `han
 - `server/modules/content/labs.ts` reads them and makes their pages; `lab/<course>/<id>` is their ref. A lesson that opens one gets a door to it.
 - `server/modules/labs/index.ts` keeps one workspace for each course, `Workspace.labs`, which is a workspace of labkit too: what is done here and what `lab` does in its terminal (`.ocsr/bin/lab`) is the same. `bridge.py` does one thing with labkit and says what came of it as JSON: start, test, submit, final, grade, unlock, state. What is begun or replaced is a commit there first.
 - Only the open tests are run by the desk's own runner (`server/modules/practice/lab.ts`), laid out as labkit does it, for that takes a tenth of a second and can lead to the line. They alone do not pass a lab.
+- A lab is checked as a whole. Its check goes by the folder (`placeOf`: `labs/01A`), whichever of its files is in front, and `checker.meant` says what the keys are about: the lab of the file in front, or else the one whose page is open.
+- `features/labs/says.ts` knows the ends that labkit has without a pass: each has its reason in plain words and the line that it belongs to. What it does not know is shown in labkit's own words. A new end in labkit needs a line in `ENDS`.
+- Every door to a lab goes through `labs.open` or `labs.start`, and every file that is put in front of a workspace through `ide.openIn`. Which file that is says `server/modules/labs`: the one written in last, or the first that is the reader's to write.
 - Where a lab builds on a library that grows through the course, and the reader has not written it yet, the course's own stage of it takes its place (`take_forge`).
 - The kit of the labs in C (`kit.py`, in the course) starts the reader's program by itself. What it gave it stands in `kit.last`, and the runner shows that with a failure.
 

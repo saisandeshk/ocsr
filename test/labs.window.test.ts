@@ -273,6 +273,11 @@ test("Check is about the lab of the file in front, or else of the page, says whi
   await seek("Lab 1A");
   await page.getByRole("tab", { name: "Tests" }).click();
   await says("Lab 1A", "1 of 3 passed before your last change");
+  await page.locator(".test.bad").first().waitFor();
+  // Handed in since, the newer answer counts, and what failed before is gone.
+  await page.keyboard.press("Alt+y");
+  await says("Lab 1A", "All 3 passed when you submitted it");
+  assert.equal(await page.locator(".test").count(), 0);
   assert.deepEqual(a.errors, []);
 });
 
@@ -319,7 +324,7 @@ test("what is missing for a pass stands in the page from the beginning, with a w
   await submit();
   await says("Training failed with ValueError: no lamp.");
   await shown(page, lab.locator("pre", { hasText: "error: fit failed" }));
-  await row(/Score on open data\s*None\s*has to be at least 0\.5/);
+  await row(/Score on open data\s*No score\s*has to be at least 0\.5/);
   await put("labs/01B/solution.py", "light = 'bright'\n");
   await submit();
   await says("It keeps to its budgets and is saved.");

@@ -87,13 +87,13 @@ function broke(what: string, why: string, s: LabState, o: { row: string; time: s
     return {
       text: `${what} tried to reach the network. A lab is judged without it: work with what the lab gives you.`,
       row,
-      short: "None",
+      short: "No score",
     };
   if (/PermissionError: labkit:/.test(why))
     return {
       text: `${what} tried to write outside of its own folder. It may write to \`ctx.tmp\` and \`ctx.artifact\` only.`,
       row,
-      short: "None",
+      short: "No score",
       more: true,
     };
   if (/gpu_exec|GPU-machine/.test(why))
@@ -104,12 +104,13 @@ function broke(what: string, why: string, s: LabState, o: { row: string; time: s
       more: !s.away,
     };
   const missing = /^(?:ModuleNotFoundError: )No module named '([\w.]+)'/.exec(why)?.[1];
-  if (missing) return { text: `${what} failed: there is no module \`${missing}\`.`, row, short: "None", more: true };
+  if (missing)
+    return { text: `${what} failed: there is no module \`${missing}\`.`, row, short: "No score", more: true };
   if (/wrote no result/.test(why))
     return {
       text: `${what} ended in the middle, and the program is gone without a word.`,
       row,
-      short: "None",
+      short: "No score",
       more: true,
     };
   const [, error, says = ""] = /^(?:\w+\.)*(\w+): ?(.*)/.exec(why) ?? [];
@@ -118,7 +119,7 @@ function broke(what: string, why: string, s: LabState, o: { row: string; time: s
       ? `${what} failed with \`${error}\`${says ? `: ${says.replace(/[.\s]*$/, "")}` : ""}.`
       : `${what} failed: ${why.replace(/[.\s]*$/, "")}.`,
     row,
-    short: "None",
+    short: "No score",
     more: true,
   };
 }
@@ -188,7 +189,7 @@ const ENDS: [RegExp, (m: RegExpExecArray, s: LabState) => Why][] = [
     ([, name, n, all]) => ({
       text: `It gave ${count(+n)} ${+n === 1 ? "answer" : "answers"} for ${count(+all)} inputs${name ? ` of “${name}”` : ""}. Each input needs one, in the same order.`,
       row: name ? FINAL : SCORE,
-      short: "None",
+      short: "No score",
     }),
   ],
   [
@@ -196,7 +197,7 @@ const ENDS: [RegExp, (m: RegExpExecArray, s: LabState) => Why][] = [
     ([, name, why]) => ({
       text: `Its answers could not be scored: ${why.replace(/[.\s]*$/, "")}.`,
       row: name ? FINAL : SCORE,
-      short: "None",
+      short: "No score",
       more: true,
     }),
   ],
@@ -392,6 +393,14 @@ export function verdict(s: LabState, open?: Share): Verdict | null {
   if (a.action === "final") return { ok: true, text: "Passed. The hidden data agrees with you." };
   if (a.action === "grade")
     return { ok: true, text: "Complete. Every check passes, and every point of the rubric has its score." };
+  // The score on the open data decides nothing, and shows whether a final one is worth it.
+  const t = s.decides === "final" ? s.target : undefined;
+  if (t && typeof a.visible === "number" && !reaches(t, a.visible))
+    return {
+      ok: false,
+      text: `${a.action === "submit" ? "It keeps to its budgets and is saved" : "It runs"}, and its score on the open data is ${figure(a.visible)}. A pass needs ${goal(t)} on the hidden data${a.action === "submit" ? ", so work on it before you use a final score" : ""}.`,
+      row: SCORE,
+    };
   if (a.action === "submit")
     return {
       ok: true,
@@ -402,7 +411,9 @@ export function verdict(s: LabState, open?: Share): Verdict | null {
             ? `Passed: ${count(v.passed)} of ${count(v.passed)} open tests and ${count(h.passed)} of ${count(h.passed)} hidden ones${a.own ? `, and ${count(a.own)} of your own` : ""}.`
             : "Passed.",
     };
-  if (a.checks) return { ok: true, text: "Every check passes. Grade it to have your own scores looked at, too." };
+  if (t) return { ok: true, text: "It runs. Submit it to have it measured and saved." };
+  if (a.checks?.length || s.report)
+    return { ok: true, text: "Every check passes. Grade it to have your own scores looked at, too." };
   return { ok: true, text: "All of the open part passes. Submit it to have the hidden part looked at." };
 }
 

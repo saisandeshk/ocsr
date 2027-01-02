@@ -78,7 +78,7 @@ test("a day goes from the lesson over its lab to three questions, with one key",
   await page.locator("[data-lab-page] .verdict.ok").waitFor();
   assert.match(
     (await page.locator("[data-lab-page] .verdict").textContent()) ?? "",
-    /Passed: all 3 open and all 1 hidden tests\./,
+    /Passed: 3 of 3 open tests and 1 of 1 hidden ones\./,
   );
   await until(bar, "2/3");
 

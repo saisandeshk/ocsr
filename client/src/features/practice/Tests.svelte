@@ -49,6 +49,8 @@
   const r = $derived(checker.now);
   const done = $derived(!!r && r.total > 0 && r.passed === r.total && !r.broken);
   const old = $derived(checker.stale && !checker.busy);
+  /** It was handed in since, with other code: that answer counts, and what failed before is over. */
+  const handed = $derived(old ? checker.handed : undefined);
   const own = $derived(checker.path ? checker.own(checker.path) : []);
   const name = $derived(checker.path?.split("/").pop() ?? "");
   /** What stands in the way of the tests. About another text, only the check itself still knows. */
@@ -118,14 +120,16 @@
         ? checker.failed
         : !r
           ? ""
-          : r.missing?.length
-            ? r.broken
-            : r.broken && !r.results.length
-              ? past
-                ? `Could not be tested ${past}`
-                : "Cannot be tested yet"
-              : (done ? `All ${r.total}` : `${r.passed} of ${r.total}`) +
-                (past ? ` passed ${past}` : done && r.total === 1 ? " passes" : " pass"),
+          : handed
+            ? `${handed.failed + handed.errored ? `${handed.passed} of` : "All"} ${handed.passed + handed.failed + handed.errored} passed when you submitted it`
+            : r.missing?.length
+              ? r.broken
+              : r.broken && !r.results.length
+                ? past
+                  ? `Could not be tested ${past}`
+                  : "Cannot be tested yet"
+                : (done ? `All ${r.total}` : `${r.passed} of ${r.total}`) +
+                  (past ? ` passed ${past}` : done && r.total === 1 ? " passes" : " pass"),
   );
   // The tests of a lab in C start its program by themselves: there is nothing to follow but them.
   const watchable = (t: Result) =>
@@ -226,7 +230,8 @@
             Check<kbd aria-hidden="true">{pretty("Alt+T")}</kbd>
           </Button>{/snippet}
       </Blank>{/if}
-    {#if r?.missing?.length}<div class="say">
+    {#if handed}<!-- Its own line says what came of it.
+      -->{:else if r?.missing?.length}<div class="say">
         {#if r.unknown}<p>
             The desk knows no package named {#each r.unknown.names as n, i (n)}{i ? " or " : ""}<code>{n}</code>{/each}.
             If it is spelled right, install it from a terminal.
@@ -283,7 +288,7 @@
         />
       </button>{/if}
     {#if checker.growth !== undefined && !old}<Growth g={checker.growth} />{/if}
-    {#each sorted as t (t.id)}{const shut = $derived(!open[t.id])}
+    {#each handed ? [] : sorted as t (t.id)}{const shut = $derived(!open[t.id])}
       <div class={["test", { bad: t.ok === false }]}>
         <button class="head" aria-expanded={!shut} onclick={() => (open = { ...open, [t.id]: shut })}>
           {#if t.ok}<Check size={14} strokeWidth={2.25} />{:else if t.ok === null}<Minus size={14} />{:else}<X

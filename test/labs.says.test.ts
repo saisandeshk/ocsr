@@ -85,34 +85,34 @@ test("what ends without a judgment says what stopped it, what to do, and stands 
       "fit failed: PermissionError: labkit: connecting to the network is not allowed here",
       /tried to reach the network/,
       "Score on open data",
-      "None",
+      "No score",
     ],
     [
       "fit failed: PermissionError: labkit: writing to /x is not allowed here",
       /outside of its own folder.*`ctx\.tmp`/,
       "Score on open data",
-      "None",
+      "No score",
       true,
     ],
     [
       "fit failed: ValueError: no lamp.",
       /^Training failed with `ValueError`: no lamp\.$/,
       "Score on open data",
-      "None",
+      "No score",
       true,
     ],
     [
       "fit failed: ModuleNotFoundError: No module named 'lamps'",
       /there is no module `lamps`/,
       "Score on open data",
-      "None",
+      "No score",
       true,
     ],
     [
       "fit did not finish: the child ended with status -11 and wrote no result",
       /ended in the middle/,
       "Score on open data",
-      "None",
+      "No score",
       true,
     ],
     [
@@ -126,7 +126,7 @@ test("what ends without a judgment says what stopped it, what to do, and stands 
       "loading the saved artifact and predicting failed: KeyError: 'w'",
       /^It trains\. .* failed with `KeyError`: 'w'\.$/,
       "Score on open data",
-      "None",
+      "No score",
       true,
     ],
     [
@@ -139,19 +139,19 @@ test("what ends without a judgment says what stopped it, what to do, and stands 
       "scoring the visible predictions failed: 1 predictions for 2000 inputs",
       /^It gave 1 answer for 2,000 inputs\. Each input needs one/,
       "Score on open data",
-      "None",
+      "No score",
     ],
     [
       "scoring family dim failed: 3 predictions for 4 inputs",
       /3 answers for 4 inputs of “dim”/,
       "Score on hidden data",
-      "None",
+      "No score",
     ],
     [
       "scoring the visible predictions failed: could not convert",
       /could not be scored: could not convert\./,
       "Score on open data",
-      "None",
+      "No score",
       true,
     ],
     [
@@ -275,6 +275,21 @@ test("a score says what it is, what it has to be, which part is the worst, and w
     "Gap share | has to be at most 0.1 in every part",
     "Final scores | 0 of 3 used",
   ]);
+  // The open score alone: no pass and no fail, and it says what is still asked for.
+  const open = (action: "test" | "submit", visible: number) =>
+    verdict(lab({ target, decides: "final", finals: 3 }, { action, status: "pass", visible, checks: [] }))!;
+  assert.deepEqual(
+    [open("test", 0.3), open("submit", 0.3), open("test", 0.6), open("submit", 0.6)].map((v) => [v.ok, v.text]),
+    [
+      [false, "It runs, and its score on the open data is 0.3. A pass needs at least 0.5 on the hidden data."],
+      [
+        false,
+        "It keeps to its budgets and is saved, and its score on the open data is 0.3. A pass needs at least 0.5 on the hidden data, so work on it before you use a final score.",
+      ],
+      [true, "It runs. Submit it to have it measured and saved."],
+      [true, "It keeps to its budgets and is saved. A final score on the hidden data decides."],
+    ],
+  );
   const low = s({ heldback: 0.4, families: [part("dim", "light", 0.4), part("far", "light", 0.7)] });
   assert.match(
     verdict(low)!.text,

@@ -44,7 +44,7 @@
   });
   const rows = $derived(rowsOf(d, s, open));
   const said = $derived(verdict(s, open));
-  const ready = $derived(open ? open.passed === open.total : s.attempts[0]?.status === "pass");
+  const ready = $derived(open ? open.passed === open.total : !!said?.ok);
   const VERBS: Record<LabAction, string> = {
     test: "Trying it",
     submit: "Judging it",
@@ -61,8 +61,8 @@
   /** The open tests: here, where a failing one shows what was called and what came back, or by the program of the course. */
   const check = () => (d.lab!.tests ? void checker.ofLab(d.ref) : judge("test"));
   const last = $derived(kind === "open" ? "grade" : "submit");
-  /** What has been handed in keeps to its budgets: now the score on the hidden data decides. */
-  const saved = $derived(s.decides === "final" && s.attempts.find((a) => a.action === "submit")?.status === "pass");
+  /** What was handed in last is good enough for the score on the hidden data, which decides. */
+  const saved = $derived(s.decides === "final" && s.attempts[0]?.action === "submit" && !!said?.ok);
   /** Hidden tests that failed when it was handed in last. */
   const missed = $derived.by(() => {
     const h = s.attempts.find((a) => a.action === "submit" && a.status !== "error")?.counts.heldback;
