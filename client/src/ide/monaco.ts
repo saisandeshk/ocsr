@@ -43,10 +43,14 @@ RenameWidget.prototype._show = function () {
 };
 // A list waits for its answers, and then for how near by each word is used. If a key asks for another list in between, Monaco takes the
 // old answers for those to the new question, finds that none of them fits, and calls off the new one: after `x["` there was no list.
+// And where the file was closed meanwhile, as when one leaves the workspace, it asks that for the word at its cursor all the same.
 const near = WordDistance.create;
 WordDistance.create = async function (service: unknown, editor: monaco.editor.ICodeEditor) {
   const asked = editor.getContribution<any>("editor.contrib.suggestController")?.model._requestToken?.token;
-  const found = await near.call(this, service, editor);
+  const model = editor.getModel();
+  const found = await near.call(this, service, editor).catch((e: unknown) => {
+    throw model?.isDisposed() ? new CancellationError() : e;
+  });
   if (asked?.isCancellationRequested) throw new CancellationError();
   return found;
 };

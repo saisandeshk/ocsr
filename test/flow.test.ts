@@ -402,6 +402,42 @@ test("a workspace can be left while its language server is still answering", asy
   await page.close();
 });
 
+test("a workspace can be left while the words around the cursor are still being counted", async () => {
+  const code = await space("Near words", { "near.py": "counted = 1\n\n" });
+  const other = await space("Not near", { "a.txt": "x\n" });
+  const page = await a.context.newPage();
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  // The answer to that question alone arrives late, as it does on a busy machine.
+  await page.addInitScript(() => {
+    const on = Object.getOwnPropertyDescriptor(Worker.prototype, "onmessage")!;
+    const post = Worker.prototype.postMessage as (...a: unknown[]) => void;
+    const near = new Set<string>();
+    Worker.prototype.postMessage = function (...a: any[]) {
+      if (a[0]?.method === "$computeWordRanges") near.add(a[0].req);
+      post.apply(this, a);
+    };
+    Object.defineProperty(Worker.prototype, "onmessage", {
+      ...on,
+      set(f) {
+        on.set!.call(this, f && ((e: MessageEvent) => void (near.has(e.data?.seq) ? setTimeout(() => f.call(this, e), 1500) : f.call(this, e)))); // prettier-ignore
+      },
+    });
+    (window as any).near = near;
+  });
+  await page.goto(`${d.base}/#/w/${code}`);
+  await page.locator(".monaco-editor .view-line").first().click();
+  await page.keyboard.press("Control+End");
+  await page.waitForTimeout(2500);
+  await page.keyboard.type("print(counted, fo"); // within brackets it looks how near each word is used
+  await page.waitForTimeout(300);
+  assert.ok(await page.evaluate(() => (window as any).near.size), "they are asked for");
+  await page.evaluate((h) => void (location.hash = h), "/w/" + other);
+  await page.waitForTimeout(2500);
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
 test("an answer that comes when one writes the next word already brings the list for that word", async () => {
   const id = await space("Quick hands", { "main.py": "" });
   const page = await a.context.newPage();
