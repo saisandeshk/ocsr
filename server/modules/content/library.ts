@@ -24,7 +24,7 @@ import { judgingOf, mended, pictureAt, problemDoc, readTrenTorch, solutionOf, ty
 import { find, Folder, specs, type Spec, type Tree } from "./sources.ts";
 
 /** Raise when what is saved between runs changes shape. */
-const FORMAT = 15;
+const FORMAT = 16;
 const listing = (dir: string, which: RegExp) => (existsSync(dir) ? readdirSync(dir).filter((f) => which.test(f)) : []);
 /** content/tests/<exercise>/: about.md says what the tests expect, start.* is what the exercise begins with. */
 function extras(at: ExerciseAt): Extras {

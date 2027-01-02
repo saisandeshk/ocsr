@@ -80,7 +80,10 @@
     font-size: 13px;
     border-radius: var(--r-3);
   }
-  /* A name in it that may be long. */
+  /* A name in it that may be long: that gives way, and the icon does not. */
+  .b > :global(svg) {
+    flex: none;
+  }
   .b > :global(.cut) {
     line-height: 1.5;
   }

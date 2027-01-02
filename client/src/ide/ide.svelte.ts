@@ -42,7 +42,16 @@ export type Shows = {
   /** The file can be read as text too. */ text?: boolean;
   /** What to call it where one goes from the text to this: "Page", "Table". */ name?: string;
 };
-type Place = { line?: number; column?: number; endLine?: number; endColumn?: number };
+export type Place = { line?: number; column?: number; endLine?: number; endColumn?: number };
+/** Files that are to be in front in a workspace, the first of them foremost. */
+type Wanted = {
+  ws: string;
+  files: string[];
+  /** They are to be written in: where the cursor goes in the first, if nobody has been in it here. */ at?: (
+    text: string,
+  ) => Place;
+  /** A file that may stay in front, should it be there. */ unless?: (active: string) => boolean;
+};
 
 /** What has the focus, and how many commands were given by now. */
 const hands = () => ({ at: document.activeElement, given: given() });
@@ -131,6 +140,7 @@ class Ide {
   settled = $state(false);
   /** The workspace the open texts belong to. */
   private ws = "";
+  private wanted: Wanted | null = null;
   private dir = "";
   private turns = 0;
   private loading = new Map<string, Promise<Doc | null>>();
@@ -191,7 +201,9 @@ class Ide {
     if (this.ws === w.id) {
       // Back from the map: everything is still here, but whoever left with the workspace has to hear that it is.
       void this.refresh();
-      return void emit("ide", { id: w.id });
+      emit("ide", { id: w.id });
+      if (this.settled) void this.bring();
+      return;
     }
     const s = w.ide;
     this.ready = this.settled = false;
@@ -204,7 +216,8 @@ class Ide {
     drafts.begin();
     this.dir = w.dir || "";
     // Where its tabs and its open folders are, should the tree not reach that far down.
-    this.deep = new Set(foldersOf(s));
+    const more = this.wanted?.ws === w.id ? this.wanted.files : [];
+    this.deep = new Set(foldersOf({ ...s, tabs: [...(s.tabs ?? []), ...more] }));
     // The files are shown when there is an editor for them: one that is clicked before that would open in tabs that are thrown away.
     const files = this.askTree();
     await this.lib();
@@ -225,22 +238,70 @@ class Ide {
           .filter(here)
           .map((p: string) => new Tab(p, { pinned: !!x.pinned?.includes(p), text: x.text?.[p] }));
         for (const [p, at] of Object.entries<number[]>(x.places || {})) g.places.set(p, at);
-        return { g, active: here(x.active) ? x.active : g.tabs[0]?.path };
+        g.active = here(x.active) ? x.active : (g.tabs[0]?.path ?? null);
+        return g;
       })
-      .filter((x, i) => !i || x.g.tabs.length);
-    if (groups.length > 1 && !groups[0].g.tabs.length) groups.shift();
-    this.groups = groups.map((x) => x.g);
+      .filter((g, i) => !i || g.tabs.length);
+    if (groups.length > 1 && !groups[0].tabs.length) groups.shift();
+    this.groups = groups;
     this.at = Math.min(s.at ?? 0, groups.length - 1);
+    const front = this.lay();
     this.ready = true;
-    await Promise.all(groups.map((x) => x.active && this.open(x.active, { focus: false, group: x.g, still: true })));
+    await Promise.all(
+      this.groups.map(async (g) => {
+        const at = g === front?.g ? await front.place() : {};
+        if (g.active) await this.open(g.active, { focus: false, group: g, still: true, ...at });
+      }),
+    );
     if (this.ws === w.id) {
       await this.rescue();
       this.settled = true;
       emit("ide", { id: w.id });
+      if (front) await this.open(front.first, { group: front.g });
+      // What was asked for while it was on its way.
+      await this.bring();
       setTimeout(() => this.ws === w.id && void this.fetchOthers(w.id), 1000);
       // With only the code showing there is one place for the keyboard. Beside something to read, that may want it.
       if (w.view === "code" && document.activeElement === document.body) this.offer();
     }
+  }
+  /** Puts files of a workspace in front, whether it is open, was open before in this window, or is the next one to open. Its other tabs
+   *  stay. Whoever goes to a workspace for the sake of a file says so here, and nowhere else: what is kept of its tabs is the editor's. */
+  async openIn(ws: string, files: string[], o: Omit<Wanted, "ws" | "files"> = {}) {
+    this.wanted = files.length ? { ws, files, ...o } : null;
+    if (desk.ws?.id === ws && this.settled) await this.bring();
+  }
+  private async bring() {
+    const x = this.lay();
+    const at = await x?.place();
+    if (x && this.groups.includes(x.g)) await this.open(x.first, { group: x.g, ...at });
+  }
+  /** Tabs for what is wanted here, the first of them about to be in front of its group. */
+  private lay() {
+    const w = this.wanted;
+    if (w?.ws !== this.ws) return;
+    this.wanted = null;
+    const now = this.tab?.virtual ? null : this.active;
+    const first = now && w.unless?.(now) ? now : w.files[0];
+    const g = this.seat(first);
+    for (const p of new Set([first, ...w.files])) {
+      if (this.isOpen(p)) continue;
+      // One that could be looked at as a page comes as its text, whenever somebody turns to it.
+      if (w.at && !g.places.has(p) && viewOf(p)) this.plain.add(p);
+      g.tabs.push(new Tab(p));
+    }
+    const fresh = !!w.at && !g.views.has(first) && !g.places.has(first);
+    // A workspace that is on its way begins with it. In one that is open the last text stands until this one is here.
+    if (!this.settled) {
+      this.at = this.groups.indexOf(g);
+      g.active = first;
+    }
+    const text = () =>
+      this.doc(first).then(
+        (d) => d?.model.getValue() ?? "",
+        () => "",
+      );
+    return { first, g, place: async () => (fresh ? { as: "text" as const, ...w.at!(await text()) } : {}) };
   }
   /** Back in a workspace where the code was being written: the cursor is in it again. */
   private resume() {

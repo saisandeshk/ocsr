@@ -19,6 +19,7 @@
     X,
   } from "@lucide/svelte";
   import { asks, differ, type OwnCase, type Result } from "../../../../shared/practice";
+  import { nameOf } from "../../../../shared/labs";
   import { langOf } from "../../../../shared/syntax";
   import type { Doc } from "../../../../shared/types";
   import { can, run } from "../../core/commands.svelte";
@@ -32,6 +33,7 @@
   import { beside } from "../ask/beside.svelte";
   import { huntOf, openHunt } from "../hunt/hunts.svelte";
   import LabLine from "../labs/Line.svelte";
+  import { labs } from "../labs/labs.svelte";
   import { fetchDoc } from "../lesson/docs";
   import { makings } from "../made/made.svelte";
   import { first, problems } from "../run/problems.svelte";
@@ -47,6 +49,8 @@
   const r = $derived(checker.now);
   const done = $derived(!!r && r.total > 0 && r.passed === r.total && !r.broken);
   const old = $derived(checker.stale && !checker.busy);
+  /** It was handed in since, with other code: that answer counts, and what failed before is over. */
+  const handed = $derived(old ? checker.handed : undefined);
   const own = $derived(checker.path ? checker.own(checker.path) : []);
   const name = $derived(checker.path?.split("/").pop() ?? "");
   /** What stands in the way of the tests. About another text, only the check itself still knows. */
@@ -116,21 +120,31 @@
         ? checker.failed
         : !r
           ? ""
-          : r.missing?.length
-            ? r.broken
-            : r.broken && !r.results.length
-              ? past
-                ? `Could not be tested ${past}`
-                : "Cannot be tested yet"
-              : (done ? `All ${r.total}` : `${r.passed} of ${r.total}`) +
-                (past ? ` passed ${past}` : done && r.total === 1 ? " passes" : " pass"),
+          : handed
+            ? `${handed.failed + handed.errored ? `${handed.passed} of` : "All"} ${handed.passed + handed.failed + handed.errored} passed when you submitted it`
+            : r.missing?.length
+              ? r.broken
+              : r.broken && !r.results.length
+                ? past
+                  ? `Could not be tested ${past}`
+                  : "Cannot be tested yet"
+                : (done ? `All ${r.total}` : `${r.passed} of ${r.total}`) +
+                  (past ? ` passed ${past}` : done && r.total === 1 ? " passes" : " pass"),
   );
   // The tests of a lab in C start its program by themselves: there is nothing to follow but them.
   const watchable = (t: Result) =>
     checker.traced &&
     t.ok !== null &&
     t.id !== "end" &&
-    !(checker.what?.lab && langOf(checker.path ?? "") !== "python");
+    !(checker.what?.lab && langOf(checker.watched(t) ?? "") !== "python");
+  /** The lab that this is about, for its page may be that of another one. */
+  const which = $derived(checker.what?.lab && nameOf(checker.what.lab.ref.split("/").pop()!));
+  /** The reader's line behind a test: where it failed, or where the answer comes from. In some languages only the file is known. */
+  const mine = (t: Result) => t.own ?? t.from;
+  function see({ path, line }: NonNullable<Result["at"]>) {
+    const [, ref, file] = /^lab-tests:([^:]+):(.+)$/.exec(path) ?? [];
+    void (ref ? labs.tests(ref, { file, line }) : ide.open(path, { line }));
+  }
   const set = (i: number, c: Partial<OwnCase>) => checker.keep(own.map((x, k) => (k === i ? { ...x, ...c } : x)));
 </script>
 
@@ -159,7 +173,7 @@
         "lamp",
         { on: checker.busy, ok: !checker.busy && !old && done, bad: !checker.busy && !old && !!r && !done },
       ]}
-    ></i><b class="cut" role="status">
+    ></i>{#if which}<span class="which">{which}</span>{/if}<b class="cut" role="status">
       {says ||
         (checker.what?.lab?.tests === false
           ? "Judged by the course's own program"
@@ -177,7 +191,7 @@
           about="After every check, one sentence on where to look"
           aria-label="Stay beside me"
           pressed={beside.on}
-          onclick={() => void beside.toggle(checker.path!, r).catch(fail)}
+          onclick={() => void beside.toggle(checker.path!, r, checker.file).catch(fail)}
         >
           <span class="word">Stay beside me</span>
         </Button>{/if}{#if checker.what?.solution && (done || r)}<Button
@@ -195,14 +209,14 @@
           onclick={() => checker.check()}
         >
           Check again
-        </Button>{/if}<Button
-        look="quiet"
-        size="s"
-        icon={Repeat2}
-        label="Check again whenever I save"
-        pressed={checker.watch}
-        onclick={() => run("check.watch")}
-      />{#if checker.busy && long}<Button size="s" onclick={() => checker.cancel()}>Stop</Button>{/if}
+        </Button>{/if}{#if checker.what?.lab?.tests !== false}<Button
+          look="quiet"
+          size="s"
+          icon={Repeat2}
+          label="Check again whenever I save"
+          pressed={checker.watch}
+          onclick={() => run("check.watch")}
+        />{/if}{#if checker.busy && long}<Button size="s" onclick={() => checker.cancel()}>Stop</Button>{/if}
     </span>
   </div>
   <div class="list">
@@ -216,7 +230,8 @@
             Check<kbd aria-hidden="true">{pretty("Alt+T")}</kbd>
           </Button>{/snippet}
       </Blank>{/if}
-    {#if r?.missing?.length}<div class="say">
+    {#if handed}<!-- Its own line says what came of it.
+      -->{:else if r?.missing?.length}<div class="say">
         {#if r.unknown}<p>
             The desk knows no package named {#each r.unknown.names as n, i (n)}{i ? " or " : ""}<code>{n}</code>{/each}.
             If it is spelled right, install it from a terminal.
@@ -245,10 +260,10 @@
             Show the problems
           </Button>{/if}
       </div>{/if}
-    {#if checker.what?.lab}<LabLine ref={checker.what.lab.ref} open={done && !old} />{:else if done && place}<button
-        class="next"
-        onclick={() => void goOn(place)}
-      >
+    {#if checker.what?.lab}<LabLine
+        ref={checker.what.lab.ref}
+        open={r?.total && !old ? r : undefined}
+      />{:else if done && place}<button class="next" onclick={() => void goOn(place)}>
         <span class="label">Next</span><span class="cut">
           {!ahead
             ? "The end of your route"
@@ -273,7 +288,7 @@
         />
       </button>{/if}
     {#if checker.growth !== undefined && !old}<Growth g={checker.growth} />{/if}
-    {#each sorted as t (t.id)}{const shut = $derived(!open[t.id])}
+    {#each handed ? [] : sorted as t (t.id)}{const shut = $derived(!open[t.id])}
       <div class={["test", { bad: t.ok === false }]}>
         <button class="head" aria-expanded={!shut} onclick={() => (open = { ...open, [t.id]: shut })}>
           {#if t.ok}<Check size={14} strokeWidth={2.25} />{:else if t.ok === null}<Minus size={14} />{:else}<X
@@ -312,7 +327,7 @@
             {#if t.ok && !t.call && !t.out && !t.args && !t.stdin}<p class="faint">Passed.</p>{/if}
             {#if t.out}<span class="label">It printed</span>
               <pre class="in">{t.out}</pre>{/if}
-            {#if watchable(t) || (t.ok === false && can("ask.open")) || t.own || t.at}<p class="ways">
+            {#if watchable(t) || t.ok === false || t.at}<p class="ways">
                 {#if t.ok === false && can("ask.open")}<Button
                     size="s"
                     icon={Hand}
@@ -333,13 +348,15 @@
                   >
                     {kept ? "Kept as a case" : "Keep as a case"}
                   </Button>{/if}
-                {#if t.own}<button class="link" onclick={() => void ide.open(t.own!.path, { line: t.own!.line })}>
-                    {t.own.path.split("/").pop()}:{t.own.line}
-                  </button>{/if}{#if t.at}<button
+                {#if mine(t)}<button class="link" onclick={() => see(mine(t)!)}>
+                    {mine(t)!.path.split("/").pop()}:{mine(t)!.line}
+                  </button>{:else if t.ok === false && checker.what?.lab && checker.file}<button
                     class="link"
-                    onclick={() => void ide.open(t.at!.path, { line: t.at!.line })}
+                    onclick={() => void ide.open(checker.file)}
                   >
-                    The test, {t.at.path.split("/").pop()}:{t.at.line}
+                    {checker.file.split("/").pop()}
+                  </button>{/if}{#if t.at}<button class="link" onclick={() => see(t.at!)}>
+                    The test, {t.at.path.split(/[/:]/).pop()}:{t.at.line}
                   </button>{/if}
               </p>{/if}
           </div>{/if}
@@ -440,6 +457,11 @@
   .row > b {
     font: var(--t-strong);
     color: var(--ink);
+  }
+  .which {
+    flex: none;
+    color: var(--ink-3);
+    font: 450 12.5px/1 var(--mono);
   }
   .end {
     display: flex;

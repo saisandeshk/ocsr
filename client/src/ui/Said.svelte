@@ -1,5 +1,5 @@
 <script lang="ts">
-  // A sentence about a mistake. What stands between backticks is code.
+  // A sentence in which what stands between backticks is code.
   let { text }: { text: string } = $props();
 </script>
 

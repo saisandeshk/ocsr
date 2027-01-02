@@ -18,6 +18,7 @@ export type Result = {
   message?: string;
   /** In the test, and in the reader's own code when it failed there. */ at?: Place;
   own?: Place;
+  /** Nothing failed on the way, and the answer is wrong: where that begins in their code which the test has asked. */ from?: Place;
   out?: string;
   /** Programs checked by what they print: how it was started. */ args?: string;
   stdin?: string;
@@ -60,7 +61,12 @@ export type Checked = {
  *  arguments of the call: what is right comes from its solution. */
 export type OwnCase = { name?: string; args?: string; stdin?: string; stdout?: string; code?: number };
 /** A check from before: when it was, and the text it was about. */
-export type Kept = { at: number; code: string; result: Checked };
+export type Kept = {
+  at: number;
+  code: string;
+  result: Checked;
+  /** A lab: its files are others by now. */ old?: boolean;
+};
 export type Checkable = {
   kind: Checked["kind"];
   ref?: string;
@@ -68,8 +74,9 @@ export type Checkable = {
   title?: string;
   solution?: boolean;
   /** Its language runs the tests in it by itself: Rust, Go, Zig. */ langs?: boolean;
-  /** It is part of a lab: which, and whether its open tests can be run here, or by its own program alone. */
-  lab?: { ref: string; tests: boolean };
+  /** It is part of a lab, which is checked as a whole: which, whether its open tests can be run here or by its own program alone, the
+   *  folder that is judged, and the file to begin with. */
+  lab?: { ref: string; tests: boolean; under: string; file?: string };
   /** The names of what its function takes, where an input is enough for a case of one's own. */ takes?: string[];
   /** What the last check of it said. */ last?: Kept;
 } | null;

@@ -6,6 +6,7 @@ import { api, enc } from "../../core/api";
 import { desk, make, openLink } from "../../core/desk.svelte";
 import { go, route } from "../../core/router.svelte";
 import type { Begun } from "../lesson/begin";
+import { labs } from "../labs/labs.svelte";
 import { fetchDoc, thing } from "../lesson/docs";
 import { openIn, openTopic } from "../topic/topic";
 
@@ -34,8 +35,11 @@ export const lineOf = (h: Pick<Found, "topics">) => {
 
 /** Opens a document at a place in it. */
 export async function openDoc(ref: string, anchor = "") {
+  const at = anchor ? { a: anchor, n: 0, f: 0, flash: true } : undefined;
+  // One that was begun has files, too, and a workspace where they are.
+  if (ref.startsWith("lab/")) return labs.open(ref, at);
   const d = await fetchDoc(ref);
-  const s = thing(d, anchor ? { a: anchor, n: 0, f: 0, flash: true } : undefined);
+  const s = thing(d, at);
   if (desk.ws) {
     desk.add(s);
     if (route.view !== "w") go("/w/" + desk.ws.id);

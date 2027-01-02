@@ -34,19 +34,19 @@ command(
     icon: CircleCheck,
     when: () => !!desk.ws && !!checker.path,
     run: async () => {
-      const { path } = checker;
-      if (!checker.has) {
+      const front = ide.active;
+      if (!checker.can) {
         ide.show("tests");
-        await checker.find(path);
+        await checker.find();
       }
-      if (checker.has && checker.path === path) await checker.check();
+      if (checker.can && ide.active === front) await checker.check(checker.meant);
     },
   },
   {
     id: "check.watch",
     title: "Check again whenever I save",
     group: "Practice",
-    when: () => checker.has,
+    when: () => checker.has && checker.what?.lab?.tests !== false,
     run: () => {
       checker.watch = !checker.watch;
       if (checker.watch) void checker.check();

@@ -3,7 +3,7 @@
   import { Bug } from "@lucide/svelte";
   import { langName } from "../../../../shared/syntax";
   import { hunts, openHunt } from "./hunts.svelte";
-  import Said from "./Said.svelte";
+  import Said from "../../ui/Said.svelte";
   const t = $derived(hunts.today);
 </script>
 

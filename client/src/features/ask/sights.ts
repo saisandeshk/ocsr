@@ -93,7 +93,7 @@ export function watch() {
     ],
   });
   const failing = () =>
-    checker.now && !checker.busy && checker.path === ide.active
+    checker.now && !checker.busy && (checker.path === ide.active || checker.what?.lab)
       ? checker.now.results.filter((r) => r.ok === false)
       : [];
   sight({
@@ -105,6 +105,7 @@ export function watch() {
       return n > 0 && `${n} failing ${n === 1 ? "test" : "tests"}`;
     },
     get: () =>
+      (checker.what?.lab ? `These are tests of ${checker.what.title}.\n\n` : "") +
       (checker.stale ? "They have changed the program since these tests ran.\n\n" : "") +
       failing()
         .slice(0, 5)
