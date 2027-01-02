@@ -30,7 +30,7 @@ import type { Hunts } from "../hunts/index.ts";
 import type { Ask } from "../../../shared/trace/protocol.ts";
 import type { MadeLang } from "../../../shared/made.ts";
 import type { Again } from "../learn/again.ts";
-import { nameOf } from "../../../shared/labs.ts";
+import { nameOf, placeOf as placeOfLab } from "../../../shared/labs.ts";
 import type { LabAt } from "../content/labs.ts";
 import type { Labs } from "../labs/index.ts";
 import type { Maker } from "../made/index.ts";
@@ -43,7 +43,7 @@ import { gather } from "../run/shapes.ts";
 import type { Workspaces } from "../workspaces.ts";
 import { growth, judged, single } from "./judged.ts";
 import { Results } from "./kept.ts";
-import { layOut } from "./lab.ts";
+import { layOut, opened, printOf, under } from "./lab.ts";
 import { hasTests, langs } from "./langs.ts";
 import { alone, ended, FULL, howItEnded, unit } from "./unit.ts";
 
@@ -139,6 +139,7 @@ class Warm {
       dir: string;
       files: string[];
       own: string[];
+      /** Files that are not the reader's, among those that the tests are about. */ given?: string[];
       limit?: number;
       env?: Record<string, string>;
       /** They may read Python and its libraries, and nothing else of this machine. */ boxed?: boolean;
@@ -275,12 +276,17 @@ export default function (app: App) {
     const name = basename(path);
     // Tests that the reader has written for a lab are run by themselves, as anywhere.
     const lab = app.use<Labs>("labs").at(basename(dir), path);
-    if (lab && (!isTest(name) || path.startsWith(`labs/${lab.id}/visible/`)))
+    if (lab && (!isTest(name) || opened(lab, path)))
       return {
         kind: "tests",
         ref: lab.ref,
         title: `${nameOf(lab.id)}, ${lab.title}`,
-        lab: { ref: lab.ref, tests: !!lab.visible && !lab.gpu },
+        lab: {
+          ref: lab.ref,
+          tests: !!lab.visible && !lab.gpu,
+          under: under(lab),
+          file: app.use<Labs>("labs").opens(basename(dir), lab)[0],
+        },
         at: lab,
       };
     // A program with a mistake is held to the tests of the exercise it was made from, but it is not the reader's answer to that.
@@ -377,7 +383,7 @@ export default function (app: App) {
           seen();
         }
         if (m.test) {
-          out.results.push({ ...m.test, at: place(m.test.at), own: place(m.test.own) });
+          out.results.push({ ...m.test, at: place(m.test.at), own: place(m.test.own), from: place(m.test.from) });
           seen(out.results.at(-1)!);
         }
         if (m.broken) Object.assign(out, unloaded(m.broken, m.cause, files, new Files(dir, folder)));
@@ -407,17 +413,12 @@ export default function (app: App) {
   }
 
   /** The open tests of a lab, on a copy of what the reader has written for it. */
-  async function lab(
-    dir: string,
-    path: string,
-    x: LabAt,
-    base: Partial<Checked>,
-    signal: AbortSignal,
-  ): Promise<Checked> {
+  async function lab(dir: string, x: LabAt, base: Partial<Checked>, signal: AbortSignal): Promise<Checked> {
     const labs = app.use<Labs>("labs");
+    const path = placeOfLab(x.id);
     const out: Checked = { kind: "tests", path, ...base, results: [], passed: 0, total: 0, ms: 0 };
     const { python: py, env } = await labs.setting(x.course);
-    const l = layOut(dir, x, labs.folder(x), isTest(basename(path)) ? basename(path) : undefined);
+    const l = layOut(dir, x, labs.folder(x));
     try {
       const place = (p?: { path: string; line: number }) => {
         const file = p && l.home(p.path);
@@ -428,6 +429,7 @@ export default function (app: App) {
           dir: l.tests,
           files: l.files,
           own: [],
+          given: l.given,
           limit: x.limit,
           env: { ...env, ...l.env },
           above: [join(l.at, "target"), l.at, env.PYTHONPATH],
@@ -437,7 +439,8 @@ export default function (app: App) {
         },
         (m) => {
           if (m.count !== undefined) out.total = m.count;
-          if (m.test) out.results.push({ ...m.test, at: place(m.test.at), own: place(m.test.own) });
+          if (m.test)
+            out.results.push({ ...m.test, at: place(m.test.at), own: place(m.test.own), from: place(m.test.from) });
           if (m.broken) out.broken = cannot(m.cause ?? m.broken, l.at);
         },
         signal,
@@ -631,12 +634,16 @@ export default function (app: App) {
     const dir = spaces.dir(workspace);
     const w = await what(dir, path);
     // What is checked, as it is now. It may be written on while the tests run.
-    const code = w && existsSync(inside(dir, path)) ? readFileSync(inside(dir, path), "utf8") : null;
+    const code = w?.at
+      ? printOf(dir, w.at)
+      : w && existsSync(inside(dir, path))
+        ? readFileSync(inside(dir, path), "utf8")
+        : null;
     const base = w ? { ref: w.ref, hunt: w.hunt, title: w.title } : {};
     let r: Checked;
     if (w?.at) {
       if (!w.lab!.tests) throw new Fail(400, "This lab is judged by its own program.");
-      r = await lab(dir, path, w.at, base, signal);
+      r = await lab(dir, w.at, base, signal);
     } else if (w?.unit) {
       // Functions are tested first (tests.c), then the program they make (tests.py, cases.json). A case's id is its number, so that it can be watched like any other.
       const parts = [
@@ -687,7 +694,7 @@ export default function (app: App) {
       if (!list.length) throw new Fail(400, "There is nothing to check this file with yet. Add a case of your own.");
       r = await cases(workspace, dir, path, list, base, signal);
     }
-    if (code !== null && !signal.aborted) results.keep(workspace, path, r, code);
+    if (code !== null && !signal.aborted) results.keep(workspace, w?.at ? r.path : path, r, code);
     const good = !r.broken && r.passed === r.total && r.total > 0;
     if (good && r.hunt) app.use<Hunts>("hunts").passed(r.hunt, workspace);
     // A lab is passed with its hidden tests.
@@ -842,7 +849,9 @@ export default function (app: App) {
         .setting(w.at.course)
         .then((x) => of(x.python).warm())
         .catch(() => {});
-    return { kind, ref, hunt, title, solution, langs, lab, takes, last: results.last(c.params.workspace, p, w) };
+    const last = results.last(c.params.workspace, w.at ? placeOfLab(w.at.id) : p, w);
+    if (w.at && last) last.old = printOf(spaces.dir(c.params.workspace), w.at) !== last.code;
+    return { kind, ref, hunt, title, solution, langs, lab, takes, last };
   });
   // How the time grows is measured after the check, so that nobody waits for it. null: it cannot be told.
   app.route("POST", "/api/growth/:workspace", async (c) => {

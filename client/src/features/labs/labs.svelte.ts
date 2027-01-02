@@ -1,5 +1,5 @@
 // The labs of the courses: where each one stands, beginning it, and having it judged by the course's own program.
-import { blankLab, nameOf, type Attempt, type LabAction, type LabState } from "../../../../shared/labs";
+import { blankLab, nameOf, testTab, type Attempt, type LabAction, type LabState } from "../../../../shared/labs";
 import { made } from "../../../../shared/progress";
 import type { Doc, LabInfo, Source, Workspace } from "../../../../shared/types";
 import { api } from "../../core/api";
@@ -123,21 +123,22 @@ class Labs {
       this.asking = "";
     }
   }
-  /** The open tests, to read. */
-  async tests(ref: string) {
+  /** The open tests, to read: all of them, or one at a line. */
+  async tests(ref: string, one?: { file: string; line: number }) {
     try {
       const { files } = await api.get<{ files: { path: string; text: string }[] }>(
         "/lab/tests?ref=" + encodeURIComponent(ref),
       );
       const [first] = files;
       if (!first) return void toast("This lab is judged by a score, and has no tests to read.");
-      for (const f of files.filter((f) => /^test_/.test(f.path)).toReversed())
-        await ide.openVirtual(`lab-tests:${ref}:${f.path}`, {
+      for (const f of files.filter((f) => (one ? f.path === one.file : /^test_/.test(f.path))).toReversed())
+        await ide.openVirtual(testTab(ref, f.path), {
           title: f.path,
           text: f.text,
           readonly: true,
           beside: false,
         });
+      if (one) await ide.open(testTab(ref, one.file), { line: one.line });
     } catch (e) {
       fail(e);
     }

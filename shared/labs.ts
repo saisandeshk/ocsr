@@ -2,6 +2,10 @@
 
 /** "06A" is called Lab 6A in the text, and C1 a capstone. */
 export const nameOf = (id: string) => (/^C\d/.test(id) ? `Capstone ${id}` : `Lab ${id.replace(/^0/, "")}`);
+/** What a check of a lab goes by, in the workspace of its course: its folder, whichever of its files is in front. By its id, or its ref. */
+export const placeOf = (lab: string) => `labs/${lab.split("/").pop()}`;
+/** The open tests of a lab are read in tabs of their own, called this. */
+export const testTab = (ref: string, file: string) => `lab-tests:${ref}:${file}`;
 
 /** What the course's own program `lab` does with one. "test": the open tests, or the open part of the score. "submit": the hidden ones
  *  too. "final": the score that counts, a few times only. "grade": a report against its rubric. */

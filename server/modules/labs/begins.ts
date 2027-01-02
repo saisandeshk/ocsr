@@ -16,7 +16,7 @@ const GIVEN =
 const GAP = /raise NotImplementedError|^\s*\.\.\.\s*$|TODO/m;
 
 const read = (f: string) => readFileSync(f, "utf8");
-const given = (f: string) =>
+export const given = (f: string) =>
   GIVEN.test(
     read(f)
       .slice(0, 1500)

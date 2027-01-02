@@ -14,9 +14,8 @@
     Square,
     X,
   } from "@lucide/svelte";
-  import { gathered, type LabAction } from "../../../../shared/labs";
+  import { gathered, placeOf, type LabAction } from "../../../../shared/labs";
   import type { Doc } from "../../../../shared/types";
-  import { run } from "../../core/commands.svelte";
   import { desk } from "../../core/desk.svelte";
   import { ide } from "../../ide/ide.svelte";
   import Button from "../../ui/Button.svelte";
@@ -36,10 +35,10 @@
   const here = $derived(!!s.workspace && desk.ws?.id === s.workspace);
   const passed = $derived(labs.passed(d.ref));
   /** What the desk's own check of the open tests says about the code as it is now. */
+  const place = $derived(placeOf(d.ref));
   const open = $derived.by(() => {
-    if (!here || checker.stale) return;
-    const r = Object.values(checker.results).findLast((x) => x.ref === d.ref && x.total);
-    return r && { passed: r.passed, total: r.total };
+    const r = here && checker.holds(place) ? checker.results[place] : undefined;
+    return r?.total ? { passed: r.passed, total: r.total } : undefined;
   });
   const rows = $derived(rowsOf(d, s, open));
   const said = $derived(verdict(s));
@@ -58,7 +57,7 @@
   });
   const judge = (a: LabAction) => void labs.judge(d.ref, a);
   /** The open tests: here, where a failing one shows what was called and what came back, or by the program of the course. */
-  const check = () => (d.lab!.tests ? void run("check") : judge("test"));
+  const check = () => (d.lab!.tests ? void checker.ofLab(d.ref) : judge("test"));
   const last = $derived(kind === "open" ? "grade" : "submit");
   /** What has been handed in keeps to its budgets: now the score on the hidden data decides. */
   const saved = $derived(s.decides === "final" && s.attempts.find((a) => a.action === "submit")?.status === "pass");
@@ -110,11 +109,18 @@
         look={ready || passed ? "line" : "path"}
         size="l"
         icon={Check}
-        busy={checker.busy}
+        busy={checker.checking === place}
         disabled={!!s.running}
         onclick={check}
       >
-        {d.lab!.tests ? "Check" : "Try it"}<kbd aria-hidden="true">{pretty("Alt+T")}</kbd>
+        {d.lab!.tests
+          ? "Check"
+          : "Try it"}<!-- With another lab's file in front the keys mean that one.
+        -->{#if checker.meant === place}<kbd
+            aria-hidden="true"
+          >
+            {pretty("Alt+T")}
+          </kbd>{/if}
       </Button><Button
         look={ready && !passed && !saved ? "path" : "line"}
         size="l"
@@ -125,7 +131,9 @@
           : "The hidden part too. It is written down, and may be done as often as you like"}
         onclick={() => judge(last)}
       >
-        {kind === "open" ? "Grade it" : "Submit"}<kbd aria-hidden="true">{pretty("Alt+Y")}</kbd>
+        {kind === "open" ? "Grade it" : "Submit"}{#if checker.lab === d.ref}<kbd aria-hidden="true">
+            {pretty("Alt+Y")}
+          </kbd>{/if}
       </Button>{#if s.finals}<Button
           look={saved && !passed ? "path" : "line"}
           size="l"

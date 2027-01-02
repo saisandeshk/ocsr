@@ -23,6 +23,7 @@ export type Labs = {
   /** The lab that a file belongs to: by its folder, or, in the library that grows, the one that is open beside it. */
   at(workspace: string, path: string): LabAt | null;
   /** Where a lab lies in the material. */ folder(x: LabAt): string;
+  /** Its files that are to be written, the one to go on with first. */ opens(workspace: string, x: LabAt): string[];
   setting(course: string): Promise<Setting>;
 };
 const ACTIONS = ["test", "submit", "final", "grade"] as const;
@@ -34,6 +35,7 @@ export default function (app: App) {
   const running = new Map<string, { action: LabAction; since: number; p: ChildProcess }>();
   const said = new Map<string, string>();
   const code = (course: string) => join(lib.trees.courses!.where, "courses", course, "code");
+  const where = (x: LabAt) => join(lib.trees.courses!.where, x.dir);
   const lab = (ref: string) => {
     const x = lib.index.labs[ref];
     if (!x) throw new Fail(404, "There is no such lab.");
@@ -208,14 +210,15 @@ export default function (app: App) {
     at(workspace, path) {
       const w = spaces.get(workspace);
       if (!w.labs) return null;
-      const id = /^labs\/([A-Z0-9]{2,4})\//.exec(path)?.[1];
+      const id = /^labs\/([A-Z0-9]{2,4})(?:\/|$)/.exec(path)?.[1];
       if (id) return lib.index.labs[`lab/${w.labs}/${id}`] ?? null;
       if (!/^(src|tests)\//.test(path)) return null;
       const open = [w.sources.find((s) => s.id === w.active), ...w.sources.toReversed()];
       const ref = open.find((s) => s?.kind === "lab" && lib.index.labs[s.ref!]?.target === "forge")?.ref;
       return ref ? lib.index.labs[ref] : null;
     },
-    folder: (x) => join(lib.trees.courses!.where, x.dir),
+    folder: where,
+    opens: (workspace, x) => begins(spaces.dir(workspace), x, where(x)),
     setting,
   } satisfies Labs);
 
@@ -233,7 +236,7 @@ export default function (app: App) {
         forge = r.forge;
       } else if (named(x).some((f) => !existsSync(join(dir, f)))) await bridge(x.course, w, ["make", x.id]);
       app.use<Progress>("progress").mark(x.ref, "opened");
-      return { workspace: w, open: begins(dir, x, join(lib.trees.courses!.where, x.dir)), forge };
+      return { workspace: w, open: begins(dir, x, where(x)), forge };
     });
   });
   app.route("POST", "/api/lab/do", async (c) => {
@@ -297,7 +300,7 @@ export default function (app: App) {
   app.route("GET", "/api/lab/tests", (c) => {
     const x = lab(String(c.query("ref")));
     if (!x.visible) return { files: [] };
-    const dir = join(lib.trees.courses!.where, x.dir, x.visible);
+    const dir = join(where(x), x.visible);
     return {
       files: readdirSync(dir)
         .filter((f) => /\.py$/.test(f))

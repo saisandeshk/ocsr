@@ -74,7 +74,10 @@ test("starting one makes the workspace of the course, and what it says fails fir
   const file = join(dir, "labs/01A/row.py");
   const check = async () => (await d.api("POST", "/check/lamps", { path: "labs/01A/row.py" })).data;
   const what = (await d.api("GET", "/check/lamps?path=labs/01A/look.py")).data;
-  assert.deepEqual([what.ref, what.title, what.lab], [ROW, "Lab 1A, A Row that Counts", { ref: ROW, tests: true }]);
+  assert.deepEqual(
+    [what.ref, what.title, what.lab],
+    [ROW, "Lab 1A, A Row that Counts", { ref: ROW, tests: true, under: "labs/01A", file: "labs/01A/row.py" }],
+  );
 
   let r = await check();
   assert.deepEqual([r.passed, r.total], [1, 3]);

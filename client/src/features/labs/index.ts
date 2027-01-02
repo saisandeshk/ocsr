@@ -8,14 +8,10 @@ import { desk } from "../../core/desk.svelte";
 import { registerFinder, registerSource } from "../../core/registry";
 import { asked, plain } from "../gym/words";
 import { checker } from "../practice/checker.svelte";
-import { labs } from "./labs.svelte";
+import { openThing } from "../topic/topic";
+import { labs, thingOf } from "./labs.svelte";
 
 registerSource({ kind: "lab", label: "Lab", icon: FlaskConical, load: () => import("../lesson/Reader.svelte") });
-/** The one that is meant: that of the file in front, or the page that is open. */
-export const inFront = () => {
-  const page = desk.ws?.sources.find((s) => s.id === desk.ws!.active);
-  return checker.what?.lab?.ref ?? (page?.kind === "lab" ? page.ref : undefined);
-};
 command({
   id: "lab.submit",
   title: "Submit the lab, with its hidden tests",
@@ -23,11 +19,13 @@ command({
   group: "Practice",
   keys: "Alt+Y",
   icon: Send,
-  when: () => !!desk.ws?.labs && !!inFront(),
+  when: () => !!desk.ws?.labs && !!checker.lab,
   run: () => {
-    const ref = inFront();
-    const x = labs.of(ref);
-    if (x) void labs.judge(x.ref, x.kind === "open" ? "grade" : "submit");
+    const x = labs.of(checker.lab);
+    if (!x) return;
+    // What comes of it is said on its page.
+    if (desk.source?.ref !== x.ref) openThing(thingOf(x));
+    void labs.judge(x.ref, x.kind === "open" ? "grade" : "submit");
   },
 });
 

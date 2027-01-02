@@ -105,24 +105,26 @@ async function stands(lab: string, file: string, from: string) {
   assert.fail(`${from}: ${JSON.stringify(now)} instead of ${lab} with ${file}`);
 }
 
+/** The workspace of the course, and a file in it. */
+const w = "lamps";
+const put = (f: string, text: string) => d.api("PUT", `/workspaces/${w}/file/${f}`, { text });
+const begin = () =>
+  a.page
+    .locator("[data-lab-page]")
+    .getByRole("button", { name: /^(Start|Go on with it)$/ })
+    .click();
+/** In the palette, as one looks for it. */
+const seek = async (title: string) => {
+  await a.page.keyboard.press("Control+k");
+  await a.page.getByRole("combobox").last().fill(title);
+  await a.page
+    .getByRole("option", { name: /^Lab 1/ })
+    .first()
+    .click();
+};
+
 test("from every door, and whatever is open there, a lab comes with its page and a file that is written in it", async () => {
   const { page } = a;
-  const w = (await d.api("GET", "/lab/state?ref=lab/computer-systems/01A")).data.workspace as string;
-  const put = (f: string, text: string) => d.api("PUT", `/workspaces/${w}/file/${f}`, { text });
-  const begin = () =>
-    page
-      .locator("[data-lab-page]")
-      .getByRole("button", { name: /^(Start|Go on with it)$/ })
-      .click();
-  /** In the palette, as one looks for it. */
-  const seek = async (title: string) => {
-    await page.keyboard.press("Control+k");
-    await page.getByRole("combobox").last().fill(title);
-    await page
-      .getByRole("option", { name: /^Lab 1/ })
-      .first()
-      .click();
-  };
   const practice = async (title: string) => {
     await a.go("/practice");
     await page.getByPlaceholder("A word, a station or the name of a problem").fill(title);
@@ -194,5 +196,76 @@ test("from every door, and whatever is open there, a lab comes with its page and
 
   await page.getByRole("button", { name: "Next, Lab 1B: Enough Light" }).click();
   await stands("01B", "solution.py", "Next, at the end of a lab");
+  assert.deepEqual(a.errors, []);
+});
+
+test("Check is about the lab of the file in front, or else of the page, says which, and leads to the line", async () => {
+  const { page } = a;
+  const label = page.locator('[role="tabpanel"]:not([hidden]) .which');
+  const panel = page.locator('[role="tabpanel"]:not([hidden]) [role="status"]').first();
+  const says = async (lab: string, what: string | RegExp) => {
+    await shown(page, label.filter({ hasText: new RegExp(`^${lab}$`) }));
+    await shown(page, panel.filter({ hasText: what }));
+  };
+  const check = page.locator("[data-lab-page]").getByRole("button", { name: /^Check/ });
+  const row = page.locator("[data-lab-page] dl");
+  const file = async (name: string) => {
+    await page.keyboard.press("Control+p");
+    await page.getByRole("combobox").last().fill(name);
+    await page.getByRole("option", { name }).first().click();
+    await page.getByRole("tab", { name, selected: true }).waitFor();
+  };
+  await put("labs/01A/row.py", "def one():\n    return '*'\n\n\ndef row(n):\n    return one()\n");
+  await seek("Lab 1A");
+  await stands("01A", "row.py", "the palette");
+
+  // With a file of one's own in front, both the keys and the button mean the lab beside it.
+  await file("mine.py");
+  await page.keyboard.press("Alt+t");
+  await says("Lab 1A", "1 of 3 pass");
+  await shown(page, row.filter({ hasText: /Open tests\s*1\s*of 3/ }));
+  // No line of it has failed: the answer comes from the function that was asked.
+  await page.getByRole("button", { name: "row.py:5" }).click();
+  await stands("01A", "row.py", "a failing test");
+  await shown(page, page.getByRole("button", { name: "5:1", exact: true }));
+  await page.getByRole("button", { name: /^The test, test_row.py:7/ }).click();
+  await page.getByRole("tab", { name: "test_row.py", selected: true }).waitFor();
+  await says("Lab 1A", "1 of 3 pass");
+
+  // Another lab's page beside that file: its button is about it, and the keys are about the file.
+  await seek("Lab 1D");
+  await stands("01D", "lamps.sql", "the palette");
+  await page.keyboard.press("Alt+t");
+  await says("Lab 1D", "0 of 1 pass");
+  await shown(page, page.locator(".ways").getByRole("button", { name: "lamps.sql" }));
+  await file("row.py");
+  await says("Lab 1A", "1 of 3 pass");
+  assert.doesNotMatch(await check.innerText(), /Alt/, "the keys are not about this lab now");
+  await put("labs/01D/lamps.sql", "select sum(lit) from lamps;\n");
+  await shown(page, row.filter({ hasText: /Open tests\s*Not tried yet/ }));
+  await check.click();
+  await says("Lab 1D", "All 1 passes");
+  await shown(page, row.filter({ hasText: /Open tests\s*1\s*of 1/ }));
+  await page.keyboard.press("Alt+t");
+  await says("Lab 1A", "1 of 3 pass");
+
+  // A test of one's own in a lab is run by itself.
+  await put(
+    "labs/01C/regression_tests/test_own.py",
+    "from switch import on\n\n\ndef test_one():\n    assert on('on')\n",
+  );
+  await file("test_own.py");
+  await page.keyboard.press("Alt+t");
+  await shown(page, panel.filter({ hasText: "0 of 1 pass" }));
+  assert.equal(await label.count(), 0);
+
+  // After a while: what was said is still there, and that a file is another one by now.
+  await page.goto("about:blank");
+  await put("labs/01A/row.py", "def row(n):\n    return '*' * n\n");
+  await page.goto(`${d.base}/#/w/${w}`);
+  await page.getByRole("tab", { name: "Tests" }).waitFor();
+  await seek("Lab 1A");
+  await page.getByRole("tab", { name: "Tests" }).click();
+  await says("Lab 1A", "1 of 3 passed before your last change");
   assert.deepEqual(a.errors, []);
 });
