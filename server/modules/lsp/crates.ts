@@ -2,6 +2,7 @@
 // comes, and which there are. A single file that uses crates has a project too, which the desk keeps for it (packages.ts).
 import { readFileSync } from "node:fs";
 import { basename, dirname, join } from "node:path";
+import { foreign } from "../../../shared/ordinary.ts";
 import { above, fetched, lacking, lent, offered, popular, unlisted } from "../../packages.ts";
 import { ran } from "../../ran.ts";
 import { absent } from "./absent.ts";
@@ -122,16 +123,29 @@ export function unasked(path: string, p: Place) {
   return absent("rust", lacks, path, p.dir).map((d) => ({ ...d, path }));
 }
 
+/** Of the standard library, what one means by these names. */
+const common = new Set("HashMap HashSet BTreeMap BTreeSet VecDeque BinaryHeap Rc Arc RefCell Cell Mutex RwLock Cow Ordering File Path PathBuf Duration Instant TcpListener TcpStream AtomicUsize AtomicBool BufRead BufReader BufWriter FromStr PhantomData fmt fs io env mem thread".split(" ")); // prettier-ignore
+/** Whether a name is made here that nobody has yet: behind `let` and its like, and before the colon of a parameter. */
+const making = (before: string) =>
+  (/\b(let|mut|for|fn|const|static|struct|enum|trait|type|mod)\s+\(?[\w\s,()&]*$/.test(before) && !/\bin\b|\bimpl\b/.test(before)) || // prettier-ignore
+  (/\bfn\s+\w+\s*(<[^(]*>)?\([^)]*$/.test(before) && !/:[^,]*$/.test(before));
+
 export const around: Record<string, (x: Around) => Promise<Message>> = {
   // `use ra`: the crates that a program could have, beside those it has.
   async "textDocument/completion"({ place, path, text, params, ask }) {
     const r = await ask();
     const { line, character } = params.position;
-    const word = /^\s*(?:pub(?:\([^)]*\))?\s+)?(?:use|extern\s+crate)\s+(\w*)$/.exec(
-      (text.split("\n")[line] ?? "").slice(0, character),
-    )?.[1];
-    if (word === undefined) return r;
+    const before = (text.split("\n")[line] ?? "").slice(0, character);
+    const word = /^\s*(?:pub(?:\([^)]*\))?\s+)?(?:use|extern\s+crate)\s+(\w*)$/.exec(before)?.[1];
     const items: any[] = r.result?.items ?? r.result ?? [];
+    if (word === undefined) {
+      const brings = (i: any) => /\(use /.test(i.labelDetails?.detail ?? "");
+      const made = making(before);
+      const all = items
+        .filter((i) => !(made && brings(i)))
+        .map((i) => (brings(i) ? { ...i, whose: foreign(i.label.replace(/\W.*$/, ""), common) } : i));
+      return { ...r, result: Array.isArray(r.result) ? all : r.result && { ...r.result, items: all } };
+    }
     const old = new Set(items.map((i) => i.label.replace(/::$/, "")));
     const ready = above(path, place.dir, "Cargo.toml") ? [] : fetched();
     const more = popular("rust")

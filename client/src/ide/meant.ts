@@ -17,7 +17,7 @@ export const strange = ({ completion: { whose } }: Entry) => !!whose && whose !=
 
 /** Whether an import is clearly meant by these letters. Of a word like `data` it is not, also not when `dataclass` begins with it. */
 function clear(name: string, typed: string, whose?: Whose) {
-  if (whose === "any" || !name.startsWith(typed)) return false;
+  if (whose === "any" || !name.startsWith(typed) || (typed.length < 2 && typed !== name)) return false;
   if (whose === "maybe") return typed === name ? !ordinary.has(name) : !begun(typed);
   return typed === name || !ordinary.has(typed);
 }
@@ -40,10 +40,11 @@ function inside(name: string, typed: string) {
  *  `sqrt`, comes after an import that is clearly meant. */
 function rank(i: Entry) {
   const [name, typed = "", { whose, kind }] = [nameOf(i), i.word, i.completion];
-  if (strange(i)) return !clear(name, typed, whose) ? 5 : name === typed ? 1 : 3;
-  if (kind === SNIPPET) return name === typed ? 0 : 4;
+  if (strange(i))
+    return !clear(name, typed, whose) ? (whose === "any" ? 7 : 6) : name === typed ? 1 : whose === "known" ? 3 : 4;
+  if (kind === SNIPPET) return name === typed ? 0 : 5;
   if (name.startsWith(typed)) return 0;
-  return inside(name, typed) || (whose === "own" && name.toLowerCase().startsWith(typed)) ? 2 : 4;
+  return whose === "own" && (inside(name, typed) || name.toLowerCase().startsWith(typed)) ? 2 : 5;
 }
 /** Puts the lists of Monaco in this order. Those in which nothing brings an import stay as they are. */
 export function order(model: { prototype: any; _compareCompletionItems(a: any, b: any): number }) {

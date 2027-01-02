@@ -4,6 +4,7 @@ import { readFileSync, statSync } from "node:fs";
 import { builtinModules, isBuiltin } from "node:module";
 import { dirname, extname, join } from "node:path";
 import { pathToFileURL } from "node:url";
+import { foreign } from "../../../shared/ordinary.ts";
 import { above, here, imports, listed, missing, popular } from "../../packages.ts";
 import { absent } from "./absent.ts";
 import type { Around, Place } from "./servers.ts";
@@ -205,6 +206,8 @@ async function offers(s: Session, p: Place, path: string): Promise<Offer[]> {
   const all: Map<string, Offer[]> = (p.memo.exports ??= new Map());
   const key = (n: string) => (n.startsWith("node:") ? ext + n : [ext, n, root, stamp].join("\n"));
   const ask = from.filter((n) => !all.has(key(n)));
+  // Until the server has read the types of Node it finds nothing anywhere. That is not kept, and it is asked again.
+  const read = [...all.keys()].some((k) => k.startsWith(ext + "node:"));
   if (ask.length)
     await aside(s, path, ext, ask.map((n) => `import {  } from "${n}";\n`).join(""), (uri) =>
       Promise.all(
@@ -214,9 +217,9 @@ async function offers(s: Session, p: Place, path: string): Promise<Offer[]> {
             position: { line, character: 9 },
             context: { triggerKind: 1 },
           });
-          const items: any[] = r.result?.items ?? r.result ?? [];
-          // Types that are still on their way leave nothing, and it is asked again.
-          if (items.length)
+          // The word `type` can stand there whatever the module is.
+          const items: any[] = (r.result?.items ?? r.result ?? []).filter((i: any) => i.kind !== 14);
+          if (items.length || read)
             all.set(
               key(n),
               items
@@ -391,7 +394,7 @@ export const around: Record<string, (x: Around) => Promise<Message>> = {
     const line = text.split("\n")[position.line] ?? "";
     const before = line.slice(0, position.character);
     const r = await ask();
-    const items: any[] = r.result?.items ?? r.result ?? [];
+    let items: any[] = r.result?.items ?? r.result ?? [];
     const answer = (list: any[], more = {}) => ({
       result: { ...(Array.isArray(r.result) ? {} : r.result), isIncomplete: false, ...more, items: list },
     });
@@ -422,6 +425,9 @@ export const around: Record<string, (x: Around) => Promise<Message>> = {
     if (/\.\s*$/.test(rest) || /^\s*(import|export)\b[^"']*\{[^}]*$/.test(rest)) return answer(inOrder(items));
     // Where the server has nothing to say, in a string, a comment or a new name, there is nothing to import either.
     if (!word || !items.length) return r;
+    // In JavaScript it offers every word of the file, and so the very letters that are being written. Nothing else would ever be first.
+    if (text.match(new RegExp(`(?<![\\w$])${word.replaceAll("$", "\\$")}(?![\\w$])`, "g"))?.length === 1)
+      items = items.filter((i) => i.kind !== 1 || i.label !== word);
     const has = new Set(items.map((i) => `${i.label} ${i.labelDetails?.description ?? ""}`));
     const own = new Set(items.filter((i) => !i.labelDetails?.description).map((i) => i.label));
     const all = await Promise.race([
@@ -448,13 +454,17 @@ export const around: Record<string, (x: Around) => Promise<Message>> = {
       if (!old || i.labelDetails.description.length < old.length) short.set(root(i), i.labelDetails.description);
     }
     const once = new Set<string>();
-    return answer([
+    const list = [
       ...items.filter((i) => !i.labelDetails?.description),
-      ...imported.filter(
-        (i) => short.get(root(i)) === i.labelDetails.description && !once.has(root(i)) && once.add(root(i)),
-      ),
-      ...more,
-    ]);
+      ...[
+        ...imported.filter(
+          (i) => short.get(root(i)) === i.labelDetails.description && !once.has(root(i)) && once.add(root(i)),
+        ),
+        ...more,
+      ].map((i) => ({ ...i, whose: foreign(i.label) })),
+    ];
+    // Modules as a whole are known at once, the names in them only from the server: without any the next letter asks again.
+    return answer(list, { isIncomplete: !all.some((o) => o.kind !== 9) });
   },
 
   async "completionItem/resolve"({ session, params, ask }) {

@@ -75,9 +75,9 @@ export function provide(m: Lib, c: Connection, langs: string[]) {
             },
             token,
           );
-          // Its workspace was left meanwhile. Or one is at the next word already, and Monaco would look for that among these: with
-          // nothing from us it asks again.
-          if (model.isDisposed() || further(model, p)) return null;
+          // Its workspace was left meanwhile, or the line is gone. Or one is at the next word already, and Monaco would look for that
+          // among these: with nothing from us it asks again.
+          if (model.isDisposed() || p.lineNumber > model.getLineCount() || further(model, p)) return null;
           const r = suggestions(said, model, p, command);
           const lang = model.getLanguageId();
           const ours = snippetWords(lang);

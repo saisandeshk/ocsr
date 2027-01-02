@@ -102,8 +102,11 @@ function made(text: string, from: number): Made {
     const before = text.slice(Math.max(0, bracket - 300), bracket);
     if (text[bracket] === "(" && /\bdef\s+\w+\s*(\[[^\]]*\])?\s*$/.test(before))
       return /[:=]/.test(last(said)) ? undefined : "new";
-    // `for (a, b` and `[a, b` go on with what stands before the bracket.
-    if (!/[\w)\]]\s*$/.test(before) || /\b(for|in)\s*$/.test(before)) return made(text, bracket);
+    // `for (a, b` and `[a, b` go on with what stands before the bracket, `[a for a in b` does not.
+    if (!/[\w)\]]\s*$/.test(before) || /\b(for|in)\s*$/.test(before)) {
+      const outside = made(text, bracket);
+      return outside === "start" && !/^\s*(?:\*?\w+\s*,\s*)*\*?$/.test(said) ? undefined : outside;
+    }
     return text[bracket] === "(" && !last(said).trim() ? "argument" : undefined;
   }
   return /^\s*(?:(?:if|elif|else|for|while|with|try|except|finally|def|class)\b.*:\s+)?(?:\*?[\w.]+(?:\[[^\]]*\])?\s*,\s*)*\*?$/.test(said) ? "start" : undefined; // prettier-ignore

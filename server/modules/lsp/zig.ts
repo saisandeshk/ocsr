@@ -3,6 +3,7 @@
 import { readFileSync } from "node:fs";
 import { basename, dirname, relative } from "node:path";
 import { fileURLToPath } from "node:url";
+import type { Whose } from "../../../shared/lsp.ts";
 import type { Around, Place } from "./servers.ts";
 import type { Message } from "./session.ts";
 import { change, closest, type Fix } from "./slips.ts";
@@ -161,11 +162,11 @@ export const around: Record<string, (x: Around) => Promise<Message>> = {
       const additionalTextEdits = imported.test(text) ? undefined : [bring(text)];
       // The server's own snippets take it for granted.
       items = items.map((i) => (/\bstd\./.test(i.textEdit?.newText ?? i.insertText ?? "") ? { ...i, additionalTextEdits } : i)); // prettier-ignore
-      const add = (label: string, full: string, note: string) => {
+      const add = (label: string, full: string, note: string, whose?: Whose) => {
         if (!there.has(label) && label.toLowerCase().startsWith(typed.toLowerCase()))
-          items.push({ label, kind: 9, filterText: label, sortText: "3" + label, labelDetails: { description: note }, textEdit: { range, newText: full }, additionalTextEdits }); // prettier-ignore
+          items.push({ label, kind: 9, filterText: label, sortText: "3" + label, labelDetails: { description: note }, textEdit: { range, newText: full }, additionalTextEdits, whose }); // prettier-ignore
       };
-      if (!imported.test(text)) add("std", "std", '@import("std")');
+      if (!imported.test(text)) add("std", "std", '@import("std")', "known");
       if (typed.length > 2) for (const [name, full] of home) add(name, full, full);
     }
     return { ...r, result: Array.isArray(r.result) ? items : { ...r.result, items } };

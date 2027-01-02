@@ -5,14 +5,12 @@ import type * as M from "monaco-editor/editor/editor.api.js";
 type Item = { position: M.IPosition; completion: M.languages.CompletionItem; resolve(token: M.CancellationToken): Promise<void> }; // prettier-ignore
 type Suggest = M.editor.IEditorContribution & { onWillInsertSuggestItem: M.IEvent<{ item: Item }> };
 
-/** The import that a change has made, in one line. In a list with a name on each line, with the line that begins it. */
-function said(model: M.editor.ITextModel, { range, text }: M.languages.TextEdit | M.editor.ISingleEditOperation) {
-  let n = Math.min(range.startLineNumber + /^\n*/.exec(text ?? "")![0].length, model.getLineCount());
-  const line = { n, text: model.getLineContent(n).trim() };
-  if (!/^\s/.test(model.getLineContent(n))) return line;
-  while (n > 1 && /^\s/.test(model.getLineContent(n))) n--;
-  const head = model.getLineContent(n).trim();
-  return { n: line.n, text: head + line.text.replace(/,$/, "") + (head.endsWith("{") ? "}" : ")") };
+/** What an import says, in one line. In a list with a name on each line, with the line that begins it. */
+function said(lines: string[], n: number) {
+  const text = lines[n].trim();
+  if (!/^\s/.test(lines[n])) return text;
+  const head = lines.slice(0, n).findLast((l) => /^\S/.test(l)) ?? "";
+  return head + text.replace(/,$/, "") + (head.endsWith("{") ? "}" : ")");
 }
 
 export function brought(ed: M.editor.IStandaloneCodeEditor) {
@@ -31,24 +29,19 @@ export function brought(ed: M.editor.IStandaloneCodeEditor) {
   ed.getContribution<Suggest>("editor.contrib.suggestController")?.onWillInsertSuggestItem(async ({ item }) => {
     away();
     const [model, line] = [ed.getModel()!, item.position.lineNumber];
+    const was = new Set(model.getLinesContent());
     // TypeScript and Rust say what a word brings when they are asked for the rest of it.
     if (!item.completion.additionalTextEdits) await item.resolve({ isCancellationRequested: false, onCancellationRequested: () => ({ dispose() {} }) }); // prettier-ignore
     await new Promise((done) => setTimeout(done)); // by then it is written
-    const edit = item.completion.additionalTextEdits?.find((e) => e.range.startLineNumber < line && e.text?.trim());
+    const far = item.completion.additionalTextEdits?.some((e) => e.range.startLineNumber < line && e.text?.trim());
     const now = ed.getPosition()?.lineNumber;
-    if (!edit || !now || ed.getModel() !== model) return;
-    const { n, text } = said(model, edit);
-    if (
-      !text.includes(
-        edit
-          .text!.trim()
-          .split("\n")[0]
-          .replace(/^,\s*|,$/g, ""),
-      )
-    )
-      return; // it did not come, as one has changed something above
-    if (ed.getVisibleRanges().some((r) => r.startLineNumber <= n && n <= r.endLineNumber)) return;
-    says = `\u00a0\u00a0\u00a0+ ${text.slice(0, 90)}`;
+    if (!far || !now || ed.getModel() !== model) return;
+    // Each server cuts its change in its own way. The import is what was not there.
+    const lines = model.getLinesContent();
+    const n = lines.findIndex((l) => l.trim() && !was.has(l));
+    if (n < 0 || n + 1 >= now) return;
+    if (ed.getVisibleRanges().some((r) => r.startLineNumber <= n + 1 && n < r.endLineNumber)) return;
+    says = `\u00a0\u00a0\u00a0+ ${said(lines, n).slice(0, 90)}`;
     put(now);
     late = window.setTimeout(away, 6000);
   });

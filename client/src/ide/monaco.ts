@@ -63,7 +63,12 @@ SuggestWidget.prototype.showSuggestions = function (
 ) {
   const unclear = auto && !!list.items[at] && !chosen(list.items[at]);
   show.call(this, list, at, frozen, auto, none || unclear);
-  if (unclear) this._onDidShow.fire(this);
+  if (!unclear) return;
+  this._onDidShow.fire(this);
+  // What was chosen before may still be about to show what it is, or does so already.
+  this._pendingShowDetails.clear();
+  this._details.hide(true);
+  this.element.domNode.classList.remove("shows-details");
 };
 // Tab takes the first one also before the list is there, and the next one when it is pressed again.
 const TAB = 7; // how Monaco marks what it takes so

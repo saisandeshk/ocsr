@@ -6,6 +6,8 @@ import { fileURLToPath } from "node:url";
 import { cache } from "../../config.ts";
 import { which } from "../../tools.ts";
 import { plainly } from "../../cpp.ts";
+import type { Whose } from "../../../shared/lsp.ts";
+import { foreign } from "../../../shared/ordinary.ts";
 import {
   about,
   elsewhere,
@@ -469,6 +471,22 @@ function calls(r: any) {
   return r;
 }
 
+/** Before each name the server writes in brackets where it has it from. B is all that it has ever read: nothing of that is at hand. */
+const origin = ({ label, ...i }: any) => ({ ...i, label: label.replace(/^\s*\[\w+\]/, ""), far: /^\s*\[[BM]+\]/.test(label) }); // prettier-ignore
+/** Ordinary words that mean one thing in these languages, where nobody has made another. */
+const sure = {
+  c: new Set("abs exit free exp log time assert abort".split(" ")),
+  cpp: new Set("abs exit free exp log vector string array list queue stack map set pair sort max min swap".split(" ")),
+};
+/** Whose a name is that the file does not have. */
+function whose({ label, far, additionalTextEdits: edits }: any, plain: boolean): Whose | undefined {
+  const [, sign] = /^#include ([<"])/.exec(edits?.[0]?.newText ?? "") ?? [];
+  if (!sign) return far || rare.test(label) ? "any" : undefined;
+  const name = label.replace(/^std::/, "");
+  const whose = foreign(name.split("::").at(-1), plain ? sure.c : sure.cpp);
+  return whose === "maybe" && (sign === '"' || homeOf(name) || headerOf.has(name)) ? "known" : whose;
+}
+
 /** Headers in the order in which one meets them. */
 const rank = (h: string) => String(often.cpp.indexOf(h) >>> 0).padStart(10, "0");
 /** Behind std:: stand thousands of names, and the server sends some hundred of them. These are the ones that one meets first. */
@@ -502,7 +520,7 @@ export const around: Record<string, (x: Around) => Promise<Message>> = {
       await new Promise((r) => setTimeout(r, 150));
       r = await ask();
     }
-    const list: any[] = Array.isArray(r.result) ? r.result : (r.result?.items ?? []);
+    const list: any[] = (Array.isArray(r.result) ? r.result : (r.result?.items ?? [])).map(origin);
     if (!m) {
       const plain = inPlainC(path, p);
       const typed = /\w*$/.exec(all.slice(0, character))![0];
@@ -517,7 +535,7 @@ export const around: Record<string, (x: Around) => Promise<Message>> = {
         .flatMap((i) => offer(written(i, known, called), plain, typed.toLowerCase(), before, lines, known))
         // C has no two functions of one name: the other is a macro of the library's.
         .filter((i) => !plain || !/^\w+$/.test(i.label) || (!met.has(i.label) && met.add(i.label)));
-      const items = familiar(offered, known);
+      const items = familiar(offered, known).map(({ far, ...i }) => ({ ...i, whose: inside ? undefined : whose({ ...i, far }, plain) })); // prettier-ignore
       if (!typed && /\bstd::$/.test(before)) items.push(...everyday(lines, params.position, items));
       return { ...r, result: Array.isArray(r.result) ? items : r.result && { ...r.result, items } };
     }
