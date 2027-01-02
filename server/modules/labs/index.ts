@@ -36,6 +36,7 @@ export default function (app: App) {
   const spaces = app.use<Workspaces>("workspaces");
   const pythons = () => app.use<Pythons>("pythons");
   const running = new Map<string, { action: LabAction; since: number; p?: ChildProcess; stopped?: boolean }>();
+  /** How often each has been judged to its end. */ const ended = new Map<string, number>();
   /** What the last action said, and the attempt that it left: with another one, from a terminal, it is out of date. */
   const said = new Map<string, { text: string; attempt?: number; refused: boolean }>();
   const code = (course: string) => join(lib.trees.courses!.where, "courses", course, "code");
@@ -201,13 +202,15 @@ export default function (app: App) {
     const x = lab(ref);
     const w = placeOf(x.course);
     const lacks = lacking(x.course);
+    const before = ended.get(ref);
     const s =
       known ??
       (w && !lacks && existsSync(join(spaces.dir(w), ".lab")) ? await bridge(x.course, w, ["state", x.id]) : {});
+    // It was judged to its end while this was asked. The answer may be from before, and would pass for how it ended.
+    if (!known && ended.get(ref) !== before) return state(ref);
     // It may have been passed in a terminal.
     if (s.passed && !app.use<Progress>("progress").all()[ref]?.passed)
       app.use<Progress>("progress").mark(ref, "passed");
-    // It may have come to its end while this was asked.
     const now = running.get(ref);
     const [last] = s.attempts ?? [];
     const own = said.get(ref);
@@ -271,6 +274,7 @@ export default function (app: App) {
     running.set(x.ref, job);
     const tell = async (text: string, known?: Partial<LabState>, before?: number | null) => {
       running.delete(x.ref);
+      ended.set(x.ref, (ended.get(x.ref) ?? 0) + 1);
       const now: Partial<LabState> =
         known ?? (await bridge(x.course, w, ["state", x.id]).catch(() => ({ begun: true })));
       const last = now.attempts?.[0];

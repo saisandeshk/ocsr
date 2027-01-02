@@ -44,7 +44,9 @@ class Board:
     def families_of(self, n): return []
     def has_pass(self, i, action): return any(r["action"] == action and r["status"] == "pass" for r in self.attempts(i))
     def finals_used(self, i): return sum(r["action"] == "final" for r in self.attempts(i))
-    def unlocked(self, i): return False
+    def unlocked(self, i):  # with .lab/slow, who only asks where a lab stands hears it late
+        if sys.argv[1:2] == ["state"] and (paths.lab_home() / ".lab/slow").exists(): time.sleep(0.4)
+        return False
     def revealed(self, i): return (paths.lab_home() / f".lab/revealed-{i}").exists()
 def scoreboard(): return Board()
 def lab_folder(x): return paths.lab_home() / "labs" / x.id

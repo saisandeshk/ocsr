@@ -133,6 +133,26 @@ test("starting one makes the workspace of the course, and what it says fails fir
   assert.equal((await d.api("GET", "/workspaces")).data.filter((w: any) => w.labs).length, 1);
 });
 
+test("who asks while a lab is judged hears that it is, or how it ended, and nothing from before", async () => {
+  await d.api("POST", "/lab/start", { ref: ROW });
+  const had = (await state(ROW)).attempts.length;
+  const slow = join(d.home, "workspaces/lamps/.lab/slow");
+  writeFileSync(slow, "");
+  for (let n = 1; n <= 2; n++) {
+    assert.equal((await d.api("POST", "/lab/do", { ref: ROW, action: "submit" })).status, 200);
+    // Four who ask again as soon as they have heard, so that some question is always under way when it ends.
+    const asks = async (_: unknown, i: number) => {
+      await new Promise((r) => setTimeout(r, i * 100));
+      for (;;) {
+        const s = await state(ROW);
+        if (!s.running) return s.attempts.length;
+      }
+    };
+    assert.deepEqual(await Promise.all([1, 2, 3, 4].map(asks)), Array(4).fill(had + n));
+  }
+  rmSync(slow);
+});
+
 test("one with a score is judged by its program alone, and its command works in a terminal", async () => {
   const { data: s } = await d.api("POST", "/lab/start", { ref: LIGHT });
   assert.deepEqual(s, { workspace: "lamps", open: ["labs/01B/solution.py"], forge: null });
