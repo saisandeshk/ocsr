@@ -61,7 +61,7 @@ test("starting one makes the workspace of the course, and what it says fails fir
   assert.deepEqual((await state(ROW)).begun, false);
   const { data: s } = await d.api("POST", "/lab/start", { ref: ROW });
   assert.equal(s.workspace, "lamps");
-  assert.deepEqual(s.open, ["labs/01A/row.py", "labs/01A/look.py"], "the one with the gap to fill first");
+  assert.deepEqual(s.open, ["labs/01A/row.py"], "the one with the gap to fill, and none that its page is silent about");
   const dir = join(d.home, "workspaces/lamps");
   assert.ok(!existsSync(join(dir, "src")), "a course without a library that grows has no place for one");
   const file = join(dir, "labs/01A/row.py");

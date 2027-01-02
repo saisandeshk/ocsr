@@ -3,7 +3,7 @@
 // `lab` does in a terminal is the same, and the tests that are hidden, the budgets and the scores are labkit's business alone (bridge.py).
 import { execFile, spawn, type ChildProcess } from "node:child_process";
 import { chmodSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
-import { basename, join } from "node:path";
+import { join } from "node:path";
 import { brief, coursesOf } from "../../../shared/courses.ts";
 import { blankLab, type LabAction, type LabState } from "../../../shared/labs.ts";
 import type { App } from "../../app.ts";
@@ -15,6 +15,7 @@ import type { Content } from "../content/index.ts";
 import type { LabAt } from "../content/labs.ts";
 import type { Progress } from "../progress.ts";
 import type { Workspaces } from "../workspaces.ts";
+import { begins, named } from "./begins.ts";
 
 /** How the programs of a course are run here: labkit, its Python and the environment that the course asks for. */
 export type Setting = { python: string; env: Record<string, string> };
@@ -134,6 +135,13 @@ export default function (app: App) {
     return id;
   }
 
+  /** What changes the workspace of a course takes turns: two windows, or two quick clicks, would be in each other's way, in git too. */
+  const turns = new Map<string, Promise<unknown>>();
+  function inTurn<T>(course: string, f: () => Promise<T>): Promise<T> {
+    const mine = (turns.get(course) ?? Promise.resolve()).then(f, f);
+    turns.set(course, mine);
+    return mine;
+  }
   /** One answer of labkit. What it says besides goes to the desk's log. */
   async function bridge(
     course: string,
@@ -215,45 +223,19 @@ export default function (app: App) {
   app.route("POST", "/api/lab/start", async (c) => {
     const { ref, again } = await c.json();
     const x = lab(String(ref));
-    const w = await place(x.course);
-    const here = join(spaces.dir(w), "labs", x.id);
-    const r =
-      existsSync(here) && !again
-        ? { code: 0, forge: null }
-        : await bridge(x.course, w, ["start", x.id, ...(again ? ["again"] : [])]);
-    if (r.code) throw new Fail(400, r.text.replace(/^error: /, ""));
-    app.use<Progress>("progress").mark(x.ref, "opened");
-    return { workspace: w, open: begins(here, x), forge: r.forge };
+    return inTurn(x.course, async () => {
+      const w = await place(x.course);
+      const dir = spaces.dir(w);
+      let forge: string | null = null;
+      if (again || !existsSync(join(dir, "labs", x.id))) {
+        const r = await bridge(x.course, w, ["start", x.id, ...(again ? ["again"] : [])]);
+        if (r.code) throw new Fail(400, r.text.replace(/^error: /, ""));
+        forge = r.forge;
+      } else if (named(x).some((f) => !existsSync(join(dir, f)))) await bridge(x.course, w, ["make", x.id]);
+      app.use<Progress>("progress").mark(x.ref, "opened");
+      return { workspace: w, open: begins(dir, x, join(lib.trees.courses!.where, x.dir)), forge };
+    });
   });
-  /** What stands in front when a lab is opened: the code that it is about, and no more than three files of it. */
-  function begins(here: string, x: LabAt): string[] {
-    const walk = (dir: string, deep: number): string[] =>
-      (existsSync(join(here, dir)) ? readdirSync(join(here, dir), { withFileTypes: true }) : []).flatMap((e) =>
-        e.isDirectory()
-          ? deep &&
-            !/^(visible|visible_tests|solution|data|fixtures|regression_tests|tests|__pycache__|\..*)$/.test(e.name)
-            ? walk(join(dir, e.name), deep - 1)
-            : []
-          : [join(dir, e.name)],
-      );
-    const readme = readFileSync(join(lib.trees.courses!.where, x.dir, "README.md"), "utf8");
-    // The one with the gap to fill comes first, or the one that the lab names, then the others in the order in which it speaks of them.
-    const at = (f: string) => {
-      const [named, spoken] = [readme.indexOf(`labs/${x.id}/${f}`), readme.indexOf(`\`${f}`)];
-      const gap =
-        /\.(py|c|s|S)$/.test(f) &&
-        /raise NotImplementedError|^\s*\.\.\.\s*$|TODO/m.test(readFileSync(join(here, f), "utf8"));
-      const aside = basename(f) === "entry.py" ? 1e8 : /\.(md|toml|h)$/.test(f) ? 1e7 : 0;
-      const yours = new RegExp(`\`${f.replaceAll(".", "\\.")}\` *\\| *[Yy]our file`).test(readme);
-      return aside + (f === x.main || gap || yours ? -1 : named >= 0 ? named : spoken >= 0 ? 1e6 + spoken : 1e9);
-    };
-    const code = walk("", 0);
-    return (code.some((f) => /\.(py|c|s|S|sh)$/.test(f)) ? code : walk("", 2))
-      .filter((f) => /\.(py|c|h|s|S|sh|toml|md)$/.test(f) && !/^(README|conftest|__init__)/.test(basename(f)))
-      .sort((a, b) => at(a) - at(b))
-      .slice(0, 3)
-      .map((f) => `labs/${x.id}/${f}`);
-  }
   app.route("POST", "/api/lab/do", async (c) => {
     const { ref, action } = await c.json();
     const x = lab(String(ref));
@@ -287,9 +269,10 @@ export default function (app: App) {
   /** The course's library in place of one's own, which git keeps. */
   app.route("POST", "/api/lab/forge", async (c) => {
     const x = lab(String((await c.json()).ref));
-    const w = await place(x.course);
-    const r = await bridge(x.course, w, ["forge", x.id]);
-    return { stage: r.forge };
+    return inTurn(x.course, async () => {
+      const r = await bridge(x.course, await place(x.course), ["forge", x.id]);
+      return { stage: r.forge };
+    });
   });
   app.route("POST", "/api/lab/unlock", async (c) => {
     const x = lab(String((await c.json()).ref));

@@ -2,6 +2,7 @@
 
     bridge.py home                          the workspace LAB_HOME, made where there is none yet
     bridge.py start 06A [again]             the handout into labs/06A
+    bridge.py make 06A                      the files that are to be written and have gone since
     bridge.py forge 06A                     the course's forge as it is before that part, in place of one's own, which git keeps
     bridge.py test | submit | final | grade 06A
     bridge.py unlock 06A                    the solution into labs/06A/solution, when it may be read
@@ -83,25 +84,52 @@ def commit(message, *folders):
     run("commit", "-q", "-m", message, "--", *folders)
 
 
-def take_forge(it, only_if_untouched):
-    """Puts the course's forge into src/. Returns the stage that was taken: "07.09"."""
-    source, mine, note = stage(it), paths.lab_home() / "src" / "forge", paths.lab_home() / ".lab" / "forge-as-taken"
-    if source is None or source.parent.name == "00.00":
-        return None
-    now = print_of(mine) if mine.is_dir() else ""
+def mine():
+    """One's own library, and the note of what it was like when it came from the course."""
+    return paths.lab_home() / "src" / "forge", paths.lab_home() / ".lab" / "forge-as-taken"
+
+
+def untouched():
+    """Whether nobody has written on the library yet."""
+    forge, note = mine()
     first = paths.code_dir() / "forge" / "stages" / "00.00" / "forge"
     known = {"", print_of(first) if first.is_dir() else "", note.read_text().split()[-1] if note.is_file() else ""}
-    if only_if_untouched and now not in known:
+    return (print_of(forge) if forge.is_dir() else "") in known
+
+
+def take_forge(it, only_if_untouched):
+    """Puts the course's forge into src/. Returns the stage that was taken: "07.09"."""
+    source, (forge, note) = stage(it), mine()
+    if source is None or source.parent.name == "00.00":
         return None
-    if now == print_of(source):
+    fresh = untouched()
+    if only_if_untouched and not fresh or forge.is_dir() and print_of(forge) == print_of(source):
         return None
-    if now not in known:
+    if not fresh:
         commit(f"My forge, before the course's of stage {source.parent.name} takes its place", "src/forge")
-    shutil.rmtree(mine, ignore_errors=True)
-    shutil.copytree(source, mine, ignore=shutil.ignore_patterns("__pycache__"))
-    note.write_text(f"{source.parent.name} {print_of(mine)}\n")
+    shutil.rmtree(forge, ignore_errors=True)
+    shutil.copytree(source, forge, ignore=shutil.ignore_patterns("__pycache__"))
+    note.write_text(f"{source.parent.name} {print_of(forge)}\n")
     commit(f"The course's forge, stage {source.parent.name}", "src/forge")
     return source.parent.name
+
+
+@contextlib.contextmanager
+def adding(it):
+    """labkit puts files that are to be written into the library. As long as they are all that is new there, it is still the course's own."""
+    forge, note = mine()
+    fresh = it.handout.target == "forge" and untouched()
+    yield
+    if fresh and not untouched():
+        note.write_text(f"{note.read_text().split()[0] if note.is_file() else '00.00'} {print_of(forge)}\n")
+        commit(f"Lab {it.id}: where it is written", "src/forge")
+
+
+def make(it):
+    """The files that are to be written, where one is missing. A course may come with a labkit that does not know them."""
+    if hasattr(workspace, "make_missing"):
+        with adding(it):
+            workspace.make_missing(it)
 
 
 def spec(it):
@@ -143,16 +171,23 @@ def main(what, *rest):
     if what == "state":
         return state(it)
     if what == "start":
-        folder = workspace.lab_folder(it)
-        if folder.is_dir() and rest[1:] == ("again",):
+        again = rest[1:] == ("again",)
+        if workspace.lab_folder(it).is_dir() and again:
             commit(f"Lab {it.id}, before its handout is put there again", f"labs/{it.id}")
-        code, text = lab("start", it.id, *(["--force"] if rest[1:] == ("again",) else []))
+        # The library comes first: the lab adds to it what is to be written.
+        taken = take_forge(it, True)
+        with adding(it):
+            code, text = lab("start", it.id, *(["--force"] if again else []))
         if not code:
             commit(f"Lab {it.id}: the handout", f"labs/{it.id}")
-        files = sorted(str(p.relative_to(folder)) for p in folder.rglob("*") if p.is_file() and "__pycache__" not in p.parts) if folder.is_dir() else []
-        return {"code": code, "text": text, "files": files[:400], "forge": None if code else take_forge(it, True)}
+        return {"code": code, "text": text, "forge": taken}
+    if what == "make":
+        make(it)
+        return {}
     if what == "forge":
-        return {"code": 0, "text": "", "forge": take_forge(it, False)}
+        taken = take_forge(it, False)
+        make(it)
+        return {"code": 0, "text": "", "forge": taken}
     if what == "unlock":
         code, text = lab("unlock", it.id)
         folder = workspace.lab_folder(it) / "solution"

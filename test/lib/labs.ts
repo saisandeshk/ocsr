@@ -54,6 +54,7 @@ def start(x, force):
     to = lab_folder(x)
     if to.exists() and not force: raise WorkspaceError(f"labs/{x.id} already exists")
     shutil.copytree(x.dir / "handout", to, dirs_exist_ok=True)
+    shutil.copy2(x.dir / "README.md", to / "README.md")
 `,
   [kit + "cli.py"]: `import json, os, shutil, subprocess, sys, tempfile, time
 from pathlib import Path
