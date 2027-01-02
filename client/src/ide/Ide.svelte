@@ -30,7 +30,6 @@
   import Pane from "./Pane.svelte";
   import StatusBar from "./StatusBar.svelte";
   import { starters } from "./starters";
-  let seen = $state<Record<string, boolean>>({});
   /** How wide it is, or was when it was last to be seen. While one only reads, the editor waits as it is. */
   let width = $state(800);
   let files = $state<Files>();
@@ -40,6 +39,13 @@
   const showing = $derived(narrow ? peek : !!desk.ws?.ide.files);
   const list = $derived(panels.filter((p) => p.when?.() ?? true));
   const open = $derived(list.find((p) => p.id === ide.panel));
+  const opened = new Set<string>();
+  /** The panels that were open once stay as they are. They follow `open` at once: an effect that came later would change the list in
+   *  the middle of a layout that is being swapped for the one of a narrow window, and Svelte stumbles over that. */
+  const kept = $derived.by(() => {
+    if (open) opened.add(open.id);
+    return list.filter((p) => opened.has(p.id));
+  });
   const side = $derived(prefs.panelSide === "right");
   const two = $derived(ide.groups.length > 1);
   // The panels are fetched while nothing else happens. Then each opens at once and takes the first letter typed, and a tunnel
@@ -71,9 +77,6 @@
   const blank = $derived(ide.ready && !two && !ide.groups[0].tabs.length);
   const share = $derived(side ? 0.58 : (open?.share ?? 0.62));
   const place = $derived(side ? "panelx" : open?.share ? `panel-${open.id}` : "panel");
-  $effect(() => {
-    if (open) seen[open.id] = true;
-  });
   const show = (on: boolean) => {
     if (narrow) peek = on;
     else desk.set({ ide: { ...desk.ws!.ide, files: on } });
@@ -450,7 +453,7 @@
         onclick={() => setPref("panelSide", side ? "bottom" : "right")}
       /><Button look="quiet" size="s" icon={X} label="Hide" keys="Mod+J" onclick={() => ide.hide()} />
     </div>
-    {#each list.filter((p) => seen[p.id]) as p (p.id)}<div class="body" hidden={p.id !== ide.panel} role="tabpanel">
+    {#each kept as p (p.id)}<div class="body" hidden={p.id !== ide.panel} role="tabpanel">
         <Lazy load={p.load} props={{ active: p.id === ide.panel }} />
       </div>{/each}
   </div>

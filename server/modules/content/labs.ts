@@ -16,6 +16,8 @@ export type LabAt = LabInfo & {
   /** The tests that the reader may see, a folder of pytest files. */ visible?: string;
   /** How long they may take, in seconds. */ limit: number;
   /** The file that is to be written, where the lab names one. */ main?: string;
+  /** All that is to be written, the one to begin with first, where the lab says so: in its own folder, or in src/forge/. */
+  write: string[];
 };
 /** As much of TOML as a lab.toml has: `key = "text"`, a number, or a list of texts in one line, under [part]. */
 function toml(text: string) {
@@ -62,6 +64,7 @@ export function readLabs(tree: Tree, c: Course): LabAt[] {
           main:
             // An "entry" only hands the lab what the reader has written.
             t["entry.module"] && t["entry.module"] !== "entry" ? `${t["entry.module"]}.py` : undefined,
+          write: [t["handout.write"] ?? []].flat().filter((f) => !/^\/|(^|\/)\.\.(\/|$)/.test(f)),
         };
       })
       // The capstones, C1 and on, stand after the parts.

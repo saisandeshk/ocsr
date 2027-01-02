@@ -25,7 +25,7 @@
   import Change from "./Change.svelte";
   import { clueOf } from "./clue";
   import { openHunt, thing } from "./hunts.svelte";
-  import Said from "./Said.svelte";
+  import Said from "../../ui/Said.svelte";
   let { source, active }: { source: Source; active: boolean } = $props();
   const ref = untrack(() => source.ref!);
   let h = $state.raw<HuntPage>();

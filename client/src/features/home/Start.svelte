@@ -78,11 +78,8 @@
       const [{ starters }, { ide }] = await Promise.all([import("../../ide/starters"), import("../../ide/ide.svelte")]);
       const s = /\.h(pp)?$/.test(first) ? undefined : starters[langOf(first)];
       await api.put(`/workspaces/${id}/file/${encodeURIComponent(first)}`, { text: s?.text ?? "" });
-      const group = { tabs: [first], active: first, places: s?.at ? { [first]: [...s.at, 1] } : {} };
-      await api.patch("/workspaces/" + id, {
-        ide: { tabs: [first], active: first, groups: [group] },
-        side: "code",
-      });
+      await api.patch("/workspaces/" + id, { side: "code" });
+      void ide.openIn(id, [first], { at: () => (s?.at ? { line: s.at[0], column: s.at[1] } : {}) });
       ide.ahead.expect(first);
     }
     go("/w/" + id);

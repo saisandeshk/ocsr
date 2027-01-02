@@ -3,7 +3,7 @@
 One JSON line in, {"id", "dir", "files", "limit"}; JSON lines out, {"id", "test": {...}} for each test and {"id", "done": ...} at the end.
 For a test that fails it says what was called, with what, what came back, and what was expected, without anyone reading a traceback.
 """
-import ast, contextlib, ctypes, functools, inspect, io, json, os, re, resource, select, shlex, signal, sys, time, traceback, types
+import ast, contextlib, ctypes, functools, inspect, io, itertools, json, os, re, resource, select, shlex, signal, sys, time, traceback, types
 
 sys.path[:0] = [(here := os.path.dirname(os.path.abspath(__file__))), os.path.join(here, "../../../native/along")]; import box, ocsr_shapes; del sys.path[:2]  # noqa: E401,E402,E702 — before any folder of the reader's is looked at
 
@@ -102,7 +102,7 @@ def spoken(name):
 
 
 class Watch:
-    def __init__(self, send, folder, own, top): self.send, self.folder, self.own, self.top, self.compared, self.calls, self.began, self.cause, self.made, self.failed, self.told = send, folder, own, top, None, [], 0, None, [], False, False
+    def __init__(self, send, folder, own, top, given=()): self.given = set(given); self.send, self.folder, self.own, self.top, self.compared, self.calls, self.began, self.cause, self.made, self.failed, self.told = send, folder, own, top, None, [], 0, None, [], False, False
 
     # What the solution was asked, and what it said. The tests see the module itself through this, with its variables as they are
     # now, and may replace things in it; the solution's own calls to itself are not watched.
@@ -168,12 +168,13 @@ class Watch:
     def why(self, info, item):
         e, tb, frames = info.value, info.tb, []
         while tb: frames.append((tb.tb_frame, tb.tb_lineno)); tb = tb.tb_next
-        here = [(f, n) for f, n in frames if (p := f.f_code.co_filename).startswith(self.top + "/") and "/site-packages/" not in p and os.path.basename(p) not in HARNESS]; t = {}
+        here = [(f, n) for f, n in frames if (p := f.f_code.co_filename).startswith(self.top + "/") and "/site-packages/" not in p and os.path.basename(p) not in HARNESS and p not in self.given]; t = {}
         # What lies in another folder of the project is what the tests are about.
         own = lambda f: not f.f_code.co_filename.startswith(self.folder + "/") or os.path.basename(f.f_code.co_filename) in self.own
         test = next(((f, n) for f, n in reversed(here) if not own(f)), None); mine = next(((f, n) for f, n in reversed(here) if own(f)), None)
         if test: t["at"] = {"path": os.path.relpath(test[0].f_code.co_filename, self.folder), "line": test[1]}
         if mine: t["own"] = {"path": os.path.relpath(mine[0].f_code.co_filename, self.folder), "line": mine[1]}
+        elif test and (f := self.asked(test[0], test[1], own)): t["from"] = {"path": os.path.relpath(f.co_filename, self.folder), "line": f.co_firstlineno}
         if self.calls: t["call"], t["returned"] = self.calls[-1][0], self.calls[-1][1]
         # The kit of the labs in C starts the reader's program itself, and knows what it gave it.
         given = getattr(sys.modules.get("kit"), "last", None) or {}; t.update({k: str(given[k])[:4000] for k in ("args", "stdin", "call", "returned") if given.get(k)})
@@ -193,6 +194,24 @@ class Watch:
             m = str(e).split("\n"); t["message"] = "\n".join(x for x in m if not re.match(r"^(assert |\s*\+\s+where|\s+\+)", x))[:STORY].strip()
         return t
 
+    def asked(self, frame, line, own):
+        """Of the reader's functions the one that a test has used last, up to the line where it failed: its answer is what is wrong."""
+        try:
+            tree = ast.parse(open(frame.f_code.co_filename).read()); names = {**frame.f_globals, **frame.f_locals}
+            test = max((n for n in ast.walk(tree) if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and n.lineno <= line <= n.end_lineno), key=lambda n: n.lineno)
+            used = sorted((n for n in ast.walk(test) if isinstance(n, (ast.Name, ast.Attribute)) and n.lineno <= line), key=lambda n: (n.lineno, n.col_offset), reverse=True)
+            # `solve`, or `mine.solve` where `mine` is a module, a class or an object of one.
+            used = [names.get(n.id) if isinstance(n, ast.Name) else getattr(names.get(n.value.id), n.attr, None) if isinstance(n.value, ast.Name) else None for n in used]
+
+            def mine(f):
+                for g in (getattr(f, "__init__", None), *vars(f).values()) if inspect.isclass(f) else (f,):
+                    g = inspect.unwrap(g) if callable(g) else None; code = getattr(getattr(g, "__func__", g), "__code__", None)
+                    if code and code.co_filename.startswith(self.top + "/") and code.co_filename not in self.given and "/site-packages/" not in code.co_filename and own(types.SimpleNamespace(f_code=code)): return code
+            # A test that only uses a helper of its own holds an object of the reader's, or the helper knows what it asks.
+            behind = (f.__globals__.get(x) for f in used if inspect.isfunction(f) for x in reversed(f.__code__.co_names))
+            return next(filter(None, map(mine, itertools.chain(used, map(type, used), behind))), None)
+        except Exception: return None  # noqa: BLE001
+
     def sides(self, frame, line):
         try:
             tree = ast.parse(open(frame.f_code.co_filename).read()); a = next(n for n in ast.walk(tree) if isinstance(n, ast.Assert) and n.lineno <= line <= (n.end_lineno or n.lineno)); c = a.test
@@ -209,7 +228,7 @@ def work(q, w):
     os.setpgid(0, 0); resource.setrlimit(resource.RLIMIT_CORE, (1, resource.getrlimit(resource.RLIMIT_CORE)[1])); os.chdir(q.get("cwd") or folder); sys.path[:0] = [folder, *map(os.path.realpath, q["above"])]; null = os.open(os.devnull, os.O_RDWR)
     for fd in (0, 1, 2): os.dup2(null, fd)
     sys.stdout, sys.stderr, sys.stdin = io.TextIOWrapper(os.fdopen(1, "wb", 0), write_through=True), io.TextIOWrapper(os.fdopen(2, "wb", 0), write_through=True), open(0)
-    sys.dont_write_bytecode = True; os.environ.update(q.get("env") or {}); watch = Watch(send, folder, set(q.get("own") or ["solution.py"]), os.path.realpath(q["top"]))
+    sys.dont_write_bytecode = True; os.environ.update(q.get("env") or {}); watch = Watch(send, folder, set(q.get("own") or ["solution.py"]), os.path.realpath(q["top"]), map(os.path.realpath, q.get("given") or []))
     ocsr_shapes.begin([], folder)
     if q.get("boxed") and not box.close([folder]): send({"broken": "Linux on this machine cannot shut these tests in, so they were not run."}); send({"done": 0}); pipe.close(); os._exit(0)
     if os.path.exists("_load.py"):
@@ -224,25 +243,35 @@ def work(q, w):
     # What stops pytest before it has looked at a test, such as a conftest.py that cannot be loaded, it only prints.
     with contextlib.redirect_stderr(loud): code = pytest.main(["-p", "no:cacheprovider", "-p", "no:terminal", "--rootdir", folder, "--confcutdir", q["top"], "-c", os.devnull, "--override-ini", ours, *(os.path.join(folder, f) for f in q["files"])], plugins=[watch])
     if code == 4 and not watch.told: send({"broken": watch.tidy(loud.getvalue()), "cause": "\n".join(l[4:] for l in loud.getvalue().split("\n") if l.startswith("E   "))})
-    send({"shapes": watch.made}); send({"done": int(code), "ms": round((time.time() - t) * 1000, 1)}); pipe.close(); os._exit(0)
+    send({"shapes": watch.made}); send({"done": int(code), "ms": round((time.time() - t) * 1000, 1)}); pipe.close()
+    while True: signal.pause()  # it is ended from outside, together with what its tests have started and not ended
 
 
 running = {}
 PAGE = os.sysconf("SC_PAGE_SIZE")
 
 
+def tree(pid):
+    """A process, all that it has started, and what those have."""
+    every = [pid]
+    for p in every:
+        try:
+            for t in os.listdir(f"/proc/{p}/task"):
+                with open(f"/proc/{p}/task/{t}/children") as f: every += map(int, f.read().split())
+        except (OSError, ValueError): pass  # it has just ended, or this is no Linux
+    return every
+
+
 def memory(pid, exactly=False):
     """The kilobytes that a process holds with all that it has started. What they share is counted once if it has to be exact."""
-    every, kb = [pid], 0
-    for p in every:
+    kb = 0
+    for p in tree(pid):
         try:
             if exactly:
                 with open(f"/proc/{p}/smaps_rollup") as f: kb += sum(int(l.split()[1]) for l in f if l.startswith("Pss:"))
             else:
                 with open(f"/proc/{p}/statm") as f: kb += int(f.read().split()[1]) * PAGE >> 10
-            for t in os.listdir(f"/proc/{p}/task"):
-                with open(f"/proc/{p}/task/{t}/children") as f: every += map(int, f.read().split())
-        except (OSError, ValueError): pass  # it has just ended, or this is no Linux
+        except (OSError, ValueError): pass
     return kb
 
 
@@ -288,7 +317,8 @@ def main():
                 if d:
                     x["rest"] = x.get("rest", b"") + d; *lines, x["rest"] = x["rest"].split(b"\n")
                     for l in lines:
-                        if b'"done"' in l: x["said"] = True
+                        # A server that is left would hold its port at the next check.
+                        if b'"done"' in l and "done" in json.loads(l): x["said"] = True; kill(x)
                         out.write(l.decode() + "\n")
                 else:
                     os.close(fd); del running[fd]; _, st = os.waitpid(x["pid"], 0)
@@ -299,8 +329,10 @@ def main():
 
 
 def kill(x):
-    for f in (os.killpg, os.kill):
-        try: f(x["pid"], signal.SIGKILL)
+    """Ends a test with all that it has started, also what has a session of its own, which a signal to the group does not reach."""
+    every = tree(x["pid"])
+    for f, p in ((os.killpg, x["pid"]), *((os.kill, p) for p in every)):
+        try: f(p, signal.SIGKILL)
         except OSError: pass
 
 

@@ -16,10 +16,10 @@ class Beside {
   private stop: AbortController | null = null;
 
   listen() {
-    on("checked", (e: { path: string; result: Checked }) => void this.look(e.path, e.result));
+    on("checked", (e: { path: string; result: Checked; file: string }) => void this.look(e.path, e.result, e.file));
   }
   /** Asked for, it begins with the check that is there. */
-  async toggle(path: string, result?: Checked) {
+  async toggle(path: string, result?: Checked, file = path) {
     if (this.on) {
       this.stop?.abort();
       this.said = null;
@@ -27,11 +27,12 @@ class Beside {
     }
     if (!(await asking.helped())) return;
     asking.choose({ beside: true });
-    if (result) await this.look(path, result);
+    if (result) await this.look(path, result, file);
   }
-  private async look(path: string, r: Checked) {
+  /** `file`: the program to look at. A lab has several, and is checked by its folder. */
+  private async look(path: string, r: Checked, file: string) {
     const ws = desk.ws?.id;
-    const text = (await ide.text(path)) ?? "";
+    const text = (await ide.text(file)) ?? "";
     const key = `${ws}/${path}`;
     const before = this.was.get(key);
     this.was.set(key, text);
@@ -54,9 +55,9 @@ class Beside {
     const parts = [
       { kind: "page" as const, title: r.title ?? "The exercise", text: task.slice(0, 7000) },
       ...(before !== undefined && before !== text
-        ? [{ kind: "code" as const, title: `${path} at the check before`, text: numbered(before) }]
+        ? [{ kind: "code" as const, title: `${file} at the check before`, text: numbered(before) }]
         : []),
-      { kind: "code" as const, title: `${path} now`, text: numbered(text) },
+      { kind: "code" as const, title: `${file} now`, text: numbered(text) },
       {
         kind: "tests" as const,
         title: `${r.passed} of ${r.total} pass`,

@@ -7,6 +7,7 @@
     ChevronRight,
     Ellipsis,
     Eye,
+    FileCode,
     Flag,
     Lock,
     Play,
@@ -14,19 +15,19 @@
     Square,
     X,
   } from "@lucide/svelte";
-  import { gathered, type LabAction } from "../../../../shared/labs";
+  import { gathered, placeOf, type LabAction } from "../../../../shared/labs";
   import type { Doc } from "../../../../shared/types";
-  import { run } from "../../core/commands.svelte";
   import { desk } from "../../core/desk.svelte";
   import { ide } from "../../ide/ide.svelte";
   import Button from "../../ui/Button.svelte";
   import Menu from "../../ui/Menu.svelte";
+  import Said from "../../ui/Said.svelte";
   import { when } from "../../ui/ago";
   import { pretty } from "../../ui/tip";
   import { checker } from "../practice/checker.svelte";
   import { runner } from "../run/run.svelte";
-  import { openDoc } from "../search/open";
-  import { figure, labs, rowsOf, verdict } from "./labs.svelte";
+  import { labs } from "./labs.svelte";
+  import { doing, figure, rowsOf, verdict } from "./says";
   let { d }: { d: Doc } = $props();
   const s = $derived(labs.state(d.ref));
   const kind = $derived(d.lab!.kind);
@@ -37,20 +38,14 @@
   const here = $derived(!!s.workspace && desk.ws?.id === s.workspace);
   const passed = $derived(labs.passed(d.ref));
   /** What the desk's own check of the open tests says about the code as it is now. */
+  const place = $derived(placeOf(d.ref));
   const open = $derived.by(() => {
-    if (!here || checker.stale) return;
-    const r = Object.values(checker.results).findLast((x) => x.ref === d.ref && x.total);
-    return r && { passed: r.passed, total: r.total };
+    const r = here && checker.holds(place) ? checker.results[place] : undefined;
+    return r?.total ? { passed: r.passed, total: r.total } : undefined;
   });
   const rows = $derived(rowsOf(d, s, open));
-  const said = $derived(verdict(s));
-  const ready = $derived(open ? open.passed === open.total : s.attempts[0]?.status === "pass");
-  const VERBS: Record<LabAction, string> = {
-    test: "Trying it",
-    submit: "Judging it",
-    final: "Scoring it on the hidden data",
-    grade: "Checking the report",
-  };
+  const said = $derived(verdict(s, open));
+  const ready = $derived(open ? open.passed === open.total : !!said?.ok);
   let now = $state(Date.now());
   $effect(() => {
     if (!s.running) return;
@@ -59,10 +54,10 @@
   });
   const judge = (a: LabAction) => void labs.judge(d.ref, a);
   /** The open tests: here, where a failing one shows what was called and what came back, or by the program of the course. */
-  const check = () => (d.lab!.tests ? void run("check") : judge("test"));
+  const check = () => (d.lab!.tests ? void checker.ofLab(d.ref) : judge("test"));
   const last = $derived(kind === "open" ? "grade" : "submit");
-  /** What has been handed in keeps to its budgets: now the score on the hidden data decides. */
-  const saved = $derived(s.decides === "final" && s.attempts.find((a) => a.action === "submit")?.status === "pass");
+  /** What was handed in last is good enough for the score on the hidden data, which decides. */
+  const saved = $derived(s.decides === "final" && s.attempts[0]?.action === "submit" && !!said?.ok);
   /** Hidden tests that failed when it was handed in last. */
   const missed = $derived.by(() => {
     const h = s.attempts.find((a) => a.action === "submit" && a.status !== "error")?.counts.heldback;
@@ -79,7 +74,7 @@
           },
         ]
       : []),
-    { label: "Put the handout there again", run: () => void labs.start(d.ref, true) },
+    { label: "Put the handout there again", run: () => void labs.start(d.ref, { again: true }) },
   ]);
 </script>
 
@@ -111,11 +106,18 @@
         look={ready || passed ? "line" : "path"}
         size="l"
         icon={Check}
-        busy={checker.busy}
-        disabled={!!s.running}
+        busy={checker.checking === place}
+        disabled={!!s.running && !d.lab!.tests}
         onclick={check}
       >
-        {d.lab!.tests ? "Check" : "Try it"}<kbd aria-hidden="true">{pretty("Alt+T")}</kbd>
+        {d.lab!.tests
+          ? "Check"
+          : "Try it"}<!-- With another lab's file in front the keys mean that one.
+        -->{#if checker.meant === place}<kbd
+            aria-hidden="true"
+          >
+            {pretty("Alt+T")}
+          </kbd>{/if}
       </Button><Button
         look={ready && !passed && !saved ? "path" : "line"}
         size="l"
@@ -126,18 +128,28 @@
           : "The hidden part too. It is written down, and may be done as often as you like"}
         onclick={() => judge(last)}
       >
-        {kind === "open" ? "Grade it" : "Submit"}<kbd aria-hidden="true">{pretty("Alt+Y")}</kbd>
+        {kind === "open" ? "Grade it" : "Submit"}{#if checker.lab === d.ref}<kbd aria-hidden="true">
+            {pretty("Alt+Y")}
+          </kbd>{/if}
       </Button>{#if s.finals}<Button
           look={saved && !passed ? "path" : "line"}
           size="l"
           icon={Flag}
           disabled={!!s.running ||
             s.used >= s.finals ||
-            !s.attempts.some((a) => a.action === "submit" && a.status !== "error")}
-          about="Your last submission on the hidden data. {s.finals - s.used} of {s.finals} left"
+            !s.attempts.some((a) => a.action === (kind === "open" ? "register" : "submit") && a.status !== "error")}
+          about="{kind === 'open' ? 'What you registered' : 'Your last submission'}, on the hidden data. {s.finals -
+            s.used} of {s.finals} left"
           onclick={() => judge("final")}
         >
           Final score
+        </Button>{/if}{#if ide.ready && !labs.starting && !checker.fronts(place)}<!-- Its page was turned to by its tab, and the editor is left as it is. --><Button
+          look="line"
+          size="l"
+          icon={FileCode}
+          onclick={() => void labs.start(d.ref)}
+        >
+          Go to its files
         </Button>{/if}<Menu items={menu} width={300}>
         {#snippet button({ toggle })}<Button
             look="quiet"
@@ -149,21 +161,30 @@
       </Menu>{/if}
   </div>
   {#if s.running}<p class="now" role="status">
-      <i class="lamp"></i>{VERBS[s.running.action]}<span class="num">
+      <i class="lamp"></i>{doing(s.running.action, kind)}<span class="num">
         {Math.max(0, Math.round((now - s.running.since) / 1000))} s
       </span><Button look="quiet" size="s" icon={Square} onclick={() => labs.stop(d.ref)}>Stop</Button>
-    </p>{:else if said && here}<p class={["verdict", said.ok ? "ok" : "bad"]} role="status">
-      {#if said.ok}<Check size={15} strokeWidth={2.25} />{:else}<X size={15} strokeWidth={2.25} />{/if}<span>
-        {said.text}
-      </span>
-    </p>{/if}
+    </p>{:else if said && here}<div class={["verdict", said.ok ? "ok" : "bad"]} role="status">
+      {#if said.ok}<Check size={15} strokeWidth={2.25} />{:else}<X size={15} strokeWidth={2.25} />{/if}
+      <div>
+        <p><Said text={said.text} /></p>
+        {#if said.list?.length}<ul>
+            {#each said.list as one (one)}<li><Said text={one} /></li>{/each}
+          </ul>{/if}
+      </div>
+    </div>{/if}
   {#if rows.length && s.begun}<dl>
       {#each rows as r (r.name)}<dt>{r.name}</dt>
         <dd class={{ ok: r.ok, bad: r.ok === false }}>
           {#if r.value}<b class="num">{r.value}</b>{#if r.of}<span class="num">{r.of}</span>{/if}{#if r.ok}<Check
                 size={13}
                 strokeWidth={2.25}
-              />{/if}{:else}<span class="goal">{r.of ?? "Not tried yet"}</span>{/if}
+              />{/if}{:else}<span class="goal">{r.of ?? "Not tried yet"}</span>{/if}{#if r.at && here}<button
+              class="go"
+              onclick={() => void labs.write(d.ref, r.at!)}
+            >
+              {r.at.says}
+            </button>{/if}
         </dd>{/each}
     </dl>{/if}
   {#if here && s.names && missed && !s.running}{#if names}<div class="names">
@@ -190,8 +211,8 @@
   {#if passed && here}<div class="do">
       <Button icon={BookOpenCheck} onclick={() => void labs.solution(d.ref)}>
         Read the reference solution
-      </Button>{#if d.next}<Button look="path" icon={ArrowRight} onclick={() => void openDoc(d.next!.ref)}>
-          Next, {d.next.no}: {d.next.title}
+      </Button>{#if d.next}<Button look="path" icon={ArrowRight} onclick={() => void labs.start(d.next!.ref)}>
+          <span class="cut">Next, {d.next.no}: {d.next.title}</span>
         </Button>{/if}
     </div>{:else if s.begun && s.why && here && s.attempts.some((a) => a.action !== "test")}<p class="lock">
       <Lock size={13} />The reference solution opens when it is passed.
@@ -218,7 +239,9 @@
           </li>{/each}
       </ol>
     </details>{/if}
-  {#if s.said && here && !s.running}<details class="past">
+  {#if s.said && here && !s.running}<!-- What the desk has no words for is not to be looked for.
+    -->
+    <details class="past" open={!!said?.more}>
       <summary><ChevronRight size={13} class="chev" />What its program said</summary>
       <pre>{s.said}</pre>
     </details>{/if}
@@ -252,7 +275,7 @@
     color: var(--ink-2);
     font: 450 14px/1.5 var(--sans);
   }
-  code {
+  .lab :global(code) {
     color: var(--ink);
     font: 500 0.92em/1.4 var(--mono);
   }
@@ -271,7 +294,14 @@
   .now {
     align-items: center;
   }
-  .verdict :global(svg),
+  .verdict > :global(svg) {
+    flex: none;
+    translate: 0 2.5px;
+  }
+  .verdict div {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
   .lock :global(svg) {
     flex: none;
     align-self: center;
@@ -293,9 +323,12 @@
     color: var(--ink-2);
     font: 450 14px/1.55 var(--sans);
   }
-  .names ul {
+  ul {
     margin: 6px 0 0;
     padding-left: 18px;
+    list-style: disc;
+  }
+  .names ul {
     color: var(--ink);
   }
   .lamp {
@@ -330,9 +363,18 @@
   }
   dd {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 7px;
+    gap: 2px 7px;
     color: var(--ink-3);
+  }
+  .go {
+    color: var(--path);
+    font: 500 13.5px/1.4 var(--sans);
+  }
+  .go:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
   }
   .goal::first-letter {
     text-transform: uppercase;
@@ -371,7 +413,7 @@
     padding: 0;
     list-style: none;
   }
-  li {
+  ol li {
     display: grid;
     grid-template-columns: 34px 90px 110px minmax(0, 1fr);
     gap: 10px;
@@ -382,12 +424,8 @@
   li .bad {
     color: var(--ink-2);
   }
-  .names li {
-    display: list-item;
+  ul li {
     margin: 3px 0;
-    padding: 0;
-    color: inherit;
-    font: inherit;
   }
   pre {
     margin: 8px 0 0;

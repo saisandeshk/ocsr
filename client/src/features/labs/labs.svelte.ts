@@ -1,15 +1,18 @@
 // The labs of the courses: where each one stands, beginning it, and having it judged by the course's own program.
-import { blankLab, nameOf, type Attempt, type LabAction, type LabState } from "../../../../shared/labs";
+import { blankLab, nameOf, testTab, type LabAction, type LabState } from "../../../../shared/labs";
 import { made } from "../../../../shared/progress";
-import type { Doc, LabInfo, Workspace } from "../../../../shared/types";
+import type { Doc, LabInfo, Source, Workspace } from "../../../../shared/types";
 import { api } from "../../core/api";
 import { progress, roadmap } from "../../core/atlas.svelte";
 import { desk } from "../../core/desk.svelte";
 import { on } from "../../core/events.svelte";
+import { go, route } from "../../core/router.svelte";
 import { fail, toast } from "../../core/toast.svelte";
 import { ide } from "../../ide/ide.svelte";
 import { place } from "../lesson/begin";
+import { openIt } from "../route/route.svelte";
 import { openIn, openThing, type Thing } from "../topic/topic";
+import type { Row } from "./says";
 
 const all = $derived((roadmap.atlas?.courses ?? []).flatMap((c) => c.labs));
 const byRef = $derived(new Map(all.map((x) => [x.ref, x])));
@@ -28,64 +31,119 @@ class Labs {
   forLesson = (ref: string) => all.filter((x) => x.lesson === ref);
   forPart = (course: string, no: number) => all.filter((x) => x.course === course && x.part === no);
   passed = (ref: string) => made(progress.marks[ref]);
-  begun = (ref: string) => !!progress.marks[ref]?.opened;
+  /** When it was begun or gone on with last. */ begun = (ref: string) => progress.marks[ref]?.opened;
   state = (ref: string): LabState => this.states[ref] ?? blankLab;
 
+  private turns = 0;
+  private asked = new Set<string>();
+  private taken = new Map<string, number>();
+  /** What is asked for and what the desk tells on its own may cross on the way: `turn` is when this one was true, and an older one
+   *  says nothing any more. */
+  private take(ref: string, s: LabState, turn: number) {
+    if (turn < (this.taken.get(ref) ?? 0)) return;
+    this.taken.set(ref, turn);
+    this.states = { ...this.states, [ref]: s };
+  }
+  told = (ref: string, s: LabState) => this.take(ref, s, ++this.turns);
   async look(ref: string) {
+    const turn = ++this.turns;
     const s = await api.get<LabState>("/lab/state?ref=" + encodeURIComponent(ref)).catch(() => null);
-    if (s) this.states = { ...this.states, [ref]: s };
+    if (s) this.take(ref, s, turn);
   }
-  /** Its page, beside what is open here. One that was begun, or without a workspace around, is opened where it is worked on. */
-  open(ref: string) {
+  private soon = new Map<string, ReturnType<typeof setTimeout>>();
+  /** Files of a workspace have changed. What a lab counts in them is counted again, once nobody is writing for a moment. */
+  changed(workspace: string, paths: string[]) {
+    for (const [ref, { workspace: w, own, report }] of Object.entries(this.states)) {
+      if (w !== workspace || !paths.some((p) => (own && p.startsWith(own.folder + "/")) || p === report?.file))
+        continue;
+      clearTimeout(this.soon.get(ref));
+      this.soon.set(
+        ref,
+        setTimeout(() => void this.look(ref), 800),
+      );
+    }
+  }
+  /** Its page, beside what is open here. One that was begun, or without a workspace around, is opened where it is worked on. Every way
+   *  to a lab leads through here, or through `start`. */
+  async open(ref: string, at?: Source["at"]) {
+    await roadmap.load();
     const x = this.of(ref);
-    if (x && desk.ws && !this.begun(ref)) return openThing(thingOf(x));
-    return this.start(ref);
+    if (!x) return fail(new Error("This lab is not among the courses here."));
+    if (!desk.ws || this.begun(ref)) return this.start(ref, { at });
+    openThing({ ...thingOf(x), at });
+    if (route.view !== "w") go("/w/" + desk.ws.id);
   }
-  /** Goes to the workspace in which the labs of its course are worked on, with its page on one side and its files on the other. */
-  async start(ref: string, again = false) {
+  /** Goes to the workspace in which the labs of its course are worked on, with its page on one side and on the other what is written in
+   *  it: where one begins, or what was written in last. `again`: with its handout as it was. */
+  async start(ref: string, o: { again?: boolean; at?: Source["at"] } = {}) {
+    await roadmap.load();
     const x = this.of(ref);
     if (!x || this.starting) return;
     this.starting = ref;
     try {
       const r = await api.post<{ workspace: string; open: string[]; forge: string | null }>("/lab/start", {
         ref,
-        again,
+        again: o.again,
       });
+      const page = { ...thingOf(x), at: o.at };
+      // Whoever is at one of its files stays there.
+      const files = () =>
+        ide.openIn(r.workspace, r.open, { at: place, unless: o.again ? undefined : (p) => r.open.includes(p) });
       if (desk.ws?.id === r.workspace) {
         // Its lessons were read here before. With the first lab it has become the place for those, and runs with their Python.
         if (!desk.ws.labs) {
           const w = await api.get<Workspace>("/workspaces/" + r.workspace);
           desk.set({ labs: w.labs, python: w.python });
         }
-        openThing(thingOf(x));
-        for (const f of r.open.slice(1)) await ide.open(f, { focus: false });
-        if (r.open[0]) await ide.open(r.open[0], place((await ide.text(r.open[0])) ?? ""));
+        openThing(page);
+        if (route.view !== "w") go("/w/" + r.workspace);
+        await files();
       } else {
-        const w = await api.get<Workspace>("/workspaces/" + r.workspace);
-        const tabs = [...new Set([...w.ide.tabs, ...r.open])];
-        await api.patch("/workspaces/" + r.workspace, { ide: { ...w.ide, tabs, active: r.open[0] ?? w.ide.active } });
-        await openIn(r.workspace, thingOf(x));
+        await files();
+        await openIn(r.workspace, page);
       }
       if (r.forge)
         toast(`src/forge is the course's own, as it stands before Part ${x.part}. You had not written on yours yet.`);
       await this.look(ref);
     } catch (e) {
-      fail(e);
+      await this.look(ref);
+      const course = roadmap.courses.find((c) => c.id === x.course);
+      if (!this.state(ref).lacks || !course || desk.source?.ref === ref) return fail(e);
+      // It cannot be begun without the Python of its course. Its page opens all the same, and has the way to one.
+      await openIt(course, thingOf(x));
+      if (desk.ws?.route === course.id && route.view !== "w") go("/w/" + desk.ws.id);
     } finally {
       this.starting = "";
     }
   }
   async judge(ref: string, action: LabAction) {
-    await ide.saveAll();
+    if (this.asked.has(ref)) return; // pressed twice
+    this.asked.add(ref);
     try {
+      await ide.saveAll();
+      const turn = ++this.turns;
       const { since } = await api.post<{ since: number }>("/lab/do", { ref, action });
-      const { said: _, ...s } = this.state(ref);
-      this.states = { ...this.states, [ref]: { ...s, running: { action, since } } };
+      this.take(ref, { ...this.state(ref), running: { action, since } }, turn);
+    } catch (e) {
+      fail(e);
+    } finally {
+      this.asked.delete(ref);
+    }
+  }
+  stop = (ref: string) => void api.post("/lab/stop", { ref }).catch(fail);
+  /** To a file that counts besides the code: one's own tests, or one's own scores. The first of the tests is begun here. */
+  async write(ref: string, { file, folder }: NonNullable<Row["at"]>) {
+    try {
+      if (file) return await ide.openIn(this.state(ref).workspace!, [file]);
+      const first = `${folder}/test_mine.py`;
+      const text = "# Each test fails on the original code and passes on yours.\n\n";
+      await ide.write({ [first]: text }, { open: false });
+      await ide.openIn(this.state(ref).workspace!, [first], { at: () => ({ line: 3 }) });
+      await this.look(ref);
     } catch (e) {
       fail(e);
     }
   }
-  stop = (ref: string) => void api.post("/lab/stop", { ref }).catch(fail);
   /** The solution, with the page that says why it is the way it is in front. */
   async solution(ref: string) {
     try {
@@ -114,21 +172,22 @@ class Labs {
       this.asking = "";
     }
   }
-  /** The open tests, to read. */
-  async tests(ref: string) {
+  /** The open tests, to read: all of them, or one at a line. */
+  async tests(ref: string, one?: { file: string; line: number }) {
     try {
       const { files } = await api.get<{ files: { path: string; text: string }[] }>(
         "/lab/tests?ref=" + encodeURIComponent(ref),
       );
       const [first] = files;
       if (!first) return void toast("This lab is judged by a score, and has no tests to read.");
-      for (const f of files.filter((f) => /^test_/.test(f.path)).toReversed())
-        await ide.openVirtual(`lab-tests:${ref}:${f.path}`, {
+      for (const f of files.filter((f) => (one ? f.path === one.file : /^test_/.test(f.path))).toReversed())
+        await ide.openVirtual(testTab(ref, f.path), {
           title: f.path,
           text: f.text,
           readonly: true,
           beside: false,
         });
+      if (one) await ide.open(testTab(ref, one.file), { line: one.line });
     } catch (e) {
       fail(e);
     }
@@ -147,8 +206,13 @@ class Labs {
   }
 }
 export const labs = new Labs();
+on("files", ({ workspace, paths }: { workspace: string; paths: string[] }) => labs.changed(workspace, paths));
+// An end that fell into the time without a line is not told again.
+on("reconnected", () => {
+  for (const ref of Object.keys(labs.states)) void labs.look(ref);
+});
 on("lab", ({ ref, state }: { ref: string; state: LabState }) => {
-  labs.states = { ...labs.states, [ref]: state };
+  labs.told(ref, state);
   if (state.running) {
     // What was seen belongs to the code of that time.
     const { [ref]: _, ...rest } = labs.hidden;
@@ -165,127 +229,3 @@ on("lab", ({ ref, state }: { ref: string; state: LabState }) => {
   )
     toast(`${thingOf(x).by} is passed`, { kind: "ok" });
 });
-
-/* ── What it says of itself ── */
-
-const NAMES: Record<string, string> = {
-  fit_seconds: "Training",
-  predict_seconds: "Prediction",
-  cpu_seconds: "Processor time",
-  wall_seconds: "Time",
-  peak_rss_mb: "Memory",
-  artifact_mb: "What it saves",
-  parameters: "Parameters",
-  latency_ms: "Latency",
-};
-const amount = (k: string, v: number) =>
-  /seconds$/.test(k)
-    ? `${v < 10 ? v.toFixed(1) : Math.round(v).toLocaleString("en")} s`
-    : /_mb$/.test(k)
-      ? v < 1000
-        ? `${v < 10 ? v.toFixed(1) : Math.round(v)} MB`
-        : `${(v / 1000).toFixed(1)} GB`
-      : /_ms$/.test(k)
-        ? `${v.toPrecision(3)} ms`
-        : v.toLocaleString("en");
-export const figure = (v: number) => String(Number(v.toPrecision(4)));
-
-export type Row = { name: string; value: string; of?: string; ok?: boolean };
-const last = (s: LabState, ...actions: string[]): Attempt | undefined =>
-  s.attempts.find((a) => actions.includes(a.action) && a.status !== "error");
-/** Where a lab stands, line by line: what it is judged by, how far that is, and what has to be reached. */
-export function rowsOf(d: Pick<Doc, "lab">, s: LabState, open?: { passed: number; total: number }): Row[] {
-  const out: Row[] = [];
-  const tried = last(s, "submit", "test");
-  const given = last(s, "submit");
-  const share = (c?: { passed: number; failed: number; errored: number }) =>
-    c && { passed: c.passed, total: c.passed + c.failed + c.errored };
-  if (d.lab?.kind === "build" || d.lab?.kind === "fix") {
-    const now = open ?? share(tried?.counts.visible);
-    out.push({
-      name: "Open tests",
-      value: now ? String(now.passed) : "",
-      of: now && `of ${now.total}`,
-      ok: now && now.passed === now.total,
-    });
-    const hidden = share(given?.counts.heldback);
-    out.push({
-      name: "Hidden tests",
-      value: hidden ? String(hidden.passed) : "",
-      of: hidden && `of ${hidden.total}`,
-      ok: hidden && hidden.passed === hidden.total,
-    });
-    const own = given?.counts.original;
-    if (own) out.push({ name: "Bugs your tests catch", value: String(own.failed + own.errored) });
-  }
-  const t = s.target;
-  if (t) {
-    const goal = t.threshold === null ? undefined : `needs at ${t.higher ? "least" : "most"} ${figure(t.threshold)}`;
-    const good = (v: number) => t.threshold === null || (t.higher ? v >= t.threshold : v <= t.threshold);
-    if (typeof tried?.visible === "number")
-      out.push({ name: "Score on open data", value: figure(tried.visible), of: goal, ok: good(tried.visible) });
-    else out.push({ name: "Score on open data", value: "", of: goal });
-    const end = last(s, "final");
-    out.push({
-      name: "Score on hidden data",
-      value: typeof end?.heldback === "number" ? figure(end.heldback) : "",
-      of: goal,
-      ok: typeof end?.heldback === "number" ? good(end.heldback) : undefined,
-    });
-  }
-  const spent = given ?? tried;
-  for (const [k, most] of Object.entries(s.budgets)) {
-    const used = spent?.budgets[k];
-    out.push({
-      name: NAMES[k] ?? k.replaceAll("_", " "),
-      value: used === undefined ? "" : amount(k, used),
-      of: `at most ${amount(k, most)}`,
-      ok: used === undefined ? undefined : used <= most,
-    });
-  }
-  if (s.finals) out.push({ name: "Final scores", value: String(s.used), of: `of ${s.finals} used` });
-  return out;
-}
-/** What the last thing that was done with it has shown, in a sentence or two. */
-export function verdict(s: LabState): { ok: boolean; text: string } | null {
-  const [a] = s.attempts;
-  const trouble = /^error: (.*)$/m.exec(s.said ?? "")?.[1];
-  if (!a) return trouble ? { ok: false, text: trouble } : null;
-  if (a.status === "error") return { ok: false, text: trouble ?? "It could not be judged." };
-  const { visible: v, heldback: h } = a.counts;
-  const failing = (v?.failed ?? 0) + (v?.errored ?? 0);
-  const hidden = (h?.failed ?? 0) + (h?.errored ?? 0);
-  if (a.status === "budget")
-    return { ok: false, text: "It works, and costs more than it may. What it cost stands below." };
-  if (a.status === "pass") {
-    if (a.action === "final") return { ok: true, text: "Passed. The hidden data agrees with you." };
-    if (a.action === "grade")
-      return { ok: true, text: "Complete. Every check passes, and every point of the rubric has its score." };
-    if (a.action === "submit" && h)
-      return {
-        ok: true,
-        text: `Passed: all ${(v?.passed ?? 0).toLocaleString("en")} open and all ${h.passed.toLocaleString("en")} hidden tests.`,
-      };
-    if (a.action === "submit")
-      return {
-        ok: true,
-        text:
-          s.decides === "final"
-            ? "It keeps to its budgets and is saved. A final score on the hidden data decides."
-            : "Passed.",
-      };
-    return { ok: true, text: "All of the open part passes. Submit it to have the hidden part looked at." };
-  }
-  if (failing)
-    return {
-      ok: false,
-      text: `${failing.toLocaleString("en")} of ${(failing + v!.passed).toLocaleString("en")} open tests fail. Once they pass, the hidden ones are worth a try.`,
-    };
-  if (hidden)
-    return {
-      ok: false,
-      text: `All open tests pass, and ${hidden.toLocaleString("en")} of ${(hidden + h!.passed).toLocaleString("en")} hidden ones do not. They ask the same of harder input, and the page says what they look at.`,
-    };
-  if (a.action === "final") return { ok: false, text: "The score on the hidden data is not good enough yet." };
-  return { ok: false, text: trouble ?? "Not yet." };
-}

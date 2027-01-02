@@ -741,7 +741,7 @@
                   {number}
                 </b>{/if}{#if d.level}{#if number}<i></i>{/if}<span>
                   {d.level}
-                </span>{/if}{#if d.lab}<i></i><span>{KINDS[d.lab.kind]}</span>{#if d.lab.gpu}<i></i><span>
+                </span>{/if}{#if d.lab}<i></i><span>{KINDS[d.lab.kind]}</span>{#if d.lab.gpu}<i></i><span class="cut">
                     Needs the graphics card
                   </span>{/if}{/if}{#if d.made}<span>Made for you</span>{/if}{#if taught}<i></i><button
                   class="cut"
