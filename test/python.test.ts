@@ -10,7 +10,8 @@ import { DISPLAY, MATH } from "../shared/lsp.ts";
 import { environments } from "../server/environments.ts";
 import { markdown, marked, parts } from "../server/modules/lsp/python/docstring.ts";
 import { changes } from "../server/modules/lsp/python/imports.ts";
-import { called, ownNames, plain, quoted, spread } from "../server/modules/lsp/python/index.ts";
+import { ownNames, plain, spread } from "../server/modules/lsp/python/index.ts";
+import { called, quoted } from "../server/modules/lsp/python/where.ts";
 import { clear, lent } from "../server/modules/lsp/python/lent.ts";
 import { ahead, bound, bring, line, Names } from "../server/modules/lsp/python/names.ts";
 import { popular, usualFirst } from "../server/modules/lsp/python/popular.ts";
@@ -537,6 +538,18 @@ test("an import that is written later finds its Python: names, documentation, pa
   assert.equal(first.documentation.value, "size of each input sample");
   const last = sig.parameters.at(-1);
   assert.equal(sig.label.slice(...last.label), "device=None");
+  s.close();
+});
+
+test("a text that gets shorter while the desk looks for a module is still answered", async (t) => {
+  if (!d) return t.skip("no python3");
+  const s = await python("shorter.py", "x = 1\n".repeat(20) + "def (\n");
+  if (!s) return t.skip("basedpyright is not here yet");
+  assert.ok(await s.problems());
+  // What was wrong in the last line is still there to be told when the search is over, and the line is gone.
+  s.change("import nowhere_to_be_found\ncount_all = 1\ncou\n");
+  await new Promise((r) => setTimeout(r, 900));
+  assert.ok(labels(await s.ask("completion", 2, 3)).includes("count_all"));
   s.close();
 });
 

@@ -310,6 +310,7 @@ export const specs: Record<string, Spec> = {
           "--use-dirty-headers",
           "--pch-storage=memory",
           "--log=error",
+          "--debug-origin", // where it has a name from: whether that is at hand (headers.ts)
           ...(drivers.length ? ["--query-driver=" + drivers.join(",")] : []),
         ],
         env: { XDG_CACHE_HOME: cache },

@@ -28,6 +28,12 @@ export type ServerState = { phase: "starting" | "ready" | "failed"; version?: st
 /** The answer to "ocsr/docs": the page that describes what is under the cursor. */
 export type DocsPage = { name: string; title: string; url: string; site: string };
 
+/**
+ * Whose a suggestion is, where that is known: "own" is made or imported in this file. The others are not at hand, and bring an import. "known" is
+ * what nearly everyone means by that name, "maybe" the same where somebody may just be making a name, "any" whatever else is called so.
+ */
+export type Whose = "own" | "known" | "maybe" | "any";
+
 /** Before a formula in the code of a documentation: in the line, or by itself. A window sets it; anywhere else it reads as TeX. */
 export const MATH = "\u2062";
 export const DISPLAY = "\u2063";

@@ -7,11 +7,14 @@ import { readFile } from "node:fs/promises";
 import { setPriority } from "node:os";
 import { dirname, join, relative, sep } from "node:path";
 import { createInterface } from "node:readline";
+import { ordinary } from "../../../../shared/ordinary.ts";
 import { cache } from "../../../config.ts";
+import { place } from "./popular.ts";
 
 type Kind = "c" | "f" | "v" | "m";
-/** `as`: the name everybody gives it. `via`: what its module is called in this file, where it needs no import: np, for np.linspace. */
-export type Offer = { name: string; module: string; kind: Kind; as?: string; via?: string };
+/** `as`: the name everybody gives it. `via`: what its module is called in this file, where it needs no import: np, for np.linspace.
+ *  `known`: whoever writes this name means this, if he has nothing of his own that is called so. */
+export type Offer = { name: string; module: string; kind: Kind; as?: string; via?: string; known?: boolean };
 /** What a file has: the packages it uses, what its names stand for, and the other way round; and what the reader's own files offer. */
 type Here = {
   used: Set<string>;
@@ -55,11 +58,18 @@ const rank = new Map(often.map((m, i) => [m, i]));
 /** Whether that is a package everybody knows, and in the list of another one only because that needs it: `torch.os`. */
 export const borrowed = (name: string) => rank.has(name);
 /** Kept for old programs: what stands here has moved elsewhere. */
-const former = /^(typing_extensions|numpy\.(core|matlib|compat)|torch\.(ao|legacy|testing|package|onnx|masked)|scipy\.misc|pandas\.(core|compat)|matplotlib\.(pylab|cbook))\b/; // prettier-ignore
+const former = /^(typing_extensions|_pydecimal|numpy\.(core|matlib|compat)|torch\.(ao|legacy|testing|package|onnx|masked)|scipy\.misc|pandas\.(core|compat)|matplotlib\.(pylab|cbook))\b/; // prettier-ignore
 
 /** Of torch, what one meets first. The rest is for those who know what they are looking for. */
 const prime = /^torch\.(nn(\.functional|\.init|\.utils)?|optim(\.lr_scheduler)?|utils\.data|autograd|linalg|distributions|amp|cuda|fft|special|func)$/; // prettier-ignore
 const annotations = new Set("Any Callable ClassVar Dict Final Generic Iterable Iterator List Literal Mapping NamedTuple NewType Optional Protocol Self Sequence Set Tuple Type TypeAlias TypeVar TypedDict Union cast overload".split(" ")); // prettier-ignore
+/** Short names that are clear by themselves. The others are only when their package is in use: `dt` and `st` may be anything. */
+const clear = new Set("np pd plt mpl sns nn tf jnp nx optim".split(" "));
+/** Ordinary words that hardly anybody uses for something of his own without making it first. */
+const even = new Set("time random statistics struct signal field product date reduce operator".split(" "));
+/** What people do by itself, and not to get something. Any other name that begins a statement is a module, or is being made there. */
+const doing = new Set("Path heappush heappop heapify insort sleep shuffle manual_seed pprint print_exc rmtree copyfile warn simplefilter filterwarnings getLogger basicConfig display".split(" ")); // prettier-ignore
+export const begins = (o: Offer) => o.kind === "m" || doing.has(o.name);
 /** Things that have the name of their module, and are what people mean by it. */
 const twice = new Set(["tqdm", "datetime", "pprint"]);
 
@@ -283,13 +293,28 @@ export class Names {
       (o.name === o.module && twice.has(o.name) ? 90 : 0)
     );
   }
+  /** Whether this is what people mean by the name. */
+  private sure(o: Offer, { used, mine }: Here) {
+    if (ordinary.has(o.name) && !even.has(o.name)) return false;
+    if (mine.get(o.name)?.includes(o)) return o.kind !== "v" || /^[A-Z]/.test(o.name);
+    const top = (o.module || o.as || o.name).split(".")[0];
+    if (o.as) return clear.has(o.name) || used.has(top);
+    if (place(o.module, o.name) !== undefined) return true;
+    if (!o.module) return rank.has(o.name);
+    if (o.module === "typing" && annotations.has(o.name)) return true;
+    // A class of a package that is in use here, from where the package itself offers it.
+    return used.has(top) && !rank.has(top) && /^[A-Z]\w*[a-z]/.test(o.name) && o.module.split(".").length < 3;
+  }
   /** What people write for a module after `as`. */
   usual(module: string) {
     return Object.keys(usual).find((n) => usual[n].join(".") === module);
   }
-  /** The module that everyone means by a name such as `np`, if it is here. */
-  meant(name: string): Offer | undefined {
-    return this.alias(name)[0];
+  /** The module that everyone means by a name such as `np` or `heapq`, if it is here, and the name is not used for something else. */
+  meant(name: string, text: string): Offer | undefined {
+    const [alias] = this.alias(name);
+    if (alias || !rank.has(name) || !this.modules.has(name)) return alias;
+    const code = text.replace(/("""|''')[^]*?\1|"[^"\n]*"|'[^'\n]*'|#.*/g, "");
+    return new RegExp(`(?<![\\w.])${name}(?!\\w|\\s*\\.)`).test(code) ? undefined : { name, module: "", kind: "m" };
   }
   private alias(name: string): Offer[] {
     const [module, inside] = (Object.hasOwn(usual, name) && usual[name]) || [];
@@ -303,7 +328,12 @@ export class Names {
       ...(this.byName.get(name) ?? []),
       ...(this.modules.has(name) ? [{ name, module: "", kind: "m" as const }] : []),
     ];
-    return all.map((o): [number, Offer] => [this.worth(o, here), o]).sort((a, b) => b[0] - a[0]);
+    return all
+      .map((o): [number, Offer] => {
+        const known = this.sure(o, here);
+        return [this.worth(o, here) + (known ? 30 : 0), known ? { ...o, known } : o];
+      })
+      .sort((a, b) => b[0] - a[0]);
   }
   /** The places a name can come from, the likeliest first. */
   of(name: string, text: string, from: string, top: string): Offer[] {
@@ -323,7 +353,7 @@ export class Names {
     const add = (name: string, score: number) => {
       if (!found.has(name) && !here.names.has(name)) found.set(name, score);
     };
-    if (Object.hasOwn(usual, word)) add(word, 80);
+    if (this.alias(word).length) add(word, 80);
     for (const name of here.mine.keys()) if (name.toLowerCase().startsWith(low)) add(name, 60);
     for (const m of this.modules.keys()) if (!m.includes(".") && m.toLowerCase().startsWith(low)) add(m, 20);
     let [a, b] = [0, this.sorted.length];

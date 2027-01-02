@@ -5,6 +5,10 @@ import EditorWorker from "monaco-editor/editor/editor.worker.js?worker";
 import { setHoverDelegateFactory } from "monaco-editor/base/browser/ui/hover/hoverDelegateFactory.js";
 import { TokenizationRegistry } from "monaco-editor/editor/common/languages.js";
 import { RenameWidget } from "monaco-editor/editor/contrib/rename/browser/renameWidget.js";
+import { CompletionModel } from "monaco-editor/editor/contrib/suggest/browser/completionModel.js";
+import { SuggestAlternatives } from "monaco-editor/editor/contrib/suggest/browser/suggestAlternatives.js";
+import { SuggestController } from "monaco-editor/editor/contrib/suggest/browser/suggestController.js";
+import { SuggestWidget } from "monaco-editor/editor/contrib/suggest/browser/suggestWidget.js";
 import { SuggestDetailsWidget } from "monaco-editor/editor/contrib/suggest/browser/suggestWidgetDetails.js";
 import { WordDistance } from "monaco-editor/editor/contrib/suggest/browser/wordDistance.js";
 import { MouseHandler } from "monaco-editor/editor/browser/controller/mouseHandler.js";
@@ -21,6 +25,7 @@ import { syntaxTheme, tokenNames, type Colors } from "../../../shared/syntax";
 import { look } from "../core/prefs.svelte";
 import { grammars } from "./grammars";
 import { indentation } from "./indent";
+import { chosen, order, strange } from "./meant";
 import "./widgets.css";
 
 (self as any).MonacoEnvironment = { getWorker: () => new EditorWorker() };
@@ -44,6 +49,39 @@ WordDistance.create = async function (service: unknown, editor: monaco.editor.IC
   const found = await near.call(this, service, editor);
   if (asked?.isCancellationRequested) throw new CancellationError();
   return found;
+};
+// What a list has at hand stands above what would bring an import. Where such a one is first and may not be meant, a list that came by
+// itself has nothing chosen in it: no key takes it, nor the point or bracket that takes a word in TypeScript.
+order(CompletionModel);
+const show = SuggestWidget.prototype.showSuggestions;
+SuggestWidget.prototype.showSuggestions = function (
+  list: any,
+  at: number,
+  frozen: boolean,
+  auto: boolean,
+  none: boolean,
+) {
+  const unclear = auto && !!list.items[at] && !chosen(list.items[at]);
+  show.call(this, list, at, frozen, auto, none || unclear);
+  if (!unclear) return;
+  this._onDidShow.fire(this);
+  // What was chosen before may still be about to show what it is, or does so already.
+  this._pendingShowDetails.clear();
+  this._details.hide(true);
+  this.element.domNode.classList.remove("shows-details");
+};
+// Tab takes the first one also before the list is there, and the next one when it is pressed again.
+const TAB = 7; // how Monaco marks what it takes so
+const take = SuggestController.prototype._insertSuggestion;
+SuggestController.prototype._insertSuggestion = function (event: any, how: number) {
+  if (how === TAB && !chosen(event.item)) void this._commandService.executeCommand("tab");
+  else take.call(this, event, how);
+};
+SuggestAlternatives._moveIndex = (on: boolean, { items }: { items: any[] }, from: number) => {
+  let at = from;
+  do at = (at + items.length + (on ? 1 : -1)) % items.length;
+  while (at !== from && (items[at].completion.additionalTextEdits || strange(items[at])));
+  return at;
 };
 // Monaco asks where a move of the pointer went, after it has dealt with it. If the line was drawn anew meanwhile, the word that was
 // under the pointer is in no page any more: that is not outside the editor, and the help for it still comes.

@@ -4,6 +4,7 @@ import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { above, kept, popular } from "../../packages.ts";
 import { absent } from "./absent.ts";
+import { foreign } from "../../../shared/ordinary.ts";
 import type { Around, Place } from "./servers.ts";
 import type { Message } from "./session.ts";
 import { change, closest } from "./slips.ts";
@@ -109,6 +110,9 @@ const called = (name: string) => name.replace(/\/v\d+$/, "").split("/").at(-1)!.
  *  one it is at. Types stand in the box above the call. */
 export const named = (snippet: string) => snippet.replace(/\$\{(\d+):(\w+) (?:[^\\}]|\\.)*\}/g, "${$1:$2}");
 
+/** Packages whose names stand for nothing else in a program, ordinary as some of the words are. */
+const common = new Set("fmt strings strconv errors sort time math os io bytes bufio sync slices maps json http rand".split(" ")); // prettier-ignore
+
 export const around: Record<string, (x: Around) => Promise<Message>> = {
   // The server gives up on this list when there is much to look through, which is always.
   async "textDocument/completion"({ place: p, path, text, params, ask }) {
@@ -121,7 +125,13 @@ export const around: Record<string, (x: Around) => Promise<Message>> = {
     );
     if (!said) {
       const r = await ask();
-      for (const i of r.result?.items ?? []) if (i.textEdit) i.textEdit.newText = named(i.textEdit.newText);
+      const member = /\.\w*$/.test(all.slice(0, character));
+      // A statement may begin with a name that is made there: `count := 0`.
+      const begins = /^\s*\w*$/.test(all.slice(0, character));
+      for (const i of r.result?.items ?? []) {
+        if (i.textEdit) i.textEdit.newText = named(i.textEdit.newText);
+        if (i.additionalTextEdits && !member) i.whose = foreign(i.label, begins ? undefined : common);
+      }
       return r;
     }
     const start = character - (said[1] ?? said[2]).length;

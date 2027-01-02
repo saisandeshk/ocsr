@@ -80,11 +80,12 @@
     let gone = false;
     const g = group;
     (async () => {
-      const [{ monaco, repaint }, { follow }, { lean }, { fresh }] = await Promise.all([
+      const [{ monaco, repaint }, { follow }, { lean }, { fresh }, { brought }] = await Promise.all([
         import("./monaco"),
         import("./indent"),
         import("./caret"),
         import("./stale"),
+        import("./brought"),
       ]);
       await repaint();
       if (prefs.vim) vim = await import("./vim");
@@ -168,6 +169,7 @@
       ready = true;
       flushSync(); // Vim is there before the first text, which may have keys waiting for it
       fresh(monaco, ed);
+      brought(ed);
       ide.attach(g, ed);
       const made = ed;
       void import("./snippets").then((s) => {

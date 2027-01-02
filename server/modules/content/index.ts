@@ -6,7 +6,7 @@ import { Worker } from "node:worker_threads";
 import { isWeb } from "../../../shared/notebooks.ts";
 import type { App } from "../../app.ts";
 import { cache } from "../../config.ts";
-import { Fail, inside, sendFile } from "../../http.ts";
+import { Fail, inside, sendFile, sendText } from "../../http.ts";
 import type { CellFiles } from "./cells.ts";
 import { Library } from "./library.ts";
 import { fetchSource, refreshSource, why } from "./sources.ts";
@@ -175,14 +175,11 @@ export default function (app: App) {
   app.route("GET", "/api/question/*id", (c) => lib.question(c.params.id + (c.query("at") ? "#" + c.query("at") : "")));
   app.route("GET", "/api/topic/:id/units", (c) => lib.units(c.params.id));
   app.route("GET", "/api/figure/*path", (c) => {
-    const svg = lib.drawing(c.params.path, c.query("theme") === "dark");
-    c.res
-      .writeHead(200, {
-        "Content-Type": "image/svg+xml",
-        "Cache-Control": "private, max-age=86400",
-        "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; font-src data:",
-      })
-      .end(svg);
+    sendText(c, lib.drawing(c.params.path, c.query("theme") === "dark"), {
+      "Content-Type": "image/svg+xml",
+      "Cache-Control": "private, max-age=86400",
+      "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; font-src data:",
+    });
   });
   app.route("GET", "/api/course-file/*path", (c) => {
     const f = lib.courseFile(c.params.path);

@@ -3,14 +3,16 @@
 import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath, pathToFileURL } from "node:url";
+import type { Whose } from "../../../../shared/lsp.ts";
 import type { Around, Place } from "../servers.ts";
 import type { Message, Session } from "../session.ts";
 import { Library } from "./about.ts";
 import { markdown, marked, parts } from "./docstring.ts";
 import { cellAt, changes, complete, undefineds } from "./imports.ts";
 import { clear } from "./lent.ts";
-import { borrowed, bound, bring, imported, line, Names, type Offer } from "./names.ts";
+import { begins, borrowed, bound, bring, imported, line, Names, type Offer } from "./names.ts";
 import { popular } from "./popular.ts";
+import { called, making, quoted, type Spot, typing } from "./where.ts";
 
 /** One for each Python, whichever workspace asks. */
 const known = new Map<string, { names: Names; library: Library }>();
@@ -22,72 +24,6 @@ export function modules(python: string) {
 const of = (p: Place) => modules(p.memo.python || "python3");
 export const forget = () => known.forEach((k) => k.library.stop());
 
-/* ── Where one is in a text ──────────────────────────────────────────────── */
-
-type Spot = { line: number; character: number };
-/** Whether a place lies in a string or a comment. In the braces of an f-string there is code. */
-export function quoted(text: string, at: Spot) {
-  const lines = text.split("\n");
-  const end = lines.slice(0, at.line).reduce((n, l) => n + l.length + 1, 0) + at.character;
-  let quote = "";
-  let f = false;
-  let deep = 0;
-  for (let i = 0; i < end; i++) {
-    const c = text[i];
-    if (quote) {
-      if (c === "\\") i++;
-      else if (f && c === "{" && text[i + 1] === "{") i++;
-      else if (f && c === "{") deep++;
-      else if (deep && c === "}") deep--;
-      else if (!deep && text.startsWith(quote, i)) {
-        i += quote.length - 1;
-        quote = "";
-      } else if (c === "\n" && quote.length === 1) quote = ""; // it was not closed, and its line has ended
-    } else if (c === "#") {
-      const n = text.indexOf("\n", i);
-      if (n < 0 || n >= end) return true;
-      i = n;
-    } else if (c === '"' || c === "'") {
-      quote = text.startsWith(c.repeat(3), i) ? c.repeat(3) : c;
-      f = /f/i.test(/[a-z]*$/i.exec(text.slice(Math.max(0, i - 2), i))![0]);
-      deep = 0;
-      i += quote.length - 1;
-    }
-  }
-  return !!quote && !deep;
-}
-/** Where the name stands whose brackets are open at a place: of `f(a, g(b), |` that is f. */
-export function called(text: string, at: Spot): Spot | undefined {
-  const lines = text.split("\n");
-  let deep = 0;
-  for (let n = at.line; n >= Math.max(0, at.line - 60); n--) {
-    const l = n === at.line ? lines[n].slice(0, at.character) : lines[n];
-    for (let i = l.length - 1; i >= 0; i--) {
-      const c = l[i];
-      if (c === '"' || c === "'") {
-        const from = l.lastIndexOf(c, i - 1);
-        if (from >= 0) i = from;
-      } else if (")]}".includes(c)) deep++;
-      else if ("([{".includes(c)) {
-        if (deep) deep--;
-        else if (c === "(") {
-          const name = /[A-Za-z_]\w*\s*$/.exec(l.slice(0, i));
-          return name ? { line: n, character: name.index } : undefined;
-        }
-      }
-    }
-  }
-}
-/** The word that is being typed, and what stands before it. */
-function typing(text: string, at: Spot) {
-  const before = (text.split("\n")[at.line] ?? "").slice(0, at.character);
-  const word = /[A-Za-z_]\w*$/.exec(before)?.[0] ?? "";
-  const rest = before.slice(0, before.length - word.length);
-  const member = /((?:[A-Za-z_]\w*\.)+)$/.exec(rest)?.[1].slice(0, -1);
-  return { word, rest, member, dotted: rest.trimEnd().endsWith(".") };
-}
-/** A new name is made here, or an import is being written: nothing to offer. */
-const making = /\b(def|class|as|global|nonlocal|for|lambda|del|async)\s+[\w\s,.]*$/;
 /** The module that an expression like `np.linalg` stands for. */
 function moduleOf(member: string, names: Map<string, string>, all: Names) {
   const [first, ...more] = member.split(".");
@@ -158,6 +94,23 @@ function tidy(items: any[], names: Names, module?: string, text = "") {
   });
 }
 const kinds = { c: 7, f: 3, v: 6, m: 9 };
+/** What is at hand, by whose it is: first what this text has made itself, the name that was used last before the others, then what it
+ *  has imported, then the words of the language. In the order of the alphabet `total` stood behind `set`. */
+function inReach(items: any[], text: string, at: Spot, names: Names) {
+  const builtins = names.all("builtins");
+  if (!builtins) return items;
+  const taken = bound(text);
+  const used = new Map<string, number>();
+  const before = text.split("\n").slice(0, at.line + 1);
+  before[at.line] = before[at.line].slice(0, at.character).replace(/\w+$/, "");
+  for (const m of before.join("\n").matchAll(/[A-Za-z_]\w*/g)) used.set(m[0], m.index);
+  return items.map((i) => {
+    // `id` is a function of Python, and may be a variable here.
+    if (!i.sortText?.startsWith("12.") || (builtins.has(i.label) && i.kind !== 6)) return i;
+    const late = String(1e9 - (used.get(i.label) ?? 0)).padStart(10, "0");
+    return { ...i, sortText: (taken.has(i.label) ? "08." : "07.") + late, whose: "own" };
+  });
+}
 const around: Record<string, (x: Around) => Promise<Message>> = {
   async "textDocument/completion"(x) {
     const { place, session, path, text, params, ask } = x;
@@ -200,22 +153,32 @@ const around: Record<string, (x: Around) => Promise<Message>> = {
         .filter((i) => i.kind !== 9 || !borrowed(i.label))
         .map((i) => ({ ...i, data: { ...i.data, of: guess } }));
     // `np.` before numpy is imported: the name says what is meant, and its import comes with whatever is chosen.
-    const meant = !all.length && here && !here.has(member!) ? names.meant(member!) : undefined;
-    if (meant) {
-      const items = await members(session, place, meant.module ? `${meant.module}.${meant.name}` : meant.as!);
+    const meant = !all.length && here && !here.has(first) ? names.meant(first, text) : undefined;
+    const part = meant && [line(meant).replace(/^import | as .*/g, "").replace(/^from (\S+) import /, "$1."), ...inner].join("."); // prettier-ignore
+    if (part && names.has(part)) {
+      const items = await members(session, place, part);
       const additionalTextEdits = bring(meant, text, cell(path, text, params.position));
       return { result: { isIncomplete: false, items: items.map((i) => ({ ...i, additionalTextEdits })) } };
     }
-    const items = dotted ? tidy(all, names, guess, text) : all;
+    const items = dotted ? tidy(all, names, guess, text) : inReach(all, text, params.position, names);
     // All members are here, and each letter after the dot only leaves some of them out: no need to ask again.
     if (dotted) return { result: { isIncomplete: false, items } };
     const short = word.length < 2 && word !== "F" && word !== "T";
-    if (short || making.test(rest) || /\d$/.test(rest) || string)
+    let made = making(text, params.position);
+    // Of `len(` and of whatever says what its parameters are called, every name is known.
+    const asks = made === "argument" ? called(text, params.position) : undefined;
+    const asked = asks && /^\w*/.exec(text.split("\n")[asks.line].slice(asks.character))![0];
+    if (asked && (names.all("builtins")?.has(asked) || items.some((i) => i.label.endsWith("=")))) made = undefined;
+    if (short || made === "new" || /\d$/.test(rest) || string)
       return { result: { isIncomplete: !!word && short, items } };
     const have = new Set(items.map((i) => i.label));
     const { offers, more } = names.find(word, text, path, place.dir);
     offers.forEach((o, n) => {
-      if (!have.has(o.name)) items.push(offered(o, n, text, cell(path, text, params.position)));
+      // Where a statement begins, most names are about to be made. There only what people know is offered, and only that is ever taken by
+      // itself which they begin one with.
+      if (have.has(o.name) || (made === "start" && !o.known)) return;
+      const whose: Whose = !o.known || (made === "start" && !begins(o)) ? "any" : made ? "maybe" : "known";
+      items.push({ ...offered(o, n, text, cell(path, text, params.position)), whose });
     });
     return { result: { isIncomplete: more, items } };
   },
