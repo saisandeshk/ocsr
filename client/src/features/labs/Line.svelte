@@ -8,7 +8,7 @@
   import type { Doc } from "../../../../shared/types";
   import { today } from "../today/today.svelte";
   import { labs } from "./labs.svelte";
-  import { rowsOf, verdict, type Share } from "./says";
+  import { doing, rowsOf, verdict, type Share } from "./says";
   let { ref, open }: { ref: string; /** The open tests that pass, for the code as it is. */ open?: Share } = $props();
   const s = $derived(labs.state(ref));
   const x = $derived(labs.of(ref));
@@ -38,12 +38,7 @@
 
 {#if s.running}<p role="status">
     <i class="lamp"></i><span class="cut">
-      {{
-        test: "Trying it",
-        submit: "The hidden tests are looking at it",
-        final: "Scoring it on the hidden data",
-        grade: "Checking the report",
-      }[s.running.action]}
+      {doing(s.running.action, x?.kind)}
     </span><span class="num">{Math.max(0, Math.round((now - s.running.since) / 1000))} s</span><Button
       look="quiet"
       size="s"

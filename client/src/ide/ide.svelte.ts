@@ -47,7 +47,7 @@ export type Place = { line?: number; column?: number; endLine?: number; endColum
 type Wanted = {
   ws: string;
   files: string[];
-  /** The first is to be written in: where the cursor goes, if nobody has been in it here. */ at?: (
+  /** They are to be written in: where the cursor goes in the first, if nobody has been in it here. */ at?: (
     text: string,
   ) => Place;
   /** A file that may stay in front, should it be there. */ unless?: (active: string) => boolean;
@@ -284,7 +284,12 @@ class Ide {
     const now = this.tab?.virtual ? null : this.active;
     const first = now && w.unless?.(now) ? now : w.files[0];
     const g = this.seat(first);
-    for (const p of new Set([first, ...w.files])) if (!this.isOpen(p)) g.tabs.push(new Tab(p));
+    for (const p of new Set([first, ...w.files])) {
+      if (this.isOpen(p)) continue;
+      // One that could be looked at as a page comes as its text, whenever somebody turns to it.
+      if (w.at && !g.places.has(p) && viewOf(p)) this.plain.add(p);
+      g.tabs.push(new Tab(p));
+    }
     const fresh = !!w.at && !g.views.has(first) && !g.places.has(first);
     // A workspace that is on its way begins with it. In one that is open the last text stands until this one is here.
     if (!this.settled) {
@@ -296,7 +301,6 @@ class Ide {
         (d) => d?.model.getValue() ?? "",
         () => "",
       );
-    // One that could be looked at as a page comes as its text then.
     return { first, g, place: async () => (fresh ? { as: "text" as const, ...w.at!(await text()) } : {}) };
   }
   /** Back in a workspace where the code was being written: the cursor is in it again. */

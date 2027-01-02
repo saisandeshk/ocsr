@@ -162,7 +162,7 @@ test("a lab opens on what is written in it, in any language, and on what was wri
   assert.deepEqual(await Promise.all(["01C", "01D", "01E", "01D"].map(start)), [
     ["labs/01C/switch.py"],
     ["labs/01D/lamps.sql"],
-    ["labs/01E/report.md"],
+    ["labs/01E/report.md", "labs/01E/notes.md"],
     ["labs/01D/lamps.sql"],
   ]);
   const at = (f: string) => join(d.home, "workspaces/lamps/labs", f);

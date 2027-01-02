@@ -1,8 +1,8 @@
 // What a lab says of itself: what it is judged by, line by line, and why it is not passed yet. labkit, the courses' own program, can end
 // in many ways without a pass. Each that is known here has a reason in plain words, what to do next, and the line that it belongs to.
 // What is not known keeps labkit's own words, and they are shown open.
-import type { Attempt, Gate, LabState } from "../../../../shared/labs";
-import type { Doc } from "../../../../shared/types";
+import type { Attempt, Gate, LabAction, LabState } from "../../../../shared/labs";
+import type { Doc, LabInfo } from "../../../../shared/types";
 
 const NAMES: Record<string, string> = {
   fit_seconds: "Training",
@@ -44,6 +44,15 @@ type Target = NonNullable<LabState["target"]>;
 const goal = ({ higher, threshold }: Target) => (higher ? range(threshold) : range(null, threshold));
 const reaches = ({ higher, threshold }: Target, v: number) =>
   threshold === null || (higher ? v >= threshold : v <= threshold);
+
+/** What is being done with it just now. Only a build and a fix have hidden tests. */
+export const doing = (action: LabAction, kind?: LabInfo["kind"]) =>
+  ({
+    test: "Trying it",
+    submit: kind === "metric" ? "Measuring it" : "The hidden tests are looking at it",
+    final: "Scoring it on the hidden data",
+    grade: "Checking the report",
+  })[action];
 
 /* ── Why it ended ── */
 
@@ -283,7 +292,11 @@ function short(a: Attempt, s: LabState): Why {
     return unread
       ? { text: "The open tests cannot load your code yet. Check says what stops them.", row: OPEN }
       : {
-          text: `${count(failing)} of ${count(all)} open tests ${failing === 1 ? "fails" : "fail"}. Once ${failing === 1 ? "it passes" : "they pass"}, the hidden ones are worth a try.`,
+          text:
+            `${count(failing)} of ${count(all)} open tests ${failing === 1 ? "fails" : "fail"}` +
+            (h && hidden
+              ? `, and ${count(hidden)} of ${count(h.passed + hidden)} hidden ones. Begin with the open ${failing === 1 ? "one" : "ones"}: Check leads to the line.`
+              : `. Once ${failing === 1 ? "it passes" : "they pass"}, the hidden ones are worth a try.`),
           row: OPEN,
         };
   }
@@ -322,11 +335,19 @@ function short(a: Attempt, s: LabState): Why {
     };
   const problems = a.problems ?? [];
   if (problems.length) {
-    const open = problems.flatMap((p) => /^(\S+): not scored$/.exec(p)?.[1] ?? []);
-    const rest = problems.filter((p) => !/^\S+: not scored$/.test(p));
+    // What is said of many points of the rubric is said once.
+    const by = new Map<string, string[]>();
+    for (const p of problems) {
+      const [, point, what] = /^(\S+): (.*)$/.exec(p) ?? [, "", p];
+      by.set(what!, [...(by.get(what!) ?? []), ...(point ? [point] : [])]);
+    }
     return {
       text: `Every check passes. What is missing are your own scores by the rubric${s.report ? `, in \`${s.report.file}\`` : ""}:`,
-      list: [...(open.length ? [`${names(open)} ${open.length === 1 ? "has" : "have"} no score yet`] : []), ...rest],
+      list: [...by].map(([what, points]) =>
+        what === "not scored"
+          ? `${names(points)} ${points.length === 1 ? "has" : "have"} no score yet`
+          : (points.length ? names(points) + ": " : "") + what,
+      ),
       row: SCORES,
     };
   }
@@ -348,14 +369,11 @@ function unscored(a: Attempt, t: Target, s: LabState): Why {
     };
   const parts = a.families.filter((f) => f.metric === t.metric);
   const worst = parts.toSorted((x, y) => (t.higher ? x.value - y.value : y.value - x.value))[0];
-  const gates = t.gates.flatMap((g) =>
-    a.families
-      .filter((f) => f.metric === g.metric && !holds(g, f.value))
-      .map(
-        (f) =>
-          `${worded(g.metric)}${g.each ? ` in “${f.name}”` : ""} is ${figure(f.value)}: it has to be ${range(g.min, g.max)}`,
-      ),
-  );
+  const gates = t.gates.flatMap((g) => {
+    const bad = a.families.filter((f) => f.metric === g.metric && !holds(g, f.value));
+    const is = bad.map((f) => figure(f.value) + (g.each ? ` in “${f.name}”` : ""));
+    return bad.length ? [`${worded(g.metric)} has to be ${range(g.min, g.max)}, and is ${names(is)}`] : [];
+  });
   if (gates.length && (typeof value !== "number" || reaches(t, value)))
     return {
       text: `The score on the hidden data is good enough. Something else is not.${next}`,

@@ -119,6 +119,13 @@ class Checker {
   /** Whether the time machine can follow a test of this file: it needs a program it can record, and tests that have a run of their own. */
   traced = $derived(!!commands["trace.record"] && !this.what?.langs && traced.has(langOf(this.file ?? "")));
 
+  /** Whether the file in front is one of this lab: where it lies, where it is written, or one of its open tests. */
+  fronts(path: string) {
+    const p = ide.active;
+    if (!p) return false;
+    if (ide.tab?.virtual) return p.startsWith("lab-tests:") && placeOf(p.split(":")[1]) === path;
+    return this.within(this.known[path]?.lab?.under ?? path, path, p);
+  }
   /** Whether there is a result for the text as it is now. */
   holds = (path: string) => !!this.results[path] && !this.changed.has(path);
   own(path: string): OwnCase[] {

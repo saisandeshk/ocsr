@@ -212,8 +212,9 @@ def main(a):
     `[handout]\ncopy = ["handout"]\ntarget = "lab"\n\n[open]\nrubric = "rubric.md"\nassessment = "scores.toml"\n`,
   ),
   [code + "labs/01e-report/README.md"]:
-    "# Lab 1E: A Report on Light\n\n## What you write\n\n`report.md`: what you saw.\n",
+    "# Lab 1E: A Report on Light\n\n## What you write\n\n`report.md`: what you saw, and `notes.md`.\n",
   [code + "labs/01e-report/handout/report.md"]: "Nothing yet\n",
+  [code + "labs/01e-report/handout/notes.md"]: "# Notes\n",
   [code + "labs/01e-report/handout/scores.toml"]: "# R1 = 1\n# R2 = 1\n",
   // Not one of ours: its file says nothing that the desk knows.
   [code + "labs/zz-broken/lab.toml"]: "schema = 1\n",

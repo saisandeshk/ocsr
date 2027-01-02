@@ -208,6 +208,10 @@ test("what was refused says why, whatever the attempt before it was", () => {
 test("tests that fail are told apart from code that cannot be loaded, and hidden ones are only counted", () => {
   const say = (o: Partial<Attempt>) => verdict(lab({}, o))!;
   assert.match(say({ counts: { visible: counts(1, 2) } }).text, /^2 of 3 open tests fail/);
+  assert.equal(
+    say({ counts: { visible: counts(1, 2), heldback: counts(1, 3) } }).text,
+    "2 of 3 open tests fail, and 3 of 4 hidden ones. Begin with the open ones: Check leads to the line.",
+  );
   assert.match(say({ counts: { visible: counts(0, 0, 1, 1) } }).text, /cannot load your code/);
   // A labkit that does not count them names them.
   assert.match(
@@ -299,7 +303,7 @@ test("a score says what it is, what it has to be, which part is the worst, and w
   assert.match(verdict(gap)!.text, /good enough\. Something else is not/);
   assert.deepEqual(
     [verdict(gap)!.row, verdict(gap)!.list],
-    ["Gap share", ["Gap share in “far” is 0.3: it has to be at most 0.1"]],
+    ["Gap share", ["Gap share has to be at most 0.1, and is 0.3 in “far”"]],
   );
   assert.equal(lines("metric", gap)[2], "Gap share | 0.3 has to be at most 0.1 in every part | false");
   const claim = (inside: boolean) => s({ heldback: 0.8, claim: { low: 0.1, high: 0.9, inside, narrow: false } });
@@ -334,11 +338,15 @@ test("a report says which checks do not pass, and then which scores are missing"
   const fine = checks.map((c) => ({ ...c, ok: true }));
   const scores = lab(
     { report },
-    { action: "grade", checks: fine, problems: ["R1: not scored", "R3: not scored", "R2: 9 is more than 2"] },
+    {
+      action: "grade",
+      checks: fine,
+      problems: ["R1: not scored", "R2: no file", "R3: not scored", "R4: no file", "no such point"],
+    },
   );
   assert.match(
     verdict(scores)!.text,
     /^Every check passes\. What is missing are your own scores by the rubric, in `labs\/01E\/scores\.toml`:$/,
   );
-  assert.deepEqual(verdict(scores)!.list, ["R1 and R3 have no score yet", "R2: 9 is more than 2"]);
+  assert.deepEqual(verdict(scores)!.list, ["R1 and R3 have no score yet", "R2 and R4: no file", "no such point"]);
 });

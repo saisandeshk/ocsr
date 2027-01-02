@@ -191,6 +191,19 @@ test("from every door, and whatever is open there, a lab comes with its page and
   await begin();
   await stands("01E", "report.md", "Start");
   await page.locator(".cm-focused, .monaco-editor.focused").waitFor();
+  await page.getByRole("tab", { name: "notes.md" }).click();
+  await page.locator(".monaco-editor .view-line", { hasText: "# Notes" }).waitFor();
+  await page.getByRole("tab", { name: "report.md" }).click();
+  await stands("01E", "report.md", "its tab");
+
+  // Going back to the page of another lab in its tab leaves the editor as it is, and the page has a way to its files.
+  const its = page.locator("[data-lab-page]").getByRole("button", { name: "Go to its files" });
+  assert.equal(await its.count(), 0);
+  await page.getByRole("button", { name: "Back to where you were" }).click();
+  await stands("01C", "report.md", "back in the tab of the pages");
+  await its.click();
+  await stands("01C", "test_own.py", "the way to its files");
+  await its.waitFor({ state: "detached" });
 
   // A second window on the same workspace goes its own way.
   const second = await a.context.newPage();

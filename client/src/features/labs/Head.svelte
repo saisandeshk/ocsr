@@ -7,6 +7,7 @@
     ChevronRight,
     Ellipsis,
     Eye,
+    FileCode,
     Flag,
     Lock,
     Play,
@@ -26,7 +27,7 @@
   import { checker } from "../practice/checker.svelte";
   import { runner } from "../run/run.svelte";
   import { labs } from "./labs.svelte";
-  import { figure, rowsOf, verdict } from "./says";
+  import { doing, figure, rowsOf, verdict } from "./says";
   let { d }: { d: Doc } = $props();
   const s = $derived(labs.state(d.ref));
   const kind = $derived(d.lab!.kind);
@@ -45,12 +46,6 @@
   const rows = $derived(rowsOf(d, s, open));
   const said = $derived(verdict(s, open));
   const ready = $derived(open ? open.passed === open.total : !!said?.ok);
-  const VERBS: Record<LabAction, string> = {
-    test: "Trying it",
-    submit: "Judging it",
-    final: "Scoring it on the hidden data",
-    grade: "Checking the report",
-  };
   let now = $state(Date.now());
   $effect(() => {
     if (!s.running) return;
@@ -112,7 +107,7 @@
         size="l"
         icon={Check}
         busy={checker.checking === place}
-        disabled={!!s.running}
+        disabled={!!s.running && !d.lab!.tests}
         onclick={check}
       >
         {d.lab!.tests
@@ -147,6 +142,13 @@
           onclick={() => judge("final")}
         >
           Final score
+        </Button>{/if}{#if ide.ready && !labs.starting && !checker.fronts(place)}<!-- Its page was turned to by its tab, and the editor is left as it is. --><Button
+          look="line"
+          size="l"
+          icon={FileCode}
+          onclick={() => void labs.start(d.ref)}
+        >
+          Go to its files
         </Button>{/if}<Menu items={menu} width={300}>
         {#snippet button({ toggle })}<Button
             look="quiet"
@@ -158,7 +160,7 @@
       </Menu>{/if}
   </div>
   {#if s.running}<p class="now" role="status">
-      <i class="lamp"></i>{VERBS[s.running.action]}<span class="num">
+      <i class="lamp"></i>{doing(s.running.action, kind)}<span class="num">
         {Math.max(0, Math.round((now - s.running.since) / 1000))} s
       </span><Button look="quiet" size="s" icon={Square} onclick={() => labs.stop(d.ref)}>Stop</Button>
     </p>{:else if said && here}<div class={["verdict", said.ok ? "ok" : "bad"]} role="status">
