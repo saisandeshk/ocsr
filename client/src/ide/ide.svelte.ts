@@ -47,7 +47,9 @@ export type Place = { line?: number; column?: number; endLine?: number; endColum
 type Wanted = {
   ws: string;
   files: string[];
-  /** Where the cursor goes in the first, if nobody has been in it here. */ at?: (text: string) => Place;
+  /** The first is to be written in: where the cursor goes, if nobody has been in it here. */ at?: (
+    text: string,
+  ) => Place;
   /** A file that may stay in front, should it be there. */ unless?: (active: string) => boolean;
 };
 
@@ -294,7 +296,8 @@ class Ide {
         (d) => d?.model.getValue() ?? "",
         () => "",
       );
-    return { first, g, place: async () => (fresh ? w.at!(await text()) : {}) };
+    // One that could be looked at as a page comes as its text then.
+    return { first, g, place: async () => (fresh ? { as: "text" as const, ...w.at!(await text()) } : {}) };
   }
   /** Back in a workspace where the code was being written: the cursor is in it again. */
   private resume() {

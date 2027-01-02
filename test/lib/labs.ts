@@ -31,6 +31,7 @@ def find(i):
             g, c = t.get("target", {}), t.get("tests", {})
             return N(id=i, title=t["title"], kind=t["kind"], part=t["part"], dir=f.parent, handout=N(target=t["handout"]["target"]), finals=N(max=2),
                      tests=N(regression=c.get("regression", ""), min_regression_failures=c.get("min_regression_failures", 0), original=c.get("original", ""), timeout=c.get("timeout", 60)),
+                     open=N(assessment=t.get("open", {}).get("assessment", "")),
                      target=N(metric=g.get("metric"), threshold=g.get("threshold"), higher_is_better=True, families=[]), budget_dict=lambda: t.get("budgets", {}))
     raise WorkspaceError(f"no lab with ID {i!r}")
 class Board:
@@ -59,21 +60,33 @@ def start(x, force):
     shutil.copytree(x.dir / "handout", to, dirs_exist_ok=True)
     shutil.copy2(x.dir / "README.md", to / "README.md")
 `,
+  [kit + "kinds/__init__.py"]: "",
+  [kit + "kinds/open.py"]: `from types import SimpleNamespace as N
+from labkit import workspace
+def load_rubric(x): return N(items=["R1", "R2"])
+def read_assessment(x, rubric):
+    there = (workspace.lab_folder(x) / x.open.assessment).read_text()
+    return N(scores={r: 1 for r in rubric.items if f"\\n{r} = " in there})
+`,
   [kit + "cli.py"]: `import json, os, re, shutil, subprocess, sys, tempfile, time
 from pathlib import Path
 from labkit import paths, workspace
+from labkit.kinds import open as judged
+KEEPS = True  # what it said with an attempt, and what is wrong with one's own tests
 def run(tests, target):
     with tempfile.TemporaryDirectory() as d:
         shutil.copytree(target, Path(d, "target")); shutil.copytree(tests, Path(d, "tests"))
         r = subprocess.run([sys.executable, "-m", "pytest", "-q", "-rA", "-p", "no:cacheprovider", "tests"], cwd=d, capture_output=True, text=True, env={**os.environ, "PYTHONPATH": str(Path(d, "target"))})
     return {how: {n.split(" - ")[0] for n in re.findall(f"^{how} (.*)$", r.stdout, re.M)} for how in ("PASSED", "FAILED", "ERROR")}
 def suite(x, name):
-    r = run(x.dir / "tests" / name, workspace.lab_folder(x)); return {"passed": len(r["PASSED"]), "failed": len(r["FAILED"]), "errored": len(r["ERROR"]), "skipped": 0}
+    r = run(x.dir / "tests" / name, workspace.lab_folder(x))
+    return {"passed": len(r["PASSED"]), "failed": len(r["FAILED"]), "errored": len(r["ERROR"]), "skipped": 0, **({"unloaded": sum("::" not in n for n in r["ERROR"])} if KEEPS else {})}
 def own(x):
     mine = workspace.lab_folder(x) / x.tests.regression
-    if not mine.is_dir(): return None
+    if not mine.is_dir(): return None, {}
     was, now = run(mine, x.dir / x.tests.original), run(mine, workspace.lab_folder(x))
-    return len((was["FAILED"] | was["ERROR"]) & now["PASSED"])
+    good = (was["FAILED"] | was["ERROR"]) & now["PASSED"]
+    return len(good), {n.removeprefix("tests/"): "passes on the original too" if n in now["PASSED"] else "fails on your fix" for n in sorted((now["PASSED"] | now["FAILED"]) - good)}
 def main(a):
     x = workspace.find(a[1]); board = workspace.scoreboard()
     try:
@@ -93,22 +106,29 @@ def main(a):
         bad = any(c["failed"] or c["errored"] for c in (v, h) if c); details = {"visible": v}; lines = [f"visible tests: passed {v['passed']}"]; status = "fail" if bad else "pass"
         if h: details |= {"heldback": h, "code": "".join(p.read_text() for p in sorted(workspace.lab_folder(x).glob("*.py")))}
         if h and need:
-            got = own(x)
+            got, idle = own(x)
             if got is None: status = "error"; lines.append(f"error: no regression tests: labs/{x.id}/{x.tests.regression}/ does not exist")
             else:
-                details |= {"regression_catching": got, "regression_needed": need}; lines.append(f"regression tests: {got} fail on the original and pass on your fix (need {need})")
+                details |= {"regression_catching": got, "regression_needed": need, **({"regression_idle": idle} if KEEPS else {})}; lines.append(f"regression tests: {got} fail on the original and pass on your fix (need {need})")
                 if got < need: status = "fail"
-        board.add(lab=x.id, action=a[0], status=status, visible=1.0, heldback=1.0 if h else None, details=json.dumps(details))
-        print("\\n".join([*lines, f"result: {status}"])); return 0 if status == "pass" else 1
+        said = "\\n".join([*lines, f"result: {status}"])
+        board.add(lab=x.id, action=a[0], status=status, visible=1.0, heldback=1.0 if h else None, details=json.dumps({**details, **({"said": said} if KEEPS else {"message": lines[-1].removeprefix("error: ")} if status == "error" else {})}))
+        print(said); return 0 if status == "pass" else 1
     if x.kind == "open":
         if a[0] == "submit": print(f"Lab {x.id} is an Open lab: use \`lab grade {x.id}\`"); return 2
         there = (workspace.lab_folder(x) / "report.md").read_text(); long = len(there.split()) > 5
-        checks = [["the report has a title", there.startswith("# ")], ["the report says something", long]]; problems = [] if "scored" in there else ["R1: not scored"]
+        mine = judged.read_assessment(x, judged.load_rubric(x)).scores
+        checks = [["a title", there.startswith("# "), "report.md begins with no title"], ["a report", long, "it has less than six words"]]; problems = [f"{r}: not scored" for r in ("R1", "R2") if r not in mine]
         ok = all(c[1] for c in checks) and (a[0] == "test" or not problems)
         board.add(lab=x.id, action=a[0], status="pass" if ok else "fail", details=json.dumps({"checks": checks, **({"problems": problems, "points": 0, "max_points": 2, "pass_line": 1.4, "meets_pass_line": False} if a[0] == "grade" else {})}))
-        print("automatic checks:\\n" + "\\n".join(f"  [{'pass' if ok else 'FAIL'}] {n}" for n, ok in checks)); return 0 if ok else 1
+        print("automatic checks:\\n" + "\\n".join(f"  [{'pass' if ok else 'FAIL'}] {n}" for n, ok, _ in checks)); return 0 if ok else 1
     if x.kind == "metric":
-        time.sleep(0.4); good = "bright" in (workspace.lab_folder(x) / "solution.py").read_text()
+        time.sleep(0.4); there = (workspace.lab_folder(x) / "solution.py").read_text(); good = "bright" in there
+        if "forever" in there: time.sleep(60)
+        if "raise" in there:
+            said = "error: fit failed: ValueError: no lamp\\n  File \\"solution.py\\", line 1\\nresult: error"; print(said)
+            board.add(lab=x.id, action=a[0], status="error", details=json.dumps({"message": "fit failed: ValueError: no lamp", "said": said})); return 2
+        if a[0] == "final" and board.finals_used(x.id) >= 2: print("no finals left for 01B: this lab allows 2"); return 4
         board.add(lab=x.id, action=a[0], status="pass" if good else "fail", visible=0.9 if good else 0.2, heldback=0.8 if good and a[0] == "final" else None, budgets=json.dumps({"fit_seconds": 1.5}))
         print("score"); return 0
     print("error: nothing to do"); return 1
@@ -156,7 +176,8 @@ def main(a):
     "# Lab 1C: A Lamp that Stays Dark\n\nTwo mistakes are in `switch.py`.\n\n## What you fix\n\nMend `switch.py`, and write a test for each mistake in `regression_tests/`.\n",
   [code + "labs/01c-dark/handout/switch.py"]:
     "def on(lamp):\n    return lamp == 'on '\n\n\ndef turn(lamp):\n    return 'off'\n",
-  [code + "labs/01c-dark/handout/regression_tests/test_own.py"]: "# One test for each mistake.\n",
+  [code + "labs/01c-dark/handout/regression_tests/README.md"]:
+    "One test for each mistake, in files called `test_*.py`.\n",
   [code + "labs/01c-dark/before/switch.py"]:
     "def on(lamp):\n    return lamp == 'on '\n\n\ndef turn(lamp):\n    return 'off'\n",
   [code + "labs/01c-dark/tests/visible/test_switch.py"]:
@@ -187,21 +208,22 @@ def main(a):
     "open",
     1,
     "1.2",
-    `[handout]\ncopy = ["handout"]\ntarget = "lab"\n\n[open]\nrubric = "rubric.md"\n`,
+    `[handout]\ncopy = ["handout"]\ntarget = "lab"\n\n[open]\nrubric = "rubric.md"\nassessment = "scores.toml"\n`,
   ),
   [code + "labs/01e-report/README.md"]:
     "# Lab 1E: A Report on Light\n\n## What you write\n\n`report.md`: what you saw.\n",
   [code + "labs/01e-report/handout/report.md"]: "Nothing yet\n",
+  [code + "labs/01e-report/handout/scores.toml"]: "# R1 = 1\n# R2 = 1\n",
   // Not one of ours: its file says nothing that the desk knows.
   [code + "labs/zz-broken/lab.toml"]: "schema = 1\n",
 };
-/** `sources` of a config.json. */
-export function withLabs() {
+/** `sources` of a config.json. `old`: with a labkit from before it kept what it said. */
+export function withLabs({ old = false } = {}) {
   const m = material();
   for (const [f, text] of Object.entries(files)) {
     const to = join(m.courses.path, f);
     mkdirSync(dirname(to), { recursive: true });
-    writeFileSync(to, text);
+    writeFileSync(to, old ? text.replace("KEEPS = True", "KEEPS = False") : text);
   }
   return m;
 }

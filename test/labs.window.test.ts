@@ -186,6 +186,12 @@ test("from every door, and whatever is open there, a lab comes with its page and
   await seek("Lab 1C");
   await stands("01C", "test_own.py", "the palette, for the file written in last");
 
+  // A report is there to be written, and not to be read.
+  await seek("Lab 1E");
+  await begin();
+  await stands("01E", "report.md", "Start");
+  await page.locator(".cm-focused, .monaco-editor.focused").waitFor();
+
   // A second window on the same workspace goes its own way.
   const second = await a.context.newPage();
   await second.goto(`${d.base}/#/w/${w}`);
@@ -268,4 +274,67 @@ test("Check is about the lab of the file in front, or else of the page, says whi
   await page.getByRole("tab", { name: "Tests" }).click();
   await says("Lab 1A", "1 of 3 passed before your last change");
   assert.deepEqual(a.errors, []);
+});
+
+test("what is missing for a pass stands in the page from the beginning, with a way to it, and then why it is no pass", async () => {
+  const { page } = a;
+  const lab = page.locator("[data-lab-page]");
+  const row = (words: RegExp) => shown(page, lab.locator("dl").filter({ hasText: words }));
+  const says = (words: string | RegExp) => shown(page, lab.getByRole("status").filter({ hasText: words }));
+  const submit = async () => {
+    await lab.getByRole("button", { name: /^Submit/ }).click();
+    await lab.locator(".now").waitFor();
+  };
+  await d.api("POST", `/workspaces/${w}/files`, { do: "delete", path: "labs/01C/regression_tests/test_own.py" });
+  await put(
+    "labs/01C/switch.py",
+    "def on(lamp):\n    return lamp == 'on'\n\n\ndef turn(lamp):\n    return 'off' if on(lamp) else 'on'\n",
+  );
+  await seek("Lab 1C");
+  await stands("01C", "switch.py", "the palette");
+  await row(/Your own tests\s*0\s*of 2/);
+  await lab.getByRole("button", { name: /^Check/ }).click();
+  await page.getByRole("button", { name: /Write tests of your own: 2 have to count/ }).waitFor();
+  await lab.getByRole("button", { name: "Write them" }).click();
+  await stands("01C", "test_mine.py", "the way to one's own tests");
+  await page.keyboard.type("from switch import on, turn\n\n\ndef test_dark():\nassert not on('off')");
+  // It is counted while it is written.
+  await row(/Your own tests\s*1 written, 2 have to count/);
+
+  await submit();
+  await says(/What is missing are tests of your own: 2 are needed .* and none does yet/);
+  await says("test_dark passes on the original too");
+  await row(/Your own tests\s*0\s*of 2/);
+  await put(
+    "labs/01C/regression_tests/test_mine.py",
+    "from switch import on, turn\n\n\ndef test_bright():\n    assert on('on')\n\n\ndef test_turn():\n    assert turn('off') == 'on'\n",
+  );
+  await submit();
+  await says("Passed: 1 of 1 open tests and 1 of 1 hidden ones, and 2 of your own.");
+
+  // What its program said is open where the desk does not know it all.
+  await put("labs/01B/solution.py", "raise\n");
+  await seek("Lab 1B");
+  await stands("01B", "solution.py", "the palette");
+  await submit();
+  await says("Training failed with ValueError: no lamp.");
+  await shown(page, lab.locator("pre", { hasText: "error: fit failed" }));
+  await row(/Score on open data\s*None\s*has to be at least 0\.5/);
+  await put("labs/01B/solution.py", "light = 'bright'\n");
+  await submit();
+  await says("It keeps to its budgets and is saved.");
+  assert.equal(await lab.locator("pre").isVisible(), false);
+
+  await seek("Lab 1E");
+  await stands("01E", "report.md", "the palette");
+  await row(/Your own scores\s*0\s*of 2/);
+  await lab.getByRole("button", { name: /^Grade it/ }).click();
+  await says("a title: report.md begins with no title");
+  await lab.getByRole("button", { name: "Go to them" }).click();
+  await stands("01E", "scores.toml", "the way to one's own scores");
+  // The file that was taken away above had a tab.
+  assert.deepEqual(
+    a.errors.filter((x) => !x.includes("test_own.py")),
+    [],
+  );
 });

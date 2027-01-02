@@ -20,11 +20,13 @@
   import { ide } from "../../ide/ide.svelte";
   import Button from "../../ui/Button.svelte";
   import Menu from "../../ui/Menu.svelte";
+  import Said from "../../ui/Said.svelte";
   import { when } from "../../ui/ago";
   import { pretty } from "../../ui/tip";
   import { checker } from "../practice/checker.svelte";
   import { runner } from "../run/run.svelte";
-  import { figure, labs, rowsOf, verdict } from "./labs.svelte";
+  import { labs } from "./labs.svelte";
+  import { figure, rowsOf, verdict } from "./says";
   let { d }: { d: Doc } = $props();
   const s = $derived(labs.state(d.ref));
   const kind = $derived(d.lab!.kind);
@@ -159,18 +161,27 @@
       <i class="lamp"></i>{VERBS[s.running.action]}<span class="num">
         {Math.max(0, Math.round((now - s.running.since) / 1000))} s
       </span><Button look="quiet" size="s" icon={Square} onclick={() => labs.stop(d.ref)}>Stop</Button>
-    </p>{:else if said && here}<p class={["verdict", said.ok ? "ok" : "bad"]} role="status">
-      {#if said.ok}<Check size={15} strokeWidth={2.25} />{:else}<X size={15} strokeWidth={2.25} />{/if}<span>
-        {said.text}
-      </span>
-    </p>{/if}
+    </p>{:else if said && here}<div class={["verdict", said.ok ? "ok" : "bad"]} role="status">
+      {#if said.ok}<Check size={15} strokeWidth={2.25} />{:else}<X size={15} strokeWidth={2.25} />{/if}
+      <div>
+        <p><Said text={said.text} /></p>
+        {#if said.list?.length}<ul>
+            {#each said.list as one (one)}<li><Said text={one} /></li>{/each}
+          </ul>{/if}
+      </div>
+    </div>{/if}
   {#if rows.length && s.begun}<dl>
       {#each rows as r (r.name)}<dt>{r.name}</dt>
         <dd class={{ ok: r.ok, bad: r.ok === false }}>
           {#if r.value}<b class="num">{r.value}</b>{#if r.of}<span class="num">{r.of}</span>{/if}{#if r.ok}<Check
                 size={13}
                 strokeWidth={2.25}
-              />{/if}{:else}<span class="goal">{r.of ?? "Not tried yet"}</span>{/if}
+              />{/if}{:else}<span class="goal">{r.of ?? "Not tried yet"}</span>{/if}{#if r.at && here}<button
+              class="go"
+              onclick={() => void labs.write(d.ref, r.at!)}
+            >
+              {r.at.says}
+            </button>{/if}
         </dd>{/each}
     </dl>{/if}
   {#if here && s.names && missed && !s.running}{#if names}<div class="names">
@@ -225,7 +236,9 @@
           </li>{/each}
       </ol>
     </details>{/if}
-  {#if s.said && here && !s.running}<details class="past">
+  {#if s.said && here && !s.running}<!-- What the desk has no words for is not to be looked for.
+    -->
+    <details class="past" open={!!said?.more}>
       <summary><ChevronRight size={13} class="chev" />What its program said</summary>
       <pre>{s.said}</pre>
     </details>{/if}
@@ -259,7 +272,7 @@
     color: var(--ink-2);
     font: 450 14px/1.5 var(--sans);
   }
-  code {
+  .lab :global(code) {
     color: var(--ink);
     font: 500 0.92em/1.4 var(--mono);
   }
@@ -278,7 +291,14 @@
   .now {
     align-items: center;
   }
-  .verdict :global(svg),
+  .verdict > :global(svg) {
+    flex: none;
+    translate: 0 2.5px;
+  }
+  .verdict div {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
   .lock :global(svg) {
     flex: none;
     align-self: center;
@@ -300,9 +320,12 @@
     color: var(--ink-2);
     font: 450 14px/1.55 var(--sans);
   }
-  .names ul {
+  ul {
     margin: 6px 0 0;
     padding-left: 18px;
+    list-style: disc;
+  }
+  .names ul {
     color: var(--ink);
   }
   .lamp {
@@ -337,9 +360,19 @@
   }
   dd {
     display: flex;
+    flex-wrap: wrap;
     align-items: center;
-    gap: 7px;
+    gap: 2px 7px;
     color: var(--ink-3);
+  }
+  .go {
+    margin-left: 5px;
+    color: var(--path);
+    font: 500 13.5px/1.4 var(--sans);
+  }
+  .go:hover {
+    text-decoration: underline;
+    text-underline-offset: 3px;
   }
   .goal::first-letter {
     text-transform: uppercase;
@@ -378,7 +411,7 @@
     padding: 0;
     list-style: none;
   }
-  li {
+  ol li {
     display: grid;
     grid-template-columns: 34px 90px 110px minmax(0, 1fr);
     gap: 10px;
@@ -389,12 +422,8 @@
   li .bad {
     color: var(--ink-2);
   }
-  .names li {
-    display: list-item;
+  ul li {
     margin: 3px 0;
-    padding: 0;
-    color: inherit;
-    font: inherit;
   }
   pre {
     margin: 8px 0 0;

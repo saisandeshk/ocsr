@@ -135,11 +135,39 @@ def make(it):
 def spec(it):
     """What there is to reach, and what it may cost."""
     t = it.target
-    spent = {k: v for k, v in it.budget_dict().items() if isinstance(v, (int, float)) and not k.startswith(("cores", "latency_p", "latency_b", "latency_r"))}
+    # Only what trains or predicts is held to a budget. Tests have a limit of their own.
+    spent = {k: v for k, v in it.budget_dict().items() if isinstance(v, (int, float)) and not k.startswith(("cores", "latency_p", "latency_b", "latency_r"))} if t.metric else {}
     out = {"finals": it.finals.max if it.kind == "metric" or t.metric else 0, "budgets": spent}
     if t.metric:
-        out["target"] = {"metric": t.metric.split(":")[-1], "threshold": t.threshold, "higher": t.higher_is_better, "families": list(t.families)}
+        bare = lambda m: m.split(":")[-1]  # noqa: E731
+        gates = [{"metric": bare(g["metric"]), "min": g.get("min"), "max": g.get("max"), "each": bool(g.get("per_family"))} for g in getattr(t, "gates", [])]
+        out["target"] = {"metric": bare(t.metric), "threshold": t.threshold, "higher": t.higher_is_better, "families": list(t.families), "gates": gates}
+    if it.kind == "fix" and it.tests.min_regression_failures:
+        out["own"] = own(it)
+    if it.kind == "open":
+        out["report"] = report(it)
     return out
+
+
+def own(it):
+    """The tests that a lab wants to have written: how many, where, how many there are, and the file that was written in last."""
+    folder = workspace.lab_folder(it) / it.tests.regression
+    files = [*folder.rglob("test_*.py"), *folder.rglob("*_test.py")]
+    written = sum(len(re.findall(r"^\s*(?:async )?def test", p.read_text(errors="replace"), re.M)) for p in files)
+    last = max(files, key=lambda p: p.stat().st_mtime, default=None)
+    return {"need": it.tests.min_regression_failures, "folder": f"labs/{it.id}/{it.tests.regression}", "written": written, "file": last and str(last.relative_to(paths.lab_home()))}
+
+
+def report(it):
+    """One's own scores by the rubric, as they stand in the file for them now."""
+    try:
+        from labkit.kinds import open as judged
+
+        rubric = judged.load_rubric(it)
+        said = judged.read_assessment(it, rubric)
+        return {"file": f"labs/{it.id}/{it.open.assessment}", "items": len(rubric.items), "scored": len(said.scores)}
+    except (ImportError, AttributeError, OSError):  # a labkit that does it in another way
+        return None
 
 
 def state(it):
@@ -152,16 +180,26 @@ def state(it):
     rows = []
     for r in reversed(board.attempts(it.id)):
         d = json.loads(r["details"] or "{}")
-        counts = {k: d[k] for k in ("visible", "heldback", "regression", "original") if isinstance(d.get(k), dict)}
+        counts = {k: d[k] for k in ("visible", "heldback") if isinstance(d.get(k), dict)}
+        said = d.get("said") or (f"error: {d['message']}" if d.get("message") else None)
         rows.append({
             "id": r["id"], "action": r["action"], "status": r["status"], "started": r["started"], "seconds": r["seconds"], "visible": r["visible"],
             "heldback": r["heldback"], "budgets": json.loads(r["budgets"] or "{}"), "counts": counts, "failed": d.get("failed_visible") or [],
-            "families": [{"name": f["family"], "value": f["value"]} for f in board.families_of(r["id"])],
+            "families": [{"name": f["family"], "metric": f["metric"].split(":")[-1], "value": f["value"]} for f in board.families_of(r["id"])],
+            "own": d.get("regression_catching"), "idle": d.get("regression_idle") or {},
+            "checks": [{"name": c[0], "ok": bool(c[1]), "says": c[2] if len(c) > 2 else ""} for c in d.get("checks") or []], "problems": d.get("problems") or [],
+            "claim": {k: d[k] for k in ("low", "high", "inside", "narrow")} if "inside" in d else None, "said": said,
         })  # fmt: skip
     return {
         "begun": folder.is_dir(), "passed": board.has_pass(it.id, action), "decides": action, "used": board.finals_used(it.id), "open": refusal is None,
         "why": refusal, "names": names, "unlocked": board.unlocked(it.id), "attempts": rows[:40], "stage": (s := stage(it)) and s.parent.name, **spec(it),
     }  # fmt: skip
+
+
+def latest(it):
+    """The number of its last attempt. What is refused leaves none."""
+    rows = workspace.scoreboard().attempts(it.id)
+    return rows[-1]["id"] if rows else None
 
 
 def main(what, *rest):
@@ -192,10 +230,11 @@ def main(what, *rest):
         code, text = lab("unlock", it.id)
         folder = workspace.lab_folder(it) / "solution"
         return {"code": code, "text": text, "files": sorted(str(p.relative_to(folder)) for p in folder.rglob("*") if p.is_file())[:400] if not code else []}
+    before = latest(it)
     code, text = lab(what, it.id)
     if what == "reveal":
         return {"code": code, "text": text, "names": [line.strip() for line in text.split("\n") if line.startswith("  ")]}
-    return {"code": code, "text": text, "state": state(it)}
+    return {"code": code, "text": text, "state": state(it), "before": before}
 
 
 try:

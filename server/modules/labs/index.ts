@@ -32,8 +32,9 @@ export default function (app: App) {
   const lib = app.use<Content>("content");
   const spaces = app.use<Workspaces>("workspaces");
   const pythons = () => app.use<Pythons>("pythons");
-  const running = new Map<string, { action: LabAction; since: number; p: ChildProcess }>();
-  const said = new Map<string, string>();
+  const running = new Map<string, { action: LabAction; since: number; p?: ChildProcess; stopped?: boolean }>();
+  /** What the last action said, and the attempt that it left: with another one, from a terminal, it is out of date. */
+  const said = new Map<string, { text: string; attempt?: number; refused: boolean }>();
   const code = (course: string) => join(lib.trees.courses!.where, "courses", course, "code");
   const where = (x: LabAt) => join(lib.trees.courses!.where, x.dir);
   const lab = (ref: string) => {
@@ -181,13 +182,12 @@ export default function (app: App) {
     } catch {}
   };
   app.onClose(() => {
-    for (const r of running.values()) end(r.p);
+    for (const r of running.values()) if (r.p) end(r.p);
   });
 
   async function state(ref: string, known?: Partial<LabState>): Promise<LabState> {
     const x = lab(ref);
     const w = placeOf(x.course);
-    const now = running.get(ref);
     const lacks = lacking(x.course);
     const s =
       known ??
@@ -195,11 +195,17 @@ export default function (app: App) {
     // It may have been passed in a terminal.
     if (s.passed && !app.use<Progress>("progress").all()[ref]?.passed)
       app.use<Progress>("progress").mark(ref, "passed");
+    // It may have come to its end while this was asked.
+    const now = running.get(ref);
+    const [last] = s.attempts ?? [];
+    const own = said.get(ref);
+    const mine = own && own.attempt === last?.id;
     return {
       ...blankLab,
       ...s,
       workspace: w,
-      said: said.get(ref),
+      said: mine ? own.text : (last?.said ?? undefined),
+      ...(mine && own.refused ? { refused: true } : {}),
       ...(now ? { running: { action: now.action, since: now.since } } : {}),
       ...(lacks ? { lacks } : {}),
       ...(x.gpu && !lacks ? { away: await away(x.course) } : {}),
@@ -249,24 +255,36 @@ export default function (app: App) {
     ranHere(spaces.dir(w));
     said.delete(x.ref);
     const since = Date.now();
-    const tell = async (known?: Partial<LabState>) => app.emit("lab", { ref: x.ref, state: await state(x.ref, known) });
-    void bridge(x.course, w, [action, x.id], (p) => running.set(x.ref, { action, since, p }))
-      .then((r) => {
-        running.delete(x.ref);
-        said.set(x.ref, String(r.text ?? ""));
-        return tell(r.state);
-      })
-      .catch((e) => {
-        running.delete(x.ref);
-        said.set(x.ref, (e as Error).message);
-        return tell();
-      })
+    const job: { action: LabAction; since: number; p?: ChildProcess; stopped?: boolean } = { action, since };
+    running.set(x.ref, job);
+    const tell = async (text: string, known?: Partial<LabState>, before?: number | null) => {
+      running.delete(x.ref);
+      const now: Partial<LabState> =
+        known ?? (await bridge(x.course, w, ["state", x.id]).catch(() => ({ begun: true })));
+      const last = now.attempts?.[0];
+      // Without an answer, the time tells whether it has left one. labkit keeps whole seconds.
+      const left = before === undefined ? last && Date.parse(last.started) > since - 1000 : last && last.id !== before;
+      if (text) said.set(x.ref, { text, attempt: last?.id, refused: !left });
+      app.emit("lab", { ref: x.ref, state: await state(x.ref, now) });
+    };
+    void bridge(x.course, w, [action, x.id], (p) => {
+      job.p = p;
+      if (job.stopped) end(p);
+    })
+      .then(
+        (r) => tell(String(r.text ?? ""), r.state, r.before),
+        // One that was stopped has left an attempt that says so.
+        (e) => tell(job.stopped ? "" : (e as Error).message),
+      )
       .catch((e) => app.log("Labs:", (e as Error).message));
     return { since };
   });
   app.route("POST", "/api/lab/stop", async (c) => {
     const r = running.get(String((await c.json()).ref));
-    if (r) end(r.p);
+    if (r) {
+      r.stopped = true;
+      if (r.p) end(r.p);
+    }
     return {};
   });
   /** The course's library in place of one's own, which git keeps. */

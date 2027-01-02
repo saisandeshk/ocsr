@@ -10,7 +10,13 @@ export const testTab = (ref: string, file: string) => `lab-tests:${ref}:${file}`
 /** What the course's own program `lab` does with one. "test": the open tests, or the open part of the score. "submit": the hidden ones
  *  too. "final": the score that counts, a few times only. "grade": a report against its rubric. */
 export type LabAction = "test" | "submit" | "final" | "grade";
-type Counts = { passed: number; failed: number; errored: number; skipped: number };
+type Counts = {
+  passed: number;
+  failed: number;
+  errored: number;
+  skipped: number;
+  /** Files of tests that could not be loaded, among the errored. */ unloaded?: number;
+};
 export type Attempt = {
   id: number;
   action: LabAction | "register";
@@ -19,11 +25,22 @@ export type Attempt = {
   seconds: number | null;
   /** A share of tests, or a score. */ visible: number | null;
   heldback: number | null;
-  counts: { visible?: Counts; heldback?: Counts; regression?: Counts; original?: Counts };
+  counts: { visible?: Counts; heldback?: Counts };
   /** What it cost, by the names of the lab's budgets. */ budgets: Record<string, number>;
   /** The open tests that failed, by their pytest names. */ failed: string[];
-  families: { name: string; value: number }[];
+  families: { name: string; metric: string; value: number }[];
+  /** How many tests of one's own count: they fail on the original and pass now. And those that do not, each with the reason. */
+  own?: number | null;
+  idle?: Record<string, string>;
+  /** Of a report: what was looked at, and what is wrong with one's own scores. */
+  checks?: { name: string; ok: boolean; says: string }[];
+  problems?: string[];
+  /** Of a predictor whose score was foretold: between which numbers, and whether that was right, and narrow enough. */
+  claim?: { low: number; high: number; inside: boolean; narrow: boolean } | null;
+  /** What the course's program printed about it. Older ones do not keep that. */ said?: string | null;
 };
+/** Something that has to hold besides the score, on all hidden data together or on each part of it. */
+export type Gate = { metric: string; min?: number | null; max?: number | null; each: boolean };
 export type LabState = {
   /** The workspace in which the labs of this course are worked on, once there is one. */ workspace?: string;
   begun: boolean;
@@ -36,10 +53,15 @@ export type LabState = {
   /** Whether the names of failed hidden tests may be seen, and if not, why; and whether somebody has seen some. */
   names?: { why: string | null; seen: boolean } | null;
   attempts: Attempt[];
-  target?: { metric: string; threshold: number | null; higher: boolean; families: string[] };
+  target?: { metric: string; threshold: number | null; higher: boolean; families: string[]; gates: Gate[] };
   budgets: Record<string, number>;
+  /** Tests that are to be written: how many have to count, in which folder, how many there are now, and the file written in last. */
+  own?: { need: number; folder: string; written: number; file: string | null };
+  /** One's own scores for a report: their file, how many the rubric asks for, and how many are there now. */
+  report?: { file: string; items: number; scored: number } | null;
   /** What works on it now. */ running?: { action: LabAction; since: number };
   /** What the last action said, in its own words. */ said?: string;
+  /** It was not done at all, and that says why. */ refused?: boolean;
   /** Which stage of the course's library it can begin with. */ stage?: string | null;
   /** Its Python is not on this machine: what to type to get it. */ lacks?: string;
   /** It runs on a machine with a graphics card, and nothing here says where that is: what the course calls it. */
