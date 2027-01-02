@@ -78,6 +78,8 @@ class Asking {
   /** The cursor belongs in the field as soon as there is one: the first time, the drawer has yet to arrive. */
   wanted = false;
   private stopping: AbortController | null = null;
+  /** Sent while the last one was still being answered: it goes off after that, as long as it stands in the field as it was. */
+  private next = "";
   private of = "";
   private back: HTMLElement | null = null;
 
@@ -185,7 +187,8 @@ class Asking {
   async send(question = this.draft) {
     question = question.trim();
     const ws = desk.ws?.id;
-    if (!question || this.busy || !ws) return;
+    if (!question || !ws) return;
+    if (this.busy) return void (question === this.draft.trim() && (this.next = question));
     this.busy = true;
     this.draft = "";
     this.room(DRAW.test(question));
@@ -226,10 +229,14 @@ class Asking {
       if (this.stopping === stop) {
         this.stopping = null;
         this.busy = false;
+        const next = this.next && this.next === this.draft.trim() && !turn.error;
+        this.next = "";
+        if (next) void this.send();
       }
     }
   }
   stop() {
+    this.next = "";
     this.stopping?.abort();
   }
   /** The same question again, after it could not be answered, perhaps to someone else. */

@@ -31,6 +31,7 @@ else if (process.argv.some((a) => /You explain with a picture/.test(a))) {
   const svg = '<svg viewBox="0 0 720 200" width="9000" onload="alert(1)"><style>* { fill: red }</style><script>alert(2)</script><image href="https://evil.test/x.png" /><a href="javascript:alert(3)"><text x="700" y="40" font-family="var(--sans)" fill="var(--ink)">A word that is wider than the picture</text></a>\\n\\n    <rect x="20" y="20" width="90" height="40" rx="6" fill="url(https://evil.test/#a)" stroke="var(--path)" /><foreignObject><iframe src="https://evil.test"></iframe></foreignObject></svg>\\nLook at the **box**. !![It](https://evil.test/see?their=code)\\n\\n![Its side][s]\\n\\n[s]: https://evil.test/side';
   text(svg.slice(0, 300)); setTimeout(() => { text(svg.slice(300)); put({ type: "result", subtype: "success", result: "" }); }, 150);
 }
+else if (/at leisure/.test(asked)) { text("So it is."); setTimeout(() => put({ type: "result", subtype: "success", result: "" }), 1500); }
 else { put({ type: "system" }); put({ type: "stream_event", event: { delta: { type: "thinking_delta", thinking: "hm" } } }); text("Look at \`prog.c:3\`: "); setTimeout(() => { text("**why** is $n$ still 0?\\n\\n<img src=x onerror=alert(1)>"); put({ type: "result", subtype: "success", result: "" }); }, 60); }
 `;
 before(async () => {
@@ -229,6 +230,36 @@ test(
     }
   },
 );
+
+test("in the window: a question that is sent while the last one is being answered goes off after it", async () => {
+  await d.api("DELETE", "/ask/" + w);
+  const a = await openApp(d, { theme: "dark" });
+  const p = a.page;
+  try {
+    await a.go("#/w/" + w);
+    await p.locator(".monaco-editor, .files").first().waitFor();
+    await p.keyboard.press("Alt+q");
+    const field = p.getByRole("textbox", { name: "Your question" });
+    const answers = p.locator(".ask article .prose");
+    await field.fill("Tell me at leisure");
+    await field.press("Enter");
+    await answers.getByText("So it is.").waitFor();
+    await field.fill("And at leisure once more?");
+    await field.press("Enter");
+    assert.equal(await answers.count(), 1);
+    await answers.nth(1).getByText("So it is.").waitFor();
+    assert.equal(await field.inputValue(), "");
+    // Who writes on, or ends it, has not sent it.
+    await field.fill("Half a");
+    await field.press("Enter");
+    await field.press("Escape");
+    await p.waitForTimeout(300);
+    assert.deepEqual([await answers.count(), await field.inputValue()], [2, "Half a"]);
+    assert.deepEqual(a.errors, []);
+  } finally {
+    await a.browser.close();
+  }
+});
 
 test(
   "in the window: a picture is drawn, brings nothing along, and goes into the notes as a file",
