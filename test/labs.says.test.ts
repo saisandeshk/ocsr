@@ -189,6 +189,17 @@ test("what is not known keeps its own words, and they are shown", () => {
     [verdict(lab({ said: "Something else" }, { status: "error" }))!].map((x) => [x.text, x.more]),
     [["It could not be judged.", true]],
   );
+  // A word in the place of a number, with what has to be reached behind it.
+  const counted = { visible: counts(3, 1) };
+  const failing = (said: string) => lab({ said, target: light }, { status: "error" }, { counts: counted });
+  assert.equal(
+    lines("metric", failing("error: fit failed: KeyError: 1"))[0],
+    "Score on open data | No score, has to be at least 0.5 | false",
+  );
+  assert.equal(
+    lines("fix", failing("error: the visible suite went over its 60 s limit and was stopped"))[0],
+    "Open tests | Stopped | false",
+  );
   // A kind of failing that no rule here is about.
   assert.equal(verdict(lab({ said: "result: fail" }, {}))!.more, true);
   assert.equal(verdict(lab({})), null, "nothing was done yet");
@@ -294,6 +305,17 @@ test("a score says what it is, what it has to be, which part is the worst, and w
       [true, "It keeps to its budgets and is saved. A final score on the hidden data decides."],
     ],
   );
+  const last = (o: Partial<LabState>) =>
+    verdict(
+      lab({ target, decides: "final", finals: 3, used: 3, ...o }, { action: "submit", status: "pass", visible: 0.6 }),
+    )!.text;
+  assert.deepEqual(
+    [last({}), last({ passed: true })],
+    [
+      "It keeps to its budgets and is saved. No final score is left to decide about it.",
+      "It keeps to its budgets and is saved. The lab stays passed.",
+    ],
+  );
   const low = s({ heldback: 0.4, families: [part("dim", "light", 0.4), part("far", "light", 0.7)] });
   assert.match(
     verdict(low)!.text,
@@ -306,6 +328,16 @@ test("a score says what it is, what it has to be, which part is the worst, and w
     ["Gap share", ["Gap share has to be at most 0.1, and is 0.3 in “far”"]],
   );
   assert.equal(lines("metric", gap)[2], "Gap share | 0.3 has to be at most 0.1 in every part | false");
+  // A number that only stands beside the score, and is no condition, comes with it.
+  const beside = { target: { ...light, gates: [{ metric: "cost", min: 0, each: true }] } };
+  assert.equal(lines("metric", lab(beside)).length, 2);
+  assert.equal(
+    lines(
+      "metric",
+      lab(beside, { action: "final", status: "pass", heldback: 1, families: [part("dim", "cost", 7)] }),
+    )[2],
+    "Cost | 7",
+  );
   const claim = (inside: boolean) => s({ heldback: 0.8, claim: { low: 0.1, high: 0.9, inside, narrow: false } });
   assert.match(verdict(claim(true))!.text, /wider range than the rubric allows/);
   assert.match(verdict(claim(false))!.text, /^You said it would be between 0\.1 and 0\.9, and it is 0\.8\./);
@@ -317,6 +349,8 @@ test("what costs too much says how much, and how much it may", () => {
     { status: "budget", budgets: { fit_seconds: 2, params: 1200 } },
   );
   assert.equal(verdict(s)!.text, "It works, and costs more than it may: parameters 1,200, where 1,000 are allowed.");
+  assert.deepEqual(lines("metric", lab({ budgets: { latency_ms: 21300 } })), ["Latency | at most 21,300 ms"]);
+  assert.deepEqual(lines("metric", lab({ budgets: { latency_ms: 0.267 } })), ["Latency | at most 0.267 ms"]);
   assert.deepEqual(lines("metric", s), [
     "Training | 2.0 s at most 3.0 s | true",
     "Parameters | 1,200 at most 1,000 | false",
@@ -324,7 +358,7 @@ test("what costs too much says how much, and how much it may", () => {
 });
 
 test("a report says which checks do not pass, and then which scores are missing", () => {
-  const report = { file: "labs/01E/scores.toml", items: 3, scored: 1 };
+  const report = { file: "labs/01E/scores.toml", items: 3, scored: 1, points: 2, most: 6, line: 4.2 };
   const checks = [
     { name: "a title", ok: true, says: "" },
     { name: "length", ok: false, says: "it has less than six words" },
@@ -334,7 +368,7 @@ test("a report says which checks do not pass, and then which scores are missing"
     [verdict(bad)!.text, verdict(bad)!.list],
     ["1 of 2 checks does not pass:", ["length: it has less than six words"]],
   );
-  assert.deepEqual(lines("open", bad), ["Checks | 1 of 2 | false", "Your own scores | 1 of 3"]);
+  assert.deepEqual(lines("open", bad), ["Checks | 1 of 2 | false", "Your own scores | 2 of 6 points, 5 asked for"]);
   const fine = checks.map((c) => ({ ...c, ok: true }));
   const scores = lab(
     { report },
@@ -347,6 +381,20 @@ test("a report says which checks do not pass, and then which scores are missing"
   assert.match(
     verdict(scores)!.text,
     /^Every check passes\. What is missing are your own scores by the rubric, in `labs\/01E\/scores\.toml`:$/,
+  );
+  const done = (got: number) =>
+    verdict(lab({ report }, { action: "grade", status: "pass", checks: fine, points: { got, most: 6, line: 4.2 } }))!;
+  assert.equal(done(5).text, "Complete. Every check passes, and your own scores come to 5 of 6 points.");
+  assert.equal(done(3).text, "Complete, and your own scores come to 3 of 6 points. The rubric asks for 5.");
+  // One whose score on hidden data was foretold. It has no score on open data, and no submit.
+  const target = { ...light, threshold: 0 };
+  const claim = { low: 0.4, high: 0.6, inside: true, narrow: true };
+  const foretold = (...a: Partial<Attempt>[]) => lab({ report, target, finals: 3 }, ...a);
+  assert.match(verdict(foretold({ action: "register", status: "pass" }))!.text, /^What you expect is written down/);
+  assert.equal(lines("open", foretold())[2], "Score on hidden data | has to lie in the range that you register");
+  assert.equal(
+    lines("open", foretold({ action: "final", status: "pass", heldback: 0.5, claim }))[2],
+    "Score on hidden data | 0.5 you said between 0.4 and 0.6 | true",
   );
   assert.deepEqual(verdict(scores)!.list, ["R1 and R3 have no score yet", "R2 and R4: no file", "no such point"]);
 });

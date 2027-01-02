@@ -26,7 +26,7 @@ const amount = (k: string, v: number) =>
         ? `${v < 10 ? v.toFixed(1) : Math.round(v)} MB`
         : `${(v / 1000).toFixed(1)} GB`
       : /_ms$/.test(k)
-        ? `${v.toPrecision(3)} ms`
+        ? `${v.toLocaleString("en", { maximumSignificantDigits: 3 })} ms`
         : v.toLocaleString("en");
 export const figure = (v: number) => String(Number(v.toPrecision(4)));
 const count = (n: number) => n.toLocaleString("en");
@@ -358,7 +358,7 @@ function unscored(a: Attempt, t: Target, s: LabState): Why {
   const left = s.finals - s.used;
   const next = left
     ? ` Work on the open data first: ${left === 1 ? "one final score is" : `${count(left)} final scores are`} left.`
-    : "";
+    : " That was the last final score.";
   const value = a.heldback;
   if (a.claim && typeof value === "number")
     return {
@@ -409,14 +409,33 @@ export function verdict(s: LabState, open?: Share): Verdict | null {
   if (a.status === "fail" && v && open && open.passed !== v.passed) return null;
   if (a.status === "fail") return { ok: false, ...short(a, s) };
   if (a.action === "final") return { ok: true, text: "Passed. The hidden data agrees with you." };
-  if (a.action === "grade")
-    return { ok: true, text: "Complete. Every check passes, and every point of the rubric has its score." };
+  // A grade below what the rubric asks for is a grade, too.
+  if (a.action === "grade") {
+    const p = a.points;
+    const low = p && p.got < p.line;
+    return {
+      ok: true,
+      text: low
+        ? `Complete, and your own scores come to ${figure(p.got)} of ${figure(p.most)} points. The rubric asks for ${Math.ceil(p.line)}.`
+        : `Complete. Every check passes, and your own scores come to ${p ? `${figure(p.got)} of ${figure(p.most)} points` : "a pass"}.`,
+    };
+  }
+  if (a.action === "register")
+    return {
+      ok: true,
+      text: "What you expect is written down. A final score on the hidden data shows whether it holds.",
+    };
   // The score on the open data decides nothing, and shows whether a final one is worth it.
   const t = s.decides === "final" ? s.target : undefined;
+  const settled = s.passed
+    ? " The lab stays passed."
+    : s.finals && s.used >= s.finals
+      ? " No final score is left to decide about it."
+      : "";
   if (t && typeof a.visible === "number" && !reaches(t, a.visible))
     return {
       ok: false,
-      text: `${a.action === "submit" ? "It keeps to its budgets and is saved" : "It runs"}, and its score on the open data is ${figure(a.visible)}. A pass needs ${goal(t)} on the hidden data${a.action === "submit" ? ", so work on it before you use a final score" : ""}.`,
+      text: `${a.action === "submit" ? "It keeps to its budgets and is saved" : "It runs"}, and its score on the open data is ${figure(a.visible)}. A pass needs ${goal(t)} on the hidden data${a.action === "submit" && !settled ? ", so work on it before you use a final score" : ""}.${settled}`,
       row: SCORE,
     };
   if (a.action === "submit")
@@ -424,7 +443,7 @@ export function verdict(s: LabState, open?: Share): Verdict | null {
       ok: true,
       text:
         s.decides === "final"
-          ? "It keeps to its budgets and is saved. A final score on the hidden data decides."
+          ? `It keeps to its budgets and is saved.${settled || " A final score on the hidden data decides."}`
           : v && h
             ? `Passed: ${count(v.passed)} of ${count(v.passed)} open tests and ${count(h.passed)} of ${count(h.passed)} hidden ones${a.own ? `, and ${count(a.own)} of your own` : ""}.`
             : "Passed.",
@@ -481,12 +500,16 @@ export function rowsOf(d: Pick<Doc, "lab">, s: LabState, open?: Share): Row[] {
   if (d.lab?.kind === "open") {
     const c = last(s, "grade", "test")?.checks;
     out.push(share(CHECKS, c?.length ? { passed: c.filter((x) => x.ok).length, total: c.length } : undefined));
-    if (s.report)
+    if (s.report) {
+      const { file, items, scored, points, most, line } = s.report;
       out.push({
-        ...share(SCORES, { passed: s.report.scored, total: s.report.items }),
-        ok: s.report.scored === s.report.items || undefined,
-        at: { file: s.report.file, says: "Go to them" },
+        name: SCORES,
+        value: figure(points),
+        of: `of ${figure(most)} points, ${Math.ceil(line)} asked for`,
+        ok: (scored === items && points >= line) || undefined,
+        at: { file, says: "Go to them" },
       });
+    }
   }
   const t = s.target;
   if (t) {
@@ -496,19 +519,26 @@ export function rowsOf(d: Pick<Doc, "lab">, s: LabState, open?: Share): Row[] {
       of: t.threshold === null ? undefined : `has to be ${goal(t)}`,
       ok: typeof v === "number" ? reaches(t, v) : undefined,
     });
-    // A report is not scored on open data.
-    if (d.lab?.kind !== "open") out.push(score(SCORE, tried?.visible));
     const end = last(s, "final");
-    out.push(score(FINAL, end?.heldback));
+    if (d.lab?.kind !== "open") out.push(score(SCORE, tried?.visible), score(FINAL, end?.heldback));
+    // Of a report only the score that was foretold is looked at, and it has to lie where that was said.
+    else {
+      const c = end?.claim;
+      const of = c ? `you said ${range(c.low, c.high)}` : "has to lie in the range that you register";
+      out.push({ ...score(FINAL, end?.heldback), of, ok: c ? c.inside && c.narrow : undefined });
+    }
     for (const g of t.gates) {
       const all = (end?.families ?? []).filter((f) => f.metric === g.metric).map((f) => f.value);
+      // At least nothing is no condition. Such a number only stands beside the score, once there is one.
+      const free = (g.min ?? 0) <= 0 && g.max == null;
+      if (free && !all.length) continue;
       // The one that is furthest from what it has to be stands for all.
       const far = all.toSorted((x, y) => off(g, y) - off(g, x))[0];
       out.push({
         name: worded(g.metric),
         value: far === undefined ? "" : figure(far),
-        of: `has to be ${range(g.min, g.max)}${g.each ? " in every part" : ""}`,
-        ok: all.length ? all.every((v) => holds(g, v)) : undefined,
+        of: free ? undefined : `has to be ${range(g.min, g.max)}${g.each ? " in every part" : ""}`,
+        ok: all.length && !free ? all.every((v) => holds(g, v)) : undefined,
       });
     }
   }
@@ -526,7 +556,13 @@ export function rowsOf(d: Pick<Doc, "lab">, s: LabState, open?: Share): Row[] {
   // What stands in the way is to be seen in its line, too, when there is no number for it.
   const now = verdict(s);
   if (now && !now.ok && now.short)
-    for (const r of out) if (r.name === now.row) Object.assign(r, { value: now.short, ok: false });
+    for (const r of out) {
+      if (r.name !== now.row) continue;
+      const word = /^\D/.test(now.short);
+      // "Stopped of 3" is no sentence, and "No score, has to be at least 3" is one.
+      const of = word && r.of?.startsWith("of ") ? undefined : r.of;
+      Object.assign(r, { value: now.short + (word && of ? "," : ""), of, ok: false });
+    }
   return out;
 }
 const off = (g: Gate, v: number) =>

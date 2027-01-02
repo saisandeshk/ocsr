@@ -137,8 +137,9 @@
           icon={Flag}
           disabled={!!s.running ||
             s.used >= s.finals ||
-            !s.attempts.some((a) => a.action === "submit" && a.status !== "error")}
-          about="Your last submission on the hidden data. {s.finals - s.used} of {s.finals} left"
+            !s.attempts.some((a) => a.action === (kind === "open" ? "register" : "submit") && a.status !== "error")}
+          about="{kind === 'open' ? 'What you registered' : 'Your last submission'}, on the hidden data. {s.finals -
+            s.used} of {s.finals} left"
           onclick={() => judge("final")}
         >
           Final score
@@ -211,7 +212,7 @@
       <Button icon={BookOpenCheck} onclick={() => void labs.solution(d.ref)}>
         Read the reference solution
       </Button>{#if d.next}<Button look="path" icon={ArrowRight} onclick={() => void labs.start(d.next!.ref)}>
-          Next, {d.next.no}: {d.next.title}
+          <span class="cut">Next, {d.next.no}: {d.next.title}</span>
         </Button>{/if}
     </div>{:else if s.begun && s.why && here && s.attempts.some((a) => a.action !== "test")}<p class="lock">
       <Lock size={13} />The reference solution opens when it is passed.
@@ -368,7 +369,6 @@
     color: var(--ink-3);
   }
   .go {
-    margin-left: 5px;
     color: var(--path);
     font: 500 13.5px/1.4 var(--sans);
   }

@@ -10,6 +10,7 @@ import { go, route } from "../../core/router.svelte";
 import { fail, toast } from "../../core/toast.svelte";
 import { ide } from "../../ide/ide.svelte";
 import { place } from "../lesson/begin";
+import { openIt } from "../route/route.svelte";
 import { openIn, openThing, type Thing } from "../topic/topic";
 import type { Row } from "./says";
 
@@ -34,6 +35,7 @@ class Labs {
   state = (ref: string): LabState => this.states[ref] ?? blankLab;
 
   private turns = 0;
+  private asked = new Set<string>();
   private taken = new Map<string, number>();
   /** What is asked for and what the desk tells on its own may cross on the way: `turn` is when this one was true, and an older one
    *  says nothing any more. */
@@ -104,19 +106,28 @@ class Labs {
         toast(`src/forge is the course's own, as it stands before Part ${x.part}. You had not written on yours yet.`);
       await this.look(ref);
     } catch (e) {
-      fail(e);
+      await this.look(ref);
+      const course = roadmap.courses.find((c) => c.id === x.course);
+      if (!this.state(ref).lacks || !course || desk.source?.ref === ref) return fail(e);
+      // It cannot be begun without the Python of its course. Its page opens all the same, and has the way to one.
+      await openIt(course, thingOf(x));
+      if (desk.ws?.route === course.id && route.view !== "w") go("/w/" + desk.ws.id);
     } finally {
       this.starting = "";
     }
   }
   async judge(ref: string, action: LabAction) {
-    await ide.saveAll();
-    const turn = ++this.turns;
+    if (this.asked.has(ref)) return; // pressed twice
+    this.asked.add(ref);
     try {
+      await ide.saveAll();
+      const turn = ++this.turns;
       const { since } = await api.post<{ since: number }>("/lab/do", { ref, action });
       this.take(ref, { ...this.state(ref), running: { action, since } }, turn);
     } catch (e) {
       fail(e);
+    } finally {
+      this.asked.delete(ref);
     }
   }
   stop = (ref: string) => void api.post("/lab/stop", { ref }).catch(fail);

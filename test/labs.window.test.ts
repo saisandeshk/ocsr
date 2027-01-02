@@ -1,5 +1,7 @@
 // Labs in the window: below their lessons in the outline, begun and gone on with from every door, and judged.
 import assert from "node:assert/strict";
+import { writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { after, before, test } from "node:test";
 import { openApp, shown, startDesk, type Desk } from "./lib/desk.ts";
 import { withLabs } from "./lib/labs.ts";
@@ -337,7 +339,7 @@ test("what is missing for a pass stands in the page from the beginning, with a w
   await submit();
   await says("Training failed with ValueError: no lamp.");
   await shown(page, lab.locator("pre", { hasText: "error: fit failed" }));
-  await row(/Score on open data\s*No score\s*has to be at least 0\.5/);
+  await row(/Score on open data\s*No score,\s*has to be at least 0\.5/);
   await put("labs/01B/solution.py", "light = 'bright'\n");
   await submit();
   await says("It keeps to its budgets and is saved.");
@@ -345,7 +347,7 @@ test("what is missing for a pass stands in the page from the beginning, with a w
 
   await seek("Lab 1E");
   await stands("01E", "report.md", "the palette");
-  await row(/Your own scores\s*0\s*of 2/);
+  await row(/Your own scores\s*0\s*of 4 points, 3 asked for/);
   await lab.getByRole("button", { name: /^Grade it/ }).click();
   await says("a title: report.md begins with no title");
   await lab.getByRole("button", { name: "Go to them" }).click();
@@ -355,4 +357,49 @@ test("what is missing for a pass stands in the page from the beginning, with a w
     a.errors.filter((x) => !x.includes("test_own.py")),
     [],
   );
+});
+
+test("in a narrow window, and as the first thing in it, a lab comes with its page, its file and its tests", async () => {
+  const page = await a.context.newPage();
+  const errors: string[] = [];
+  page.on("pageerror", (e) => errors.push(e.message));
+  await page.setViewportSize({ width: 1000, height: 820 });
+  await page.goto(d.base + "/#/");
+  await page.keyboard.press("Control+k");
+  await page.getByRole("combobox").last().fill("Lab 1A");
+  await page
+    .getByRole("option", { name: /^Lab 1A/ })
+    .first()
+    .click();
+  await shown(page, page.getByRole("heading", { level: 1, name: "A Row that Counts" }));
+  await shown(page, page.getByRole("tab", { name: "row.py" }));
+  await page.keyboard.press("Alt+t");
+  await shown(page, page.getByRole("tabpanel").getByText("Three lamps"));
+  assert.deepEqual(errors, []);
+  await page.close();
+});
+
+test("without the Python of its course a lab cannot be begun, and its page comes all the same and has the way to one", async () => {
+  const m = withLabs();
+  const code = join(m.courses.path, "courses/computer-systems/code");
+  writeFileSync(join(code, "uv.lock"), "");
+  writeFileSync(join(code, "runner.toml"), 'python = "~/.cache/nowhere/venv/bin/python"\n');
+  const e = await startDesk({ home: homeWith(m), env: { OCSR_FETCH: "later" } });
+  const b = await openApp(e);
+  try {
+    const { page } = b;
+    await page.keyboard.press("Control+k");
+    await page.getByRole("combobox").last().fill("Lab 1A");
+    await page
+      .getByRole("option", { name: /^Lab 1A/ })
+      .first()
+      .click();
+    const way = page.getByRole("button", { name: "Write the command that gets it" });
+    await shown(page, way);
+    await way.click();
+    await shown(page, page.locator(".shell:not([hidden]) .xterm-screen"));
+  } finally {
+    await b.browser.close();
+    await e.stop();
+  }
 });
