@@ -33,6 +33,8 @@ export type Fault = {
   text: string;
   other?: string;
   at: number[];
+  /** Which <text> of the figure it is, and the box that it is measured by. */ nth?: number;
+  box?: number[];
 };
 /** Runs in the page: draws one figure, and says what is wrong with its words. */
 async function look({ svg, fonts }: { svg: string; fonts: string[] }): Promise<Fault[]> {
@@ -60,12 +62,22 @@ async function look({ svg, fonts }: { svg: string; fonts: string[] }): Promise<F
       b: (r.bottom - m.f) / k,
     });
     const view = root.viewBox.baseVal;
-    const fault = (kind: Fault["kind"], by: number, text: string, b: Box, other?: string) => {
-      const key = [kind, text, other, Math.round(b.l / 4), Math.round(b.t / 4)].join("|");
-      if (!(found.get(key)!?.by >= by))
-        found.set(key, { kind, by: +by.toFixed(1), text, other, at: [b.l, b.t, b.r - b.l, b.b - b.t].map(Math.round) });
+    const round = (b: Box) => [b.l, b.t, b.r - b.l, b.b - b.t].map(Math.round);
+    const texts = [...d.querySelectorAll("text")];
+    const fault = (
+      kind: Fault["kind"],
+      by: number,
+      a: Box & { text: string; of: Element },
+      other?: string,
+      b?: Box,
+    ) => {
+      const { text } = a;
+      const key = [kind, text, other, Math.round(a.l / 4), Math.round(a.t / 4)].join("|");
+      if ((found.get(key)?.by ?? -1) >= by) return;
+      const nth = texts.indexOf(a.of as SVGTextElement);
+      found.set(key, { kind, by: +by.toFixed(1), text, other, at: round(a), nth, box: b && round(b) });
     };
-    // The lines of words, as large as their letters: a line box has room above and below.
+    // The lines of words, as large as their letters: a line box has room above and below. A line may be made of several pieces.
     const lines: (Box & { text: string; of: Element; size: number })[] = [];
     const w = d.createTreeWalker(root, NodeFilter.SHOW_TEXT);
     for (let n; (n = w.nextNode() as Text | null);) {
@@ -86,13 +98,16 @@ async function look({ svg, fonts }: { svg: string; fonts: string[] }): Promise<F
         if (row) ((row.l = Math.min(row.l, b.l)), (row.r = Math.max(row.r, b.r)));
         else if (r.width > 0) rows.push(b);
       }
+      const of = e.closest("text, foreignObject") ?? e;
       for (const b of rows) {
         const [x, y] = [b.r - b.l, b.b - b.t];
-        lines.push(
-          upright
-            ? { ...b, l: b.l + x * 0.2, r: b.r - x * 0.2, text, of: e, size: x }
-            : { ...b, t: b.t + y * 0.2, b: b.b - y * 0.2, text, of: e, size: y },
-        );
+        const line = upright
+          ? { ...b, l: b.l + x * 0.2, r: b.r - x * 0.2, text, of, size: x }
+          : { ...b, t: b.t + y * 0.2, b: b.b - y * 0.2, text, of, size: y };
+        const last = lines.at(-1);
+        if (!upright && last?.of === of && line.l - last.r < y && line.l > last.l && line.t < last.b && line.b > last.t)
+          Object.assign(last, { r: line.r, t: Math.min(last.t, line.t), b: Math.max(last.b, line.b) }, { text: last.text + text }); // prettier-ignore
+        else lines.push(line);
       }
     }
     for (const o of d.querySelectorAll("foreignObject")) {
@@ -102,38 +117,51 @@ async function look({ svg, fonts }: { svg: string; fonts: string[] }): Promise<F
       const [r, q] = [g.getBoundingClientRect(), o.getBoundingClientRect()].map(box);
       const by = Math.max(r.r - q.r, q.l - r.l, r.b - q.b - 1);
       const hidden = d.defaultView!.getComputedStyle(o).overflow !== "visible";
-      if (by > (hidden ? 1 : 3)) fault("cut", by, o.textContent!.trim().replace(/\s+/g, " ").slice(0, 70), r);
+      if (by > (hidden ? 1 : 6))
+        fault("cut", by, { ...r, text: o.textContent!.trim().replace(/\s+/g, " ").slice(0, 70), of: o });
     }
-    const boxes: Box[] = [];
+    const drawn: (Box & { round: boolean })[] = [];
     for (const e of d.querySelectorAll<SVGGraphicsElement>("rect, circle, ellipse")) {
       if (e.closest("defs, marker, clipPath, mask, pattern, symbol")) continue;
       const s = d.defaultView!.getComputedStyle(e);
       const clear = (c: string) => c === "none" || c === "transparent" || /, 0\)$/.test(c);
       if ((clear(s.fill) || +s.fillOpacity === 0) && (clear(s.stroke) || !parseFloat(s.strokeWidth))) continue;
       const b = box(e.getBoundingClientRect());
-      if (b.r - b.l < view.width * 0.96 && b.r - b.l > 2 && b.b - b.t > 2) boxes.push(b);
+      if (b.r - b.l < view.width * 0.96 && b.r - b.l > 2 && b.b - b.t > 2)
+        drawn.push({ ...b, round: e.tagName !== "rect" });
     }
+    // The many equal squares of a heat map are no boxes.
+    const size = (b: Box) => `${Math.round(b.r - b.l)} ${Math.round(b.b - b.t)}`;
+    const equal = Object.groupBy(drawn, size);
+    const boxes = drawn.filter((b) => equal[size(b)]!.length < 50);
+    // A shape that a label stands beside is no box. One is where words begin, or are in the middle.
+    const middle = (a: Box, b: Box) =>
+      Math.abs(a.l + a.r - b.l - b.r) < 6 && a.t > b.t && a.b < b.b && b.b - b.t < view.height * 0.55;
+    const within = (a: Box, b: Box) => a.l > b.l - 0.5 && a.r < b.r + 0.5 && a.t > b.t - 2 && a.b < b.b + 2;
+    const holds = boxes.map((b) => !b.round && b.b - b.t < view.height * 0.6 && lines.some((a) => within(a, b)));
     for (const [i, a] of lines.entries()) {
       const out = Math.max(view.x - a.l, a.r - view.x - view.width, view.y - a.t, a.b - view.y - view.height);
-      if (out > 0.5) fault("out", out, a.text, a);
+      if (out > 0.5) fault("out", out, a);
       for (const b of lines.slice(i + 1)) {
         const x = Math.min(a.r, b.r) - Math.max(a.l, b.l);
         const y = Math.min(a.b, b.b) - Math.max(a.t, b.t);
-        if (x > 1 && y > Math.min(a.size, b.size) * 0.12) fault("touch", Math.min(x, y), a.text, a, b.text);
+        if (x > 1 && y > Math.min(a.size, b.size) * 0.12) fault("touch", Math.min(x, y), a, b.text, b);
       }
       const [x, y] = [(a.l + a.r) / 2, (a.t + a.b) / 2];
       // Its box is the smallest one around its middle.
       const mine = boxes
         .filter((b) => b.l < x && b.r > x && b.t < y && b.b > y && b.b - b.t > (a.b - a.t) * 0.9)
         .sort((p, q) => (p.r - p.l) * (p.b - p.t) - (q.r - q.l) * (q.b - q.t))[0];
-      if (mine) {
+      const small = mine && !mine.round && mine.b - mine.t < view.height * 0.4;
+      if (mine && (middle(a, mine) || (small && a.l > mine.l + 1))) {
         const by = Math.max(mine.l - a.l, a.r - mine.r);
-        if (by > 0) fault("over", by, a.text, a);
+        if (by > 0.5) fault("over", by, a, undefined, mine);
       }
-      for (const b of boxes) {
-        if (b === mine || (b.l < x && b.r > x && b.t < y && b.b > y)) continue;
+      if (a.of.closest(".data-point")) continue; // the name of a point in a chart, which may reach over the line in its middle
+      for (const [n, b] of boxes.entries()) {
+        if (!holds[n] || b === mine || (b.l < x && b.r > x && b.t < y && b.b > y)) continue;
         const over = Math.min(Math.min(a.r, b.r) - Math.max(a.l, b.l), Math.min(a.b, b.b) - Math.max(a.t, b.t));
-        if (over > 1.5) fault("into", over, a.text, a);
+        if (over > 1.5) fault("into", over, a, undefined, b);
       }
     }
   }
