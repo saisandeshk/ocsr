@@ -43,7 +43,7 @@
     return r?.total ? { passed: r.passed, total: r.total } : undefined;
   });
   const rows = $derived(rowsOf(d, s, open));
-  const said = $derived(verdict(s));
+  const said = $derived(verdict(s, open));
   const ready = $derived(open ? open.passed === open.total : s.attempts[0]?.status === "pass");
   const VERBS: Record<LabAction, string> = {
     test: "Trying it",

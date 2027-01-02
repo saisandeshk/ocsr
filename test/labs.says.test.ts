@@ -216,15 +216,19 @@ test("tests that fail are told apart from code that cannot be loaded, and hidden
   );
   assert.match(
     say({ counts: { visible: counts(0, 0, 1) }, failed: ["test_a.py::test_a"] }).text,
-    /^1 of 1 open tests fail/,
+    /^1 of 1 open tests fails\. Once it passes/,
   );
   const hidden = say({ counts: { visible: counts(3), heldback: counts(4, 1) } });
-  assert.match(hidden.text, /^All open tests pass, and 1 of 5 hidden ones do not/);
+  assert.match(hidden.text, /^All open tests pass, and 1 of 5 hidden ones does not/);
   assert.deepEqual([hidden.row, hidden.list], ["Hidden tests", undefined]);
   assert.match(
     say({ counts: { visible: counts(3), heldback: counts(0, 0, 1, 1) } }).text,
     /hidden ones cannot load your code/,
   );
+  // The code has changed since, as the desk's own check shows: what was said about it is over.
+  const past = lab({}, { counts: { visible: counts(1, 2) } });
+  assert.equal(verdict(past, { passed: 3, total: 3 }), null);
+  assert.equal(verdict(past, { passed: 1, total: 3 })!.row, "Open tests");
   assert.equal(
     verdict(lab({}, { status: "pass", counts: { visible: counts(3), heldback: counts(1) }, own: 2 }))!.text,
     "Passed: 3 of 3 open tests and 1 of 1 hidden ones, and 2 of your own.",
@@ -245,7 +249,7 @@ test("one's own tests are counted from the beginning, and each that does not cou
     /^All open and hidden tests pass\. What is missing are tests of your own: 6 are needed .* and 1 does\./,
   );
   assert.deepEqual([v.row, v.list], ["Your own tests", ["`test_dim` passes on the original too"]]);
-  assert.equal(lines("fix", s)[2], "Your own tests | 1 of 6 | false");
+  assert.equal(lines("fix", s)[2], "Your own tests | 1 of 6, 3 written | false");
   // A labkit that gives no reasons.
   assert.match(
     verdict(lab({ own }, { counts: all, own: 0 }))!.text,

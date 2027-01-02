@@ -79,7 +79,7 @@ test("which hidden tests fail is told after a second try with other code, and it
 /** What is in front: the lab on the left, and on the right the file in the editor that has the keyboard, of all that are open there. */
 const front = () =>
   a.page.evaluate(() => {
-    const seen = (e: Element) => e.checkVisibility() && e.getClientRects().length > 0;
+    const seen = (e: Element) => e.checkVisibility({ visibilityProperty: true }) && e.getClientRects().length > 0;
     const page = [...document.querySelectorAll("[data-lab-page]")].find(seen)?.getAttribute("data-lab-page");
     const bars = [...document.querySelectorAll('[role="tablist"][aria-label="Open files"]')].filter(seen);
     const bar = bars.find((b) => !b.closest(".dim")) ?? bars[0];
@@ -304,7 +304,7 @@ test("what is missing for a pass stands in the page from the beginning, with a w
   await submit();
   await says(/What is missing are tests of your own: 2 are needed .* and none does yet/);
   await says("test_dark passes on the original too");
-  await row(/Your own tests\s*0\s*of 2/);
+  await row(/Your own tests\s*0\s*of 2, 1 written/);
   await put(
     "labs/01C/regression_tests/test_mine.py",
     "from switch import on, turn\n\n\ndef test_bright():\n    assert on('on')\n\n\ndef test_turn():\n    assert turn('off') == 'on'\n",

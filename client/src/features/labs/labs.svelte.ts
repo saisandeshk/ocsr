@@ -30,7 +30,7 @@ class Labs {
   forLesson = (ref: string) => all.filter((x) => x.lesson === ref);
   forPart = (course: string, no: number) => all.filter((x) => x.course === course && x.part === no);
   passed = (ref: string) => made(progress.marks[ref]);
-  begun = (ref: string) => !!progress.marks[ref]?.opened;
+  /** When it was begun or gone on with last. */ begun = (ref: string) => progress.marks[ref]?.opened;
   state = (ref: string): LabState => this.states[ref] ?? blankLab;
 
   private turns = 0;

@@ -181,7 +181,8 @@ def main(a):
   [code + "labs/01c-dark/before/switch.py"]:
     "def on(lamp):\n    return lamp == 'on '\n\n\ndef turn(lamp):\n    return 'off'\n",
   [code + "labs/01c-dark/tests/visible/test_switch.py"]:
-    "from switch import on\n\n\ndef test_a_lamp_that_is_on():\n    assert on('on') is True\n",
+    "from helpers import lit\n\n\ndef test_a_lamp_that_is_on():\n    assert lit('on') is True\n",
+  [code + "labs/01c-dark/tests/visible/helpers.py"]: "from switch import on\n\n\ndef lit(lamp):\n    return on(lamp)\n",
   [code + "labs/01c-dark/tests/heldback/test_more.py"]:
     "from switch import turn\n\n\ndef test_it_can_be_turned_on():\n    assert turn('off') == 'on'\n",
   [code + "labs/01c-dark/solution/switch.py"]:

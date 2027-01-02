@@ -3,7 +3,7 @@
 One JSON line in, {"id", "dir", "files", "limit"}; JSON lines out, {"id", "test": {...}} for each test and {"id", "done": ...} at the end.
 For a test that fails it says what was called, with what, what came back, and what was expected, without anyone reading a traceback.
 """
-import ast, contextlib, ctypes, functools, inspect, io, json, os, re, resource, select, shlex, signal, sys, time, traceback, types
+import ast, contextlib, ctypes, functools, inspect, io, itertools, json, os, re, resource, select, shlex, signal, sys, time, traceback, types
 
 sys.path[:0] = [(here := os.path.dirname(os.path.abspath(__file__))), os.path.join(here, "../../../native/along")]; import box, ocsr_shapes; del sys.path[:2]  # noqa: E401,E402,E702 — before any folder of the reader's is looked at
 
@@ -200,11 +200,16 @@ class Watch:
             tree = ast.parse(open(frame.f_code.co_filename).read()); names = {**frame.f_globals, **frame.f_locals}
             test = max((n for n in ast.walk(tree) if isinstance(n, (ast.FunctionDef, ast.AsyncFunctionDef)) and n.lineno <= line <= n.end_lineno), key=lambda n: n.lineno)
             used = sorted((n for n in ast.walk(test) if isinstance(n, (ast.Name, ast.Attribute)) and n.lineno <= line), key=lambda n: (n.lineno, n.col_offset), reverse=True)
-            for n in used:
-                # `solve`, or `mine.solve` where `mine` is a module, a class or an object of one.
-                f = names.get(n.id) if isinstance(n, ast.Name) else getattr(names.get(n.value.id), n.attr, None) if isinstance(n.value, ast.Name) else None
-                f = inspect.unwrap(getattr(f, "__init__", None) if inspect.isclass(f) else f) if callable(f) else None; code = getattr(getattr(f, "__func__", f), "__code__", None)
-                if code and code.co_filename.startswith(self.top + "/") and code.co_filename not in self.given and "/site-packages/" not in code.co_filename and own(types.SimpleNamespace(f_code=code)): return code
+            # `solve`, or `mine.solve` where `mine` is a module, a class or an object of one.
+            used = [names.get(n.id) if isinstance(n, ast.Name) else getattr(names.get(n.value.id), n.attr, None) if isinstance(n.value, ast.Name) else None for n in used]
+
+            def mine(f):
+                for g in (getattr(f, "__init__", None), *vars(f).values()) if inspect.isclass(f) else (f,):
+                    g = inspect.unwrap(g) if callable(g) else None; code = getattr(getattr(g, "__func__", g), "__code__", None)
+                    if code and code.co_filename.startswith(self.top + "/") and code.co_filename not in self.given and "/site-packages/" not in code.co_filename and own(types.SimpleNamespace(f_code=code)): return code
+            # A test that only uses a helper of its own holds an object of the reader's, or the helper knows what it asks.
+            behind = (f.__globals__.get(x) for f in used if inspect.isfunction(f) for x in reversed(f.__code__.co_names))
+            return next(filter(None, map(mine, itertools.chain(used, map(type, used), behind))), None)
         except Exception: return None  # noqa: BLE001
 
     def sides(self, frame, line):

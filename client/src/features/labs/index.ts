@@ -2,6 +2,7 @@
 import { FlaskConical, Send } from "@lucide/svelte";
 import { brief } from "../../../../shared/courses";
 import { nameOf } from "../../../../shared/labs";
+import type { LabInfo } from "../../../../shared/types";
 import { roadmap } from "../../core/atlas.svelte";
 import { command } from "../../core/commands.svelte";
 import { desk } from "../../core/desk.svelte";
@@ -42,10 +43,12 @@ registerFinder({
     if (words.join("").length < 2) return [];
     const course = new Map(roadmap.atlas?.courses.map((c) => [c.id, brief(c.title)]));
     const named = (id: string) => words.every((w) => plain(nameOf(id)).split(" ").includes(w));
+    // First the one with this number, of the course that is open here, and then the one that was begun last.
+    const near = (x: LabInfo) => 2 * Number(named(x.id)) + Number(x.course === desk.ws?.labs);
     return labs.all
       .filter((x) => named(x.id) || words.every((w) => plain(`${nameOf(x.id)} ${x.title}`).includes(" " + w)))
-      .sort((a, b) => Number(named(b.id)) - Number(named(a.id)))
-      .slice(0, 5)
+      .sort((a, b) => near(b) - near(a) || (labs.begun(b.ref) ?? 0) - (labs.begun(a.ref) ?? 0))
+      .slice(0, 8)
       .map((x) => ({
         title: `${nameOf(x.id)}: ${x.title}`,
         note: course.get(x.course),

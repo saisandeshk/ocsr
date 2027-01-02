@@ -8,11 +8,11 @@
   import type { Doc } from "../../../../shared/types";
   import { today } from "../today/today.svelte";
   import { labs } from "./labs.svelte";
-  import { rowsOf, verdict } from "./says";
-  let { ref, open }: { ref: string; /** All open tests pass, for the code as it is. */ open: boolean } = $props();
+  import { rowsOf, verdict, type Share } from "./says";
+  let { ref, open }: { ref: string; /** The open tests that pass, for the code as it is. */ open?: Share } = $props();
   const s = $derived(labs.state(ref));
   const x = $derived(labs.of(ref));
-  const said = $derived(s.attempts[0] && s.attempts[0].action !== "test" ? verdict(s) : null);
+  const said = $derived(s.attempts[0] && s.attempts[0].action !== "test" ? verdict(s, open) : null);
   let next = $state.raw<Doc["next"]>();
   $effect(() => {
     const of = ref;
@@ -29,6 +29,7 @@
     return () => clearInterval(t);
   });
   const passed = $derived(labs.passed(ref));
+  const all = $derived(!!open && open.passed === open.total);
   /** Too few tests of one's own are there for it to pass. */
   const own = $derived(
     s.own && s.own.written < s.own.need ? rowsOf({ lab: undefined }, s).find((r) => r.at)?.at : null,
@@ -61,11 +62,11 @@
       {#if said.more}<button class="more" onclick={() => void labs.open(ref)}>What its program said</button>{/if}
     </div>
   </div>{/if}
-{#if !s.running && open && !passed && x && own}<button class="next" onclick={() => void labs.write(ref, own!)}>
+{#if !s.running && all && !passed && x && own}<button class="next" onclick={() => void labs.write(ref, own!)}>
     <span class="label">Next</span><span class="cut">
       {s.own!.written ? "Go on with tests of your own" : "Write tests of your own"}: {s.own!.need} have to count
     </span><ArrowRight size={14} />
-  </button>{:else if !s.running && open && !passed && x}<button
+  </button>{:else if !s.running && all && !passed && x}<button
     class="next"
     onclick={() => void labs.judge(ref, x.kind === "open" ? "grade" : "submit")}
   >

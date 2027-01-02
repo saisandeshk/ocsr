@@ -55,6 +55,7 @@ const FINAL = "Score on hidden data";
 const CHECKS = "Checks";
 const SCORES = "Your own scores";
 
+export type Share = { passed: number; total: number };
 export type Verdict = {
   ok: boolean;
   /** One or two sentences, with `code` in them. */ text: string;
@@ -281,7 +282,7 @@ function short(a: Attempt, s: LabState): Why {
     return unread
       ? { text: "The open tests cannot load your code yet. Check says what stops them.", row: OPEN }
       : {
-          text: `${count(failing)} of ${count(all)} open tests fail. Once they pass, the hidden ones are worth a try.`,
+          text: `${count(failing)} of ${count(all)} open tests ${failing === 1 ? "fails" : "fail"}. Once ${failing === 1 ? "it passes" : "they pass"}, the hidden ones are worth a try.`,
           row: OPEN,
         };
   }
@@ -292,7 +293,7 @@ function short(a: Attempt, s: LabState): Why {
           row: HIDDEN,
         }
       : {
-          text: `All open tests pass, and ${count(hidden)} of ${count(h.passed + hidden)} hidden ones do not. They ask the same of harder input, and the page says what they look at.`,
+          text: `All open tests pass, and ${count(hidden)} of ${count(h.passed + hidden)} hidden ones ${hidden === 1 ? "does" : "do"} not. They ask the same of harder input, and the page says what they look at.`,
           row: HIDDEN,
         };
   if (s.own && a.own != null && a.own < s.own.need) {
@@ -369,8 +370,8 @@ function unscored(a: Attempt, t: Target, s: LabState): Why {
 const holds = (g: Gate, v: number) => (g.min == null || v >= g.min) && (g.max == null || v <= g.max);
 const met = (g: Gate, a: Attempt) => a.families.filter((f) => f.metric === g.metric).every((f) => holds(g, f.value));
 
-/** What the last thing that was done with it has shown. */
-export function verdict(s: LabState): Verdict | null {
+/** What the last thing that was done with it has shown. `open`: what the desk's own check says about the code as it is now. */
+export function verdict(s: LabState, open?: Share): Verdict | null {
   const [a] = s.attempts;
   const said = s.said ?? "";
   if (s.refused || !a) return said ? { ok: false, ...ended(s, said) } : null;
@@ -385,6 +386,8 @@ export function verdict(s: LabState): Verdict | null {
       row: nameOfBudget(over[0][0]),
     };
   }
+  // That was about other code.
+  if (a.status === "fail" && v && open && open.passed !== v.passed) return null;
   if (a.status === "fail") return { ok: false, ...short(a, s) };
   if (a.action === "final") return { ok: true, text: "Passed. The hidden data agrees with you." };
   if (a.action === "grade")
@@ -417,11 +420,11 @@ export type Row = {
   };
 };
 /** Line by line what it is judged by, how far that is, and what has to be reached. `open`: what the desk's own check says now. */
-export function rowsOf(d: Pick<Doc, "lab">, s: LabState, open?: { passed: number; total: number }): Row[] {
+export function rowsOf(d: Pick<Doc, "lab">, s: LabState, open?: Share): Row[] {
   const out: Row[] = [];
   const tried = last(s, "submit", "test");
   const given = last(s, "submit");
-  const share = (name: string, c?: { passed: number; total: number }): Row => ({
+  const share = (name: string, c?: Share): Row => ({
     name,
     value: c ? count(c.passed) : "",
     of: c && `of ${count(c.total)}`,
@@ -437,7 +440,10 @@ export function rowsOf(d: Pick<Doc, "lab">, s: LabState, open?: { passed: number
     out.push({
       name: OWN,
       value: n === null ? "" : count(n),
-      of: n === null ? `${count(written)} written, ${count(need)} have to count` : `of ${count(need)}`,
+      of:
+        n === null
+          ? `${count(written)} written, ${count(need)} have to count`
+          : `of ${count(need)}${written > n ? `, ${count(written)} written` : ""}`,
       // Nothing is wrong with what was not tried.
       ok: given?.own == null ? undefined : given.own >= need,
       at: { file, folder, says: file ? "Go to them" : "Write them" },

@@ -255,10 +255,10 @@
             Show the problems
           </Button>{/if}
       </div>{/if}
-    {#if checker.what?.lab}<LabLine ref={checker.what.lab.ref} open={done && !old} />{:else if done && place}<button
-        class="next"
-        onclick={() => void goOn(place)}
-      >
+    {#if checker.what?.lab}<LabLine
+        ref={checker.what.lab.ref}
+        open={r?.total && !old ? r : undefined}
+      />{:else if done && place}<button class="next" onclick={() => void goOn(place)}>
         <span class="label">Next</span><span class="cut">
           {!ahead
             ? "The end of your route"

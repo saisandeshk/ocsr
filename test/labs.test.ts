@@ -173,6 +173,9 @@ test("a lab opens on what is written in it, in any language, and on what was wri
   assert.equal((await start("01C"))[0], "labs/01C/regression_tests/test_own.py");
   more("01C/switch.py", "\n");
   assert.equal((await start("01C"))[0], "labs/01C/switch.py");
+  // The open test there asks through a helper of its own. It leads to the function behind that.
+  const { data: r } = await d.api("POST", "/check/lamps", { path: "labs/01C" });
+  assert.deepEqual([r.passed, r.total, r.results[0].from], [0, 1, { path: "labs/01C/switch.py", line: 1 }]);
 });
 
 for (const old of [false, true])
