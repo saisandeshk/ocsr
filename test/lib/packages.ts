@@ -17,6 +17,18 @@ const shared = process.env.OCSR_TEST_CACHE || join(homedir(), ".cache/ocsr-work/
 /** Whether a tool is on this machine. */
 export const here = (tool: string) => existsSync(join(shared, "tools", tool));
 
+/** A Python with a library that has functions of these names, in a folder of environments. Nothing without python3. */
+export function pythonWith(names: string[]) {
+  const envs = scratch("ocsr-words");
+  const python = join(envs, "mine/bin/python");
+  try {
+    execFileSync("python3", ["-m", "venv", "--without-pip", join(envs, "mine")], { stdio: "ignore" });
+    const site = execFileSync(python, ["-c", "import site; print(site.getsitepackages()[0])"], { encoding: "utf8" });
+    put(join(site.trim(), "words/__init__.py"), names.map((n) => `def ${n}(x): ...\n`).join("") + `__all__ = ${JSON.stringify(names)}\n`); // prettier-ignore
+    return { envs, python };
+  } catch {}
+}
+
 /** What a desk is started with. npm has lodash, cargo has colored, Go has example.com/greet. */
 export async function packaged() {
   const cache = scratch("ocsr-modules");

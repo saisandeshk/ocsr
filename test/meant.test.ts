@@ -2,8 +2,6 @@
 // meant still comes with its import. Asked of the real language servers, and put in order by Monaco's own code.
 import "./lib/cache.ts";
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
-import { join } from "node:path";
 import { after, before, describe, test } from "node:test";
 import { CompletionModel, LineContext } from "monaco-editor/editor/contrib/suggest/browser/completionModel.js";
 import { chosen, order, strange } from "../client/src/ide/meant.ts";
@@ -11,8 +9,7 @@ import { making } from "../server/modules/lsp/python/where.ts";
 import { begun, foreign, ordinary } from "../shared/ordinary.ts";
 import { startDesk, type Desk } from "./lib/desk.ts";
 import { brings, listed } from "./lib/list.ts";
-import { put } from "./lib/packages.ts";
-import { scratch } from "./lib/scratch.ts";
+import { pythonWith } from "./lib/packages.ts";
 import { speak } from "./lib/server.ts";
 
 order(CompletionModel);
@@ -83,7 +80,7 @@ test("of a list with imports in it: one's own first, and of the others only what
   assert.deepEqual(names("convert", lib("convert", "known"), own("convert_binary")), ["convert_binary", "convert"]);
   assert.equal(names("conv", lib("convert", "known"), own("to_convert"), hand("convolve"))[0], "convolve");
   assert.equal(tab(list("convert", lib("convert", "any"))), "", "it stands there, and no key takes it");
-  assert.equal(list("convert", lib("convert", "any")).length, 1);
+  assert.deepEqual(names("count", lib("counting", "known"), lib("count", "any"), hand("counter")), ["counter", "count", "counting"]); // prettier-ignore
   // What one's own name has in its middle does not stand before what is typed out.
   assert.equal(tab(list("sqrt", lib("sqrt", "known"), own("square_root"))), "sqrt +");
   assert.equal(tab(list("Counte", lib("Counter", "known"))), "Counter +");
@@ -101,30 +98,20 @@ test("of a list with imports in it: one's own first, and of the others only what
   assert.ok(begun("colu") && !begun("colle") && words.every((w) => ordinary.has(w)));
 });
 
-let d: Desk | undefined;
-let venv = "";
+const own = pythonWith(words);
+let d: Desk;
 before(async () => {
-  const envs = scratch("ocsr-meant");
-  let python = "";
-  try {
-    execFileSync("python3", ["-m", "venv", "--without-pip", join(envs, "mine")]);
-    python = join(envs, "mine/bin/python");
-    const site = execFileSync(python, ["-c", "import site; print(site.getsitepackages()[0])"], { encoding: "utf8" });
-    // A library that has every one of these words.
-    put(join(site.trim(), "words/__init__.py"), words.map((w) => `def ${w}(x): ...\n`).join("") + `__all__ = ${JSON.stringify(words)}\n`); // prettier-ignore
-  } catch {}
-  venv = python;
-  d = await startDesk({ env: python ? { OCSR_PYTHONS: envs } : {} });
+  d = await startDesk({ env: own ? { OCSR_PYTHONS: own.envs } : {} });
 });
-after(() => d?.stop());
+after(() => d.stop());
 
 type Speaker = NonNullable<Awaited<ReturnType<typeof speak>>>;
 async function open(server: string, path: string, language: string, files: Record<string, string> = {}) {
-  const { id } = (await d!.api("POST", "/workspaces", { name: path })).data;
-  if (language === "python") await d!.api("PATCH", "/workspaces/" + id, { python: venv });
-  for (const [f, text] of Object.entries(files)) await d!.api("PUT", `/workspaces/${id}/file/${f}`, { text });
-  const { dir } = (await d!.api("GET", "/workspaces/" + id)).data;
-  return speak(d!, { id, dir }, server, path, language, "");
+  const { id } = (await d.api("POST", "/workspaces", { name: path })).data;
+  if (language === "python") await d.api("PATCH", "/workspaces/" + id, { python: own!.python });
+  for (const [f, text] of Object.entries(files)) await d.api("PUT", `/workspaces/${id}/file/${f}`, { text });
+  const { dir } = (await d.api("GET", "/workspaces/" + id)).data;
+  return speak(d, { id, dir }, server, path, language, "");
 }
 /** Types a word at ¦, and says after each letter what Tab would take. `from`: the first letter after which it looks. */
 async function typed(s: Speaker, language: string, text: string, word: string, from = 1) {
@@ -167,15 +154,15 @@ async function comes(s: Speaker, language: string, text: string, word: string) {
 
 describe("each language", { concurrency: 3 }, () => {
   test("Python: no word of one's own becomes that of a library, and what is meant comes with its import", async (t) => {
-    if (!venv) return t.skip("no python3");
+    if (!own) return t.skip("no python3");
     const s = await open("basedpyright", "a.py", "python");
     if (!s) return t.skip("basedpyright is not here yet");
     await ready(s, "python", "x = ¦\n", "defaultd");
     const made = ["¦\n", "def ¦\n", "def f(¦):\n    pass\n", "for ¦ in x:\n    pass\n", "import sys as ¦\n", "f(¦)\n"];
     assert.deepEqual(await unmeant(s, "python", made, ["x = ¦\n", "print(¦)\n"]), []);
 
-    const own = "def convert_binary(number):\n    return number\n\n\nprint(¦)\n";
-    const seen = await typed(s, "python", own, "convert");
+    const text = "def convert_binary(number):\n    return number\n\n\nprint(¦)\n";
+    const seen = await typed(s, "python", text, "convert");
     assert.deepEqual(seen.slice(2).map((x) => x.tab), Array(5).fill("convert_binary")); // prettier-ignore
 
     for (const [word, line] of [
@@ -189,7 +176,7 @@ describe("each language", { concurrency: 3 }, () => {
     s.close();
   });
 
-  for (const [language, server, path, files, made, used, own, wanted] of [
+  for (const [language, server, path, files, made, used, mine, wanted] of [
     [
       ...["c", "clangd", "a.c", {}],
       ["int main(void)\n{\n    int ¦;\n}\n", "int f(int ¦)\n{\n}\n"],
@@ -245,7 +232,7 @@ describe("each language", { concurrency: 3 }, () => {
       if (!s) return t.skip(`${server} is not here yet`);
       if (wanted) await ready(s, language, wanted[0], wanted[1][0]);
       assert.deepEqual(await unmeant(s, language, made, used), []);
-      if (own) assert.equal((await typed(s, language, own[0], "convert")).at(-1)!.tab, own[1]);
+      if (mine) assert.equal((await typed(s, language, mine[0], "convert")).at(-1)!.tab, mine[1]);
       for (const word of wanted?.[1] ?? []) await comes(s, language, wanted![0], word);
       s.close();
     });

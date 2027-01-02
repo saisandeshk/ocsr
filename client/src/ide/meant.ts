@@ -40,8 +40,10 @@ function inside(name: string, typed: string) {
  *  `sqrt`, comes after an import that is clearly meant. */
 function rank(i: Entry) {
   const [name, typed = "", { whose, kind }] = [nameOf(i), i.word, i.completion];
-  if (strange(i))
-    return !clear(name, typed, whose) ? (whose === "any" ? 7 : 6) : name === typed ? 1 : whose === "known" ? 3 : 4;
+  if (strange(i)) {
+    if (clear(name, typed, whose)) return name === typed ? 1 : whose === "known" ? 3 : 4;
+    return name === typed ? 6 : whose === "any" ? 8 : 7;
+  }
   if (kind === SNIPPET) return name === typed ? 0 : 5;
   if (name.startsWith(typed)) return 0;
   return whose === "own" && (inside(name, typed) || name.toLowerCase().startsWith(typed)) ? 2 : 5;
