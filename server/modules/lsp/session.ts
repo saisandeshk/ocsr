@@ -218,7 +218,9 @@ export class Session {
         if (this.settled !== mine) return;
         this.unsure = false;
         this.again();
-      }));
+      })
+      // Every question waits for this, and would fail with it.
+      .catch((e) => this.note(e.stack ?? e.message)));
   }
   /** Gives the server some files of the libraries in another form, as if somebody had them open. */
   private lend() {
@@ -647,6 +649,9 @@ export class Session {
       if (this.unsure) list = list.filter((d) => !this.spec.doubtful!(d));
     }
     const text = this.docs.get(path)?.text;
+    // They may be about a text that was longer.
+    const lines = text?.split("\n").length ?? Infinity;
+    list = list.filter((d) => d.range.start.line < lines);
     if (this.spec.fitting && text !== undefined) list = this.spec.fitting(list, text, path, this.place);
     this.problems.set(
       path,

@@ -541,6 +541,18 @@ test("an import that is written later finds its Python: names, documentation, pa
   s.close();
 });
 
+test("a text that gets shorter while the desk looks for a module is still answered", async (t) => {
+  if (!d) return t.skip("no python3");
+  const s = await python("shorter.py", "x = 1\n".repeat(20) + "def (\n");
+  if (!s) return t.skip("basedpyright is not here yet");
+  assert.ok(await s.problems());
+  // What was wrong in the last line is still there to be told when the search is over, and the line is gone.
+  s.change("import nowhere_to_be_found\ncount_all = 1\ncou\n");
+  await new Promise((r) => setTimeout(r, 900));
+  assert.ok(labels(await s.ask("completion", 2, 3)).includes("count_all"));
+  s.close();
+});
+
 test("while an import is written: only what can stand there, the usual first", async (t) => {
   if (!d) return t.skip("no python3");
   const s = await python("writes.py", "import tiny\n");
