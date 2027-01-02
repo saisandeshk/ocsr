@@ -31,6 +31,34 @@ async function example() {
  *  room for forty letters. */
 export const editions: { day: string; line: string; note?: string; things: Thing[] }[] = [
   {
+    day: "2027-01-02",
+    line: "labs that open right, whole figures",
+    things: [
+      {
+        title: "A lab opens on the file you write",
+        text: "From wherever you start a lab, its own files open, with the one to write in front. When you come back, it is the one you worked in last. Check means the lab on the left, also when your notes are in front, and says which lab it was.",
+        try: { label: "See all labs", run: () => go("/practice?kind=lab") },
+      },
+      {
+        title: "What a lab still wants",
+        text: "Everything that counts stands on its page from the beginning, tests of your own included. When it is not passed yet, a sentence says what is missing and what to do next.",
+      },
+      {
+        title: "No import that you did not mean",
+        keys: "Tab",
+        text: "Your own names come first in the list. An import is only taken when the letters clearly mean it, as in DataLoader or defaultdict. If nothing is chosen in the list, the down arrow goes into it. When an import lands out of sight, the line says so for a moment, and one Ctrl+Z takes it back.",
+      },
+      {
+        title: "Figures with all of their words",
+        text: "The ends of some labels were cut off, which could make another number of them. Every figure brings its own letters now and looks the same on every machine.",
+      },
+      {
+        title: "Tabs that stand still",
+        text: "Every key is saved, and there is no sign for it in the tab any more. If something cannot be saved, the status bar says so.",
+      },
+    ],
+  },
+  {
     day: "2027-01-01",
     line: "comments that are easy to read",
     things: [
