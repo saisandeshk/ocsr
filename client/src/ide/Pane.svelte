@@ -160,6 +160,7 @@
       }}
     >
       {#snippet start()}{@render start_()}{/snippet}
+      <!-- Every key is saved: there is no sign for it. What cannot be saved is said in the status bar and above the code. -->
       {#snippet tab({ t })}{#if t.pinned}<Pin size={11} class="pin" aria-label="Pinned" />{:else if sign(t)}<span
             class="mark"
           >
@@ -171,7 +172,7 @@
           {t.title}
         </span>{#if !t.virtual && names.filter((n) => n === t.title).length > 1}<small class="faint cut">
             {t.path.split("/").slice(-2, -1)[0] || "/"}
-          </small>{/if}{#if t.dirty}<i class="dot" aria-label="Not saved yet"></i>{/if}{/snippet}
+          </small>{/if}{/snippet}
       {#snippet end()}{@render end_()}{/snippet}
     </Tabs>
   {:else}<div class="bar">{@render start_()}<i></i>{@render end_()}</div>{/if}
@@ -256,13 +257,6 @@
   }
   .pane :global(.bar:not(.dim) [aria-selected="true"] :is(.mark, .pin)) {
     color: var(--path);
-  }
-  .dot {
-    width: 6px;
-    height: 6px;
-    border-radius: 50%;
-    background: var(--ink-3);
-    flex: none;
   }
   small {
     font: 400 11px/1 var(--mono);
