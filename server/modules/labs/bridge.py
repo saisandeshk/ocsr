@@ -19,6 +19,7 @@ import json
 import os
 import re
 import shutil
+import signal
 import subprocess
 import sys
 import tempfile
@@ -28,6 +29,11 @@ said = os.fdopen(os.dup(1), "w")
 os.dup2(2, 1)  # what anything else prints is no answer
 
 from labkit import cli, paths, workspace  # noqa: E402
+
+
+# The desk's Stop is labkit's Ctrl+C: it clears its folders away, and the attempt says that it was broken off.
+signal.signal(signal.SIGTERM, signal.default_int_handler)
+
 
 def lab(*args):
     """One `lab` command: what it printed, and how it ended."""
@@ -165,7 +171,7 @@ def report(it):
 
         rubric = judged.load_rubric(it)
         said = judged.read_assessment(it, rubric)
-        return {"file": f"labs/{it.id}/{it.open.assessment}", "items": len(rubric.items), "scored": len(said.scores)}
+        return {"file": f"labs/{it.id}/{it.open.assessment}", "items": len(rubric.items), "scored": len(said.scores), "points": sum(said.scores.values()), "most": rubric.max_points, "line": rubric.pass_line()}
     except (ImportError, AttributeError, OSError):  # a labkit that does it in another way
         return None
 
@@ -188,6 +194,7 @@ def state(it):
             "families": [{"name": f["family"], "metric": f["metric"].split(":")[-1], "value": f["value"]} for f in board.families_of(r["id"])],
             "own": d.get("regression_catching"), "idle": d.get("regression_idle") or {},
             "checks": [{"name": c[0], "ok": bool(c[1]), "says": c[2] if len(c) > 2 else ""} for c in d.get("checks") or []], "problems": d.get("problems") or [],
+            "points": {"got": d["points"], "most": d["max_points"], "line": d["pass_line"]} if "pass_line" in d else None,
             "claim": {k: d[k] for k in ("low", "high", "inside", "narrow")} if "inside" in d else None, "said": said,
         })  # fmt: skip
     return {

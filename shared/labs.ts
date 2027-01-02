@@ -17,6 +17,7 @@ type Counts = {
   skipped: number;
   /** Files of tests that could not be loaded, among the errored. */ unloaded?: number;
 };
+type Points = { most: number; line: number; got: number };
 export type Attempt = {
   id: number;
   action: LabAction | "register";
@@ -35,6 +36,7 @@ export type Attempt = {
   /** Of a report: what was looked at, and what is wrong with one's own scores. */
   checks?: { name: string; ok: boolean; says: string }[];
   problems?: string[];
+  /** What those come to, and from where on the rubric is met. */ points?: Points | null;
   /** Of a predictor whose score was foretold: between which numbers, and whether that was right, and narrow enough. */
   claim?: { low: number; high: number; inside: boolean; narrow: boolean } | null;
   /** What the course's program printed about it. Older ones do not keep that. */ said?: string | null;
@@ -57,8 +59,9 @@ export type LabState = {
   budgets: Record<string, number>;
   /** Tests that are to be written: how many have to count, in which folder, how many there are now, and the file written in last. */
   own?: { need: number; folder: string; written: number; file: string | null };
-  /** One's own scores for a report: their file, how many the rubric asks for, and how many are there now. */
-  report?: { file: string; items: number; scored: number } | null;
+  /** One's own scores for a report: their file, how many the rubric asks for, how many are there now, what they come to, out of what,
+   *  and from where on the rubric is met. */
+  report?: { file: string; items: number; scored: number; points: number; most: number; line: number } | null;
   /** What works on it now. */ running?: { action: LabAction; since: number };
   /** What the last action said, in its own words. */ said?: string;
   /** It was not done at all, and that says why. */ refused?: boolean;

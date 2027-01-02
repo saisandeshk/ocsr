@@ -226,7 +226,14 @@ for (const old of [false, true])
       assert.equal((await judged(LIGHT, "submit", e)).refused, undefined);
 
       // One's own scores are counted in their file.
-      assert.deepEqual((await state(REPORT, e)).report, { file: "labs/01E/scores.toml", items: 2, scored: 0 });
+      assert.deepEqual((await state(REPORT, e)).report, {
+        file: "labs/01E/scores.toml",
+        items: 2,
+        scored: 0,
+        points: 0,
+        most: 4,
+        line: 2.8,
+      });
       write("01E/scores.toml", "\nR1 = 1\n");
       write("01E/report.md", "# Light\n");
       s = await judged(REPORT, "grade", e);
@@ -236,9 +243,10 @@ for (const old of [false, true])
         { name: "a report", ok: false, says: "it has less than six words" },
       ]);
       assert.deepEqual(s.attempts[0].problems, ["R2: not scored"]);
+      assert.deepEqual(s.attempts[0].points, { got: 1, most: 4, line: 2.8 });
 
       // Stopped by hand: no judgment, and the next one can begin.
-      write("01B/solution.py", "forever\n");
+      write("01B/solution.py", "import time\ntime.sleep(60)  # forever\n");
       assert.equal((await e.api("POST", "/lab/do", { ref: LIGHT, action: "submit" })).status, 200);
       await e.api("POST", "/lab/stop", { ref: LIGHT });
       for (const end = Date.now() + 8000; (s = await state(LIGHT, e)).running && Date.now() < end;)
@@ -251,3 +259,32 @@ for (const old of [false, true])
       await e.stop();
     }
   });
+
+test("nothing that a lab has started runs on, not after its end and not after a stop", async () => {
+  const at = scratch("ocsr-labs-left");
+  const file = (ref: string, name: string) => join(d.home, "workspaces/lamps/labs", ref, name);
+  /** Code that starts a program and forgets it. */
+  const starts = (name: string) =>
+    `import subprocess\np = subprocess.Popen(["sleep", "300"], start_new_session=True)\nopen(${JSON.stringify(join(at, name))}, "w").write(str(p.pid))\n`;
+  const over = async (name: string) => {
+    const pid = readFileSync(join(at, name), "utf8");
+    for (const end = Date.now() + 4000; existsSync("/proc/" + pid); await new Promise((r) => setTimeout(r, 50)))
+      assert.ok(Date.now() < end, `what it started runs on: ${name}`);
+  };
+  const row = 'def row(n):\n    return "*" * n\n';
+  writeFileSync(file("01A", "row.py"), starts("checked") + row);
+  const r = (await d.api("POST", "/check/lamps", { path: "labs/01A/row.py" })).data;
+  assert.deepEqual([r.passed, r.total], [3, 3]);
+  await over("checked");
+  writeFileSync(file("01A", "row.py"), starts("submitted") + row);
+  assert.equal((await judged(ROW, "submit")).attempts[0].status, "pass");
+  await over("submitted");
+
+  writeFileSync(file("01B", "solution.py"), starts("stopped") + "p.wait()  # forever\n");
+  assert.equal((await d.api("POST", "/lab/do", { ref: LIGHT, action: "submit" })).status, 200);
+  while (!existsSync(join(at, "stopped"))) await new Promise((r) => setTimeout(r, 50));
+  await d.api("POST", "/lab/stop", { ref: LIGHT });
+  await over("stopped");
+  while ((await state(LIGHT)).running) await new Promise((r) => setTimeout(r, 50));
+  rmSync(at, { recursive: true, force: true });
+});

@@ -63,7 +63,7 @@ def start(x, force):
   [kit + "kinds/__init__.py"]: "",
   [kit + "kinds/open.py"]: `from types import SimpleNamespace as N
 from labkit import workspace
-def load_rubric(x): return N(items=["R1", "R2"])
+def load_rubric(x): return N(items=["R1", "R2"], max_points=4, pass_line=lambda: 2.8)
 def read_assessment(x, rubric):
     there = (workspace.lab_folder(x) / x.open.assessment).read_text()
     return N(scores={r: 1 for r in rubric.items if f"\\n{r} = " in there})
@@ -120,11 +120,11 @@ def main(a):
         mine = judged.read_assessment(x, judged.load_rubric(x)).scores
         checks = [["a title", there.startswith("# "), "report.md begins with no title"], ["a report", long, "it has less than six words"]]; problems = [f"{r}: not scored" for r in ("R1", "R2") if r not in mine]
         ok = all(c[1] for c in checks) and (a[0] == "test" or not problems)
-        board.add(lab=x.id, action=a[0], status="pass" if ok else "fail", details=json.dumps({"checks": checks, **({"problems": problems, "points": 0, "max_points": 2, "pass_line": 1.4, "meets_pass_line": False} if a[0] == "grade" else {})}))
+        board.add(lab=x.id, action=a[0], status="pass" if ok else "fail", details=json.dumps({"checks": checks, **({"problems": problems, "points": sum(mine.values()), "max_points": 4, "pass_line": 2.8} if a[0] == "grade" else {})}))
         print("automatic checks:\\n" + "\\n".join(f"  [{'pass' if ok else 'FAIL'}] {n}" for n, ok, _ in checks)); return 0 if ok else 1
     if x.kind == "metric":
         time.sleep(0.4); there = (workspace.lab_folder(x) / "solution.py").read_text(); good = "bright" in there
-        if "forever" in there: time.sleep(60)
+        if "forever" in there: subprocess.Popen([sys.executable, "solution.py"], cwd=workspace.lab_folder(x), start_new_session=True).wait()  # a session of its own, as labkit does it
         if "raise" in there:
             said = "error: fit failed: ValueError: no lamp\\n  File \\"solution.py\\", line 1\\nresult: error"; print(said)
             board.add(lab=x.id, action=a[0], status="error", details=json.dumps({"message": "fit failed: ValueError: no lamp", "said": said})); return 2

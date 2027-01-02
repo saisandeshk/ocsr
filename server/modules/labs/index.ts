@@ -13,7 +13,9 @@ import type { Pythons } from "../../python.ts";
 import { ranHere } from "../../ran.ts";
 import type { Content } from "../content/index.ts";
 import type { LabAt } from "../content/labs.ts";
+import { FULL } from "../practice/unit.ts";
 import type { Progress } from "../progress.ts";
+import { launch } from "../run/guard.ts";
 import type { Workspaces } from "../workspaces.ts";
 import { begins, named } from "./begins.ts";
 
@@ -27,6 +29,7 @@ export type Labs = {
   setting(course: string): Promise<Setting>;
 };
 const ACTIONS = ["test", "submit", "final", "grade"] as const;
+const JUDGES: string[] = [...ACTIONS, "reveal"];
 
 export default function (app: App) {
   const lib = app.use<Content>("content");
@@ -90,8 +93,11 @@ export default function (app: App) {
       });
     });
   async function setting(course: string): Promise<Setting> {
-    const lacks = lacking(course);
-    if (lacks) throw new Fail(409, `The Python of this course is not on this machine yet. It comes with: ${lacks}`);
+    if (lacking(course))
+      throw new Fail(
+        409,
+        "The Python of this course is not on this machine yet. The pages of its labs have the command that gets it.",
+      );
     const from = kit();
     const own = lib.runner(course) ?? lib.runner(from);
     return {
@@ -145,7 +151,8 @@ export default function (app: App) {
     turns.set(course, mine);
     return mine;
   }
-  /** One answer of labkit. What it says besides goes to the desk's log. */
+  /** One answer of labkit. What it says besides goes to the desk's log. What runs the reader's code runs under the guard, as Check does:
+   *  labkit gives its children sessions of their own, and nothing that they start outlives the answer, or a stop. */
   async function bridge(
     course: string,
     workspace: string,
@@ -154,10 +161,13 @@ export default function (app: App) {
   ): Promise<any> {
     const { python, env } = await setting(course);
     const dir = spaces.dir(workspace);
+    const call = [join(import.meta.dirname, "bridge.py"), ...args];
+    const own = { ...env, LAB_HOME: dir };
+    const l = JUDGES.includes(args[0]) ? await launch(python, call, { dir, env: own }) : null;
     return new Promise((done, fail) => {
-      const p = spawn(python, [join(import.meta.dirname, "bridge.py"), ...args], {
+      const p = spawn(l?.file ?? python, l?.args ?? call, {
         cwd: dir,
-        env: { ...process.env, ...env, LAB_HOME: dir },
+        env: l?.env ?? { ...process.env, ...own },
         stdio: ["ignore", "pipe", "pipe"],
         detached: true,
       });
@@ -168,10 +178,12 @@ export default function (app: App) {
       p.stderr!.on("data", (d) => (err = (err + d).slice(-4000)));
       p.on("error", fail);
       p.on("close", () => {
+        const full = l?.report()?.why === "memory";
         try {
           done(JSON.parse(out));
         } catch {
-          fail(new Fail(500, err.trim().split("\n").at(-1) || "The labs' own program ended without an answer."));
+          const last = err.trim().split("\n").at(-1);
+          fail(new Fail(500, full ? FULL : last || "The labs' own program ended without an answer."));
         }
       });
     });

@@ -164,11 +164,9 @@ class Warm {
       signal?.addEventListener("abort", () => p.stdin!.write(JSON.stringify({ stop: id }) + "\n"));
     });
   }
+  /** With nobody to ask it anything it ends by itself, and first what it has running. */
   end() {
-    if (this.p)
-      try {
-        process.kill(-this.p.pid!, "SIGTERM");
-      } catch {}
+    this.p?.stdin!.end();
     this.p = null;
   }
 }

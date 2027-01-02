@@ -243,25 +243,35 @@ def work(q, w):
     # What stops pytest before it has looked at a test, such as a conftest.py that cannot be loaded, it only prints.
     with contextlib.redirect_stderr(loud): code = pytest.main(["-p", "no:cacheprovider", "-p", "no:terminal", "--rootdir", folder, "--confcutdir", q["top"], "-c", os.devnull, "--override-ini", ours, *(os.path.join(folder, f) for f in q["files"])], plugins=[watch])
     if code == 4 and not watch.told: send({"broken": watch.tidy(loud.getvalue()), "cause": "\n".join(l[4:] for l in loud.getvalue().split("\n") if l.startswith("E   "))})
-    send({"shapes": watch.made}); send({"done": int(code), "ms": round((time.time() - t) * 1000, 1)}); pipe.close(); os._exit(0)
+    send({"shapes": watch.made}); send({"done": int(code), "ms": round((time.time() - t) * 1000, 1)}); pipe.close()
+    while True: signal.pause()  # it is ended from outside, together with what its tests have started and not ended
 
 
 running = {}
 PAGE = os.sysconf("SC_PAGE_SIZE")
 
 
+def tree(pid):
+    """A process, all that it has started, and what those have."""
+    every = [pid]
+    for p in every:
+        try:
+            for t in os.listdir(f"/proc/{p}/task"):
+                with open(f"/proc/{p}/task/{t}/children") as f: every += map(int, f.read().split())
+        except (OSError, ValueError): pass  # it has just ended, or this is no Linux
+    return every
+
+
 def memory(pid, exactly=False):
     """The kilobytes that a process holds with all that it has started. What they share is counted once if it has to be exact."""
-    every, kb = [pid], 0
-    for p in every:
+    kb = 0
+    for p in tree(pid):
         try:
             if exactly:
                 with open(f"/proc/{p}/smaps_rollup") as f: kb += sum(int(l.split()[1]) for l in f if l.startswith("Pss:"))
             else:
                 with open(f"/proc/{p}/statm") as f: kb += int(f.read().split()[1]) * PAGE >> 10
-            for t in os.listdir(f"/proc/{p}/task"):
-                with open(f"/proc/{p}/task/{t}/children") as f: every += map(int, f.read().split())
-        except (OSError, ValueError): pass  # it has just ended, or this is no Linux
+        except (OSError, ValueError): pass
     return kb
 
 
@@ -307,7 +317,8 @@ def main():
                 if d:
                     x["rest"] = x.get("rest", b"") + d; *lines, x["rest"] = x["rest"].split(b"\n")
                     for l in lines:
-                        if b'"done"' in l: x["said"] = True
+                        # A server that is left would hold its port at the next check.
+                        if b'"done"' in l and "done" in json.loads(l): x["said"] = True; kill(x)
                         out.write(l.decode() + "\n")
                 else:
                     os.close(fd); del running[fd]; _, st = os.waitpid(x["pid"], 0)
@@ -318,8 +329,10 @@ def main():
 
 
 def kill(x):
-    for f in (os.killpg, os.kill):
-        try: f(x["pid"], signal.SIGKILL)
+    """Ends a test with all that it has started, also what has a session of its own, which a signal to the group does not reach."""
+    every = tree(x["pid"])
+    for f, p in ((os.killpg, x["pid"]), *((os.kill, p) for p in every)):
+        try: f(p, signal.SIGKILL)
         except OSError: pass
 
 
