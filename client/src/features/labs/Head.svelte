@@ -79,7 +79,7 @@
           },
         ]
       : []),
-    { label: "Put the handout there again", run: () => void labs.start(d.ref, true) },
+    { label: "Put the handout there again", run: () => void labs.start(d.ref, { again: true }) },
   ]);
 </script>
 

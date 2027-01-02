@@ -1,11 +1,12 @@
 // The labs of the courses: where each one stands, beginning it, and having it judged by the course's own program.
 import { blankLab, nameOf, type Attempt, type LabAction, type LabState } from "../../../../shared/labs";
 import { made } from "../../../../shared/progress";
-import type { Doc, LabInfo, Workspace } from "../../../../shared/types";
+import type { Doc, LabInfo, Source, Workspace } from "../../../../shared/types";
 import { api } from "../../core/api";
 import { progress, roadmap } from "../../core/atlas.svelte";
 import { desk } from "../../core/desk.svelte";
 import { on } from "../../core/events.svelte";
+import { go, route } from "../../core/router.svelte";
 import { fail, toast } from "../../core/toast.svelte";
 import { ide } from "../../ide/ide.svelte";
 import { place } from "../lesson/begin";
@@ -35,36 +36,44 @@ class Labs {
     const s = await api.get<LabState>("/lab/state?ref=" + encodeURIComponent(ref)).catch(() => null);
     if (s) this.states = { ...this.states, [ref]: s };
   }
-  /** Its page, beside what is open here. One that was begun, or without a workspace around, is opened where it is worked on. */
-  open(ref: string) {
+  /** Its page, beside what is open here. One that was begun, or without a workspace around, is opened where it is worked on. Every way
+   *  to a lab leads through here, or through `start`. */
+  async open(ref: string, at?: Source["at"]) {
+    await roadmap.load();
     const x = this.of(ref);
-    if (x && desk.ws && !this.begun(ref)) return openThing(thingOf(x));
-    return this.start(ref);
+    if (!x) return fail(new Error("This lab is not among the courses here."));
+    if (!desk.ws || this.begun(ref)) return this.start(ref, { at });
+    openThing({ ...thingOf(x), at });
+    if (route.view !== "w") go("/w/" + desk.ws.id);
   }
-  /** Goes to the workspace in which the labs of its course are worked on, with its page on one side and its files on the other. */
-  async start(ref: string, again = false) {
+  /** Goes to the workspace in which the labs of its course are worked on, with its page on one side and on the other what is written in
+   *  it: where one begins, or what was written in last. `again`: with its handout as it was. */
+  async start(ref: string, o: { again?: boolean; at?: Source["at"] } = {}) {
+    await roadmap.load();
     const x = this.of(ref);
     if (!x || this.starting) return;
     this.starting = ref;
     try {
       const r = await api.post<{ workspace: string; open: string[]; forge: string | null }>("/lab/start", {
         ref,
-        again,
+        again: o.again,
       });
+      const page = { ...thingOf(x), at: o.at };
+      // Whoever is at one of its files stays there.
+      const files = () =>
+        ide.openIn(r.workspace, r.open, { at: place, unless: o.again ? undefined : (p) => r.open.includes(p) });
       if (desk.ws?.id === r.workspace) {
         // Its lessons were read here before. With the first lab it has become the place for those, and runs with their Python.
         if (!desk.ws.labs) {
           const w = await api.get<Workspace>("/workspaces/" + r.workspace);
           desk.set({ labs: w.labs, python: w.python });
         }
-        openThing(thingOf(x));
-        for (const f of r.open.slice(1)) await ide.open(f, { focus: false });
-        if (r.open[0]) await ide.open(r.open[0], place((await ide.text(r.open[0])) ?? ""));
+        openThing(page);
+        if (route.view !== "w") go("/w/" + r.workspace);
+        await files();
       } else {
-        const w = await api.get<Workspace>("/workspaces/" + r.workspace);
-        const tabs = [...new Set([...w.ide.tabs, ...r.open])];
-        await api.patch("/workspaces/" + r.workspace, { ide: { ...w.ide, tabs, active: r.open[0] ?? w.ide.active } });
-        await openIn(r.workspace, thingOf(x));
+        await files();
+        await openIn(r.workspace, page);
       }
       if (r.forge)
         toast(`src/forge is the course's own, as it stands before Part ${x.part}. You had not written on yours yet.`);

@@ -23,7 +23,8 @@ async function example() {
   const { id, again } = await make({ name });
   if (again) return go("/w/" + id);
   await api.put(`/workspaces/${id}/file/train.py`, { text: network });
-  await api.patch("/workspaces/" + id, { view: "code", ide: { tabs: ["train.py"], active: "train.py" } });
+  await api.patch("/workspaces/" + id, { view: "code" });
+  void (await import("../../ide/ide.svelte")).ide.openIn(id, ["train.py"]);
   go("/w/" + id);
 }
 /** `day` is its name, too: a second one on the same day has its time as well. `line`: some of it, for the front page, where there is
