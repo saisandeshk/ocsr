@@ -20,7 +20,11 @@ before(async () => {
   });
 });
 after(() => d?.stop());
-const state = async (ref: string): Promise<LabState> => (await d.api("GET", "/lab/state?ref=" + ref)).data;
+const state = async (ref: string): Promise<LabState> => {
+  const r = await d.api("GET", "/lab/state?ref=" + ref);
+  assert.equal(r.status, 200, JSON.stringify(r.data));
+  return r.data;
+};
 const judged = async (ref: string, action: string) => {
   assert.equal((await d.api("POST", "/lab/do", { ref, action })).status, 200);
   for (let i = 0; i < 200; i++) {

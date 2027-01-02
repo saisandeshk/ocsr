@@ -35,7 +35,9 @@ def find(i):
 class Board:
     file = property(lambda self: paths.lab_home() / ".lab/board.json")
     rows = property(lambda self: json.loads(self.file.read_text()))
-    def add(self, **r): rows = self.rows; self.file.write_text(json.dumps([*rows, {"id": len(rows) + 1, "started": "2026-01-02T03:04:05Z", "seconds": 1.0, "visible": None, "heldback": None, "budgets": "{}", "details": "{}", **r}]))
+    def add(self, **r):  # in one step, as a database does it: the desk may be reading just now
+        rows = self.rows; new = self.file.with_suffix(".new")
+        new.write_text(json.dumps([*rows, {"id": len(rows) + 1, "started": "2026-01-02T03:04:05Z", "seconds": 1.0, "visible": None, "heldback": None, "budgets": "{}", "details": "{}", **r}])); new.replace(self.file)
     def attempts(self, i): return [r for r in self.rows if r["lab"] == i]
     def families_of(self, n): return []
     def has_pass(self, i, action): return any(r["action"] == action and r["status"] == "pass" for r in self.attempts(i))

@@ -69,6 +69,23 @@ test("the bar stands right behind the last letter, however fast one writes, and 
   await a.page.keyboard.press("Enter");
 });
 
+test("the tabs stand still while one writes: that every key is saved needs no sign", async () => {
+  await a.page.keyboard.press("Control+End");
+  await a.page.evaluate(() => {
+    const moved: string[] = ((window as any).moved = []);
+    const files = document.querySelector('[role="tablist"][aria-label="Open files"]')!;
+    new MutationObserver((l) => l.forEach((m) => moved.push(`${m.type} ${(m.target as Element).className}`))).observe(
+      files,
+      { subtree: true, childList: true, attributes: true, characterData: true },
+    );
+  });
+  await a.page.keyboard.type("# more", { delay: 60 });
+  await a.page.waitForTimeout(900);
+  assert.match(readFileSync(`${d.home}/workspaces/${id}/t.py`, "utf8"), /# more$/);
+  assert.deepEqual(await a.page.evaluate(() => (window as any).moved), []);
+  for (const _ of "# more") await a.page.keyboard.press("Backspace");
+});
+
 test("types come while Ctrl and Alt are held, and not into the line that is being written", async () => {
   await types(5, /^total = size \* 3  # so$/);
   assert.equal(await line(3), "size = math.floor(2.5)");
