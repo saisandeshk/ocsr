@@ -16,6 +16,7 @@ import { planCourse, recordOf, type CellFiles, type Plan } from "./cells.ts";
 import { readCourse, resolve, type Course, type CoursePart, type Lesson, type Page } from "./courses.ts";
 import { exerciseDoc, projectDoc, readOser, readOwn, type ExerciseAt, type Extras, type Oser } from "./exercise.ts";
 import { darken, measure, type Figure } from "./figure.ts";
+import { lettered } from "./lettering.ts";
 import { fences, lessonDoc, linesOf, nodesOf, pageDoc, type Faults } from "./lesson.ts";
 import { nameOf } from "../../../shared/labs.ts";
 import { labDoc, readLabs, type LabAt } from "./labs.ts";
@@ -320,15 +321,19 @@ export class Library {
     }
     return f;
   }
+  /** A figure as it is shown: in the colors of the theme, and with the font of its words. */
   drawing(path: string, dark: boolean): string {
+    const svg = this.drawn(path);
+    return lettered(dark ? darken(svg) : svg);
+  }
+  private drawn(path: string): string {
     const ours = pictureAt(path);
-    if (ours && this.own.has(ours)) return dark ? darken(this.own.read(ours)) : this.own.read(ours);
+    if (ours && this.own.has(ours)) return this.own.read(ours);
     const [c, ...r] = path.split("/");
     const at = posix.normalize(`courses/${c}/assets/${r.join("/")}`);
     if (!at.startsWith(`courses/${c}/assets/`) || !this.trees.courses?.has(at))
       throw new Fail(404, "This figure does not exist.");
-    const svg = this.trees.courses.read(at);
-    return dark ? darken(svg) : svg;
+    return this.trees.courses.read(at);
   }
 
   /** What each block of a course needs before it can run: worked out once per version of the course. */

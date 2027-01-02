@@ -96,7 +96,7 @@ A quotation without a label is a plain `<blockquote>`.
 </figure>
 ```
 
-`src` is the figure as drawn, on white. `data-themes` says that `src + "?theme=dark"` is the same figure redrawn for a dark page: its background is clear, dark ink is light, and every color keeps its hue and its order of emphasis. Put that address in `src` (or in a second `img`) in the dark theme. Figures without `data-themes` need a light card. All are SVG and sharp at any size.
+`src` is the figure as drawn, on white. `data-themes` says that `src + "?theme=dark"` is the same figure redrawn for a dark page: its background is clear, dark ink is light, and every color keeps its hue and its order of emphasis. Put that address in `src` (or in a second `img`) in the dark theme. Figures without `data-themes` need a light card. All are SVG and sharp at any size, and each carries the font of its words.
 
 ## Code
 
